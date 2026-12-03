@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { test } from "node:test";
+
+import { handleRequest } from "./server.mjs";
+
+test("the preview and its assets work under a Supervisor ingress prefix", async (t) => {
+	const prefix = "/api/hassio_ingress/mock-session/";
+	const server = createServer((request, response) => {
+		if (!request.url.startsWith(prefix)) {
+			response.writeHead(404).end();
+			return;
+		}
+		request.url = request.url.slice(prefix.length - 1);
+		handleRequest(request, response);
+	}).listen(0, "127.0.0.1");
+	t.after(() => server.close());
+	await once(server, "listening");
+	const home = new URL(prefix, `http://127.0.0.1:${server.address().port}`);
+
+	for (const [path, title] of [
+		["", "Home"],
+		["diagnostics", "Diagnostics"],
+		["settings", "Settings"],
+	]) {
+		const url = new URL(path, home);
+		const response = await fetch(url);
+		const html = await response.text();
+		assert.equal(response.status, 200);
+		assert.match(html, /<h1>Hello world<\/h1>/);
+		assert.match(html, new RegExp(`aria-current="page">${title}<`));
+
+		for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+			const linked = new URL(href, url);
+			assert(linked.pathname.startsWith(prefix));
+			const linkResponse = await fetch(linked, { method: "HEAD" });
+			assert.equal(linkResponse.status, 200);
+		}
+	}
+
+	assert.equal((await fetch(new URL("api/diagnostics", home))).status, 404);
+	assert.equal(
+		(await fetch(new URL("settings", home), { method: "POST" })).status,
+		405,
+	);
+});

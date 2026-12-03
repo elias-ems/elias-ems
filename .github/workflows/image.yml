@@ -4,25 +4,19 @@ name: Add-on image
 #
 # A GitHub release is the only release gesture: publishing one builds both
 # architectures, pushes the multi-arch manifest, and only then commits the new
-# `version` into addon/config.yaml on main. That order matters — Supervisor
+# `version` into app-elias-ems/config.yaml on main. That order matters — Supervisor
 # reads `version` from config.yaml on the default branch to decide whether an
 # update exists, so main must never advertise a version before its image is
 # pullable. Ordinary feature PRs never touch `version`.
 #
-# On a pull request, only Dockerfile-shaped changes trigger a build, and it
-# never pushes. ci.yml's addon-integration job already runs `npm run build` on
-# every PR, so this only needs to prove the Dockerfile and build context still
-# work, not the app itself.
+# Pull requests build the image without pushing it.
 
 on:
   release:
     types: [published]
   pull_request:
     paths:
-      - "addon/Dockerfile"
-      - "addon/Dockerfile.dockerignore"
-      - "engine/package.json"
-      - "engine/package-lock.json"
+      - "app-elias-ems/**"
       - ".github/workflows/image.yml"
   workflow_dispatch:
     inputs:
@@ -47,6 +41,7 @@ concurrency:
 
 jobs:
   init:
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'helper-pv-curtail-v')
     name: Resolve version and build matrix
     runs-on: ubuntu-24.04
     outputs:
@@ -79,7 +74,7 @@ jobs:
               ;;
             *)
               # PR builds don't push, so the version only labels the image.
-              version=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' addon/config.yaml)
+              version=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' app-elias-ems/config.yaml)
               publish=false
               ;;
           esac
@@ -128,10 +123,8 @@ jobs:
         uses: home-assistant/builder/actions/build-image@2026.06.0
         with:
           arch: ${{ matrix.arch }}
-          # The repository root, because the image carries engine/ beside
-          # addon/; the add-on loads the HiGHS engine from ../engine.
-          context: "."
-          file: addon/Dockerfile
+          context: app-elias-ems
+          file: app-elias-ems/Dockerfile
           image: ${{ matrix.image }}
           image-tags: |
             ${{ needs.init.outputs.version }}
@@ -139,7 +132,7 @@ jobs:
           labels: |
             io.hass.type=addon
             io.hass.name=Elias ems
-            io.hass.description=Home Energy Management System (HEMS) that complements and extends Home Assistant
+            io.hass.description=Elias EMS preview
             io.hass.url=https://elias-ems.github.io/elias-ems/
           push: ${{ needs.init.outputs.publish }}
           version: ${{ needs.init.outputs.version }}
@@ -183,15 +176,15 @@ jobs:
         env:
           VERSION: ${{ needs.init.outputs.version }}
         run: |
-          sed -i "s/^version: .*/version: \"${VERSION}\"/" addon/config.yaml
+          sed -i "s/^version: .*/version: \"${VERSION}\"/" app-elias-ems/config.yaml
 
-          if git diff --quiet -- addon/config.yaml; then
-            echo "addon/config.yaml already at ${VERSION}, nothing to commit."
+          if git diff --quiet -- app-elias-ems/config.yaml; then
+            echo "app-elias-ems/config.yaml already at ${VERSION}, nothing to commit."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add addon/config.yaml
+          git add app-elias-ems/config.yaml
           git commit -m "chore(release): ${VERSION} [skip ci]"
           git push origin main
