@@ -1,0 +1,68 @@
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+
+const pages = new Map([
+	["/", "Home"],
+	["/diagnostics", "Diagnostics"],
+	["/settings", "Settings"],
+]);
+const assets = new Map([
+	[
+		"/style.css",
+		["text/css", readFileSync(new URL("./style.css", import.meta.url))],
+	],
+	[
+		"/icon.svg",
+		["image/svg+xml", readFileSync(new URL("./icon.svg", import.meta.url))],
+	],
+]);
+
+export function handleRequest(request, response) {
+	if (request.method !== "GET" && request.method !== "HEAD") {
+		response.writeHead(405, { Allow: "GET, HEAD" }).end();
+		return;
+	}
+
+	const path = request.url.split("?")[0];
+	const asset = assets.get(path);
+	if (asset) {
+		const [type, content] = asset;
+		response.writeHead(200, { "Content-Type": type }).end(content);
+		return;
+	}
+
+	const page = pages.get(path);
+	const links = Array.from(pages, ([href, label]) => {
+		const current = href === path ? ' aria-current="page"' : "";
+		return `<a href=".${href}"${current}>${label}</a>`;
+	}).join("");
+
+	response.writeHead(page ? 200 : 404, {
+		"Content-Type": "text/html; charset=utf-8",
+	});
+	response.end(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>${page ? `${page} · ` : ""}Elias EMS</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="./icon.svg" alt="" width="28" height="28">Elias EMS</a>
+    <nav aria-label="Main">${links}</nav>
+  </header>
+  <main><h1>${page ? "Hello world" : "Page not found"}</h1></main>
+</body>
+</html>`);
+}
+
+if (import.meta.main) {
+	createServer(handleRequest).listen(
+		Number(process.env.PORT ?? 3000),
+		"0.0.0.0",
+	);
+}

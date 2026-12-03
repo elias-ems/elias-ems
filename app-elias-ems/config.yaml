@@ -1,7 +1,7 @@
 name: "Elias ems"
 version: "1.0.0-alpha.67"
 slug: "elias-ems"
-description: "Home Energy Management System (HEMS) that complements and extends Home Assistant"
+description: "Elias EMS preview"
 image: "ghcr.io/elias-ems/elias-ems"
 arch:
   - aarch64
@@ -9,7 +9,6 @@ arch:
 init: false
 ingress: true
 ingress_port: 3000
-homeassistant_api: true
 panel_icon: mdi:home-analytics
 startup: application
 boot: auto
