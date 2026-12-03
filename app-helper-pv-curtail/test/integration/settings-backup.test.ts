@@ -117,6 +117,29 @@ it("downloads, previews, rejects and restores settings through ingress", async (
         throw new Error("Rollback preview did not issue a revision.");
       expect((await apply(originalText, rollbackRevision)).status).toBe(200);
       expect(await read()).toEqual(original);
+
+      const api = new URL("api/v1/settings-restore", stack.baseUrl);
+      const post = (body: object) =>
+        fetch(api, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const backup = JSON.parse(candidate);
+      expect((await post({ intent: "apply", backup })).status).toBe(400);
+      const apiPreview = await post({ intent: "preview", backup });
+      expect(apiPreview.status).toBe(200);
+      const apiResult = await apiPreview.json();
+      expect(apiResult.incoming).toEqual(changed);
+      expect(await read()).toEqual(original);
+      const apiApply = {
+        intent: "apply",
+        backup,
+        revision: apiResult.revision,
+      };
+      expect((await post(apiApply)).status).toBe(200);
+      expect(await read()).toEqual(changed);
+      expect((await post(apiApply)).status).toBe(400);
     } finally {
       await stack.close();
     }

@@ -89,3 +89,13 @@ ha_manage_app    {"slug":"SLUG","path":"/api/v1/settings","method":"GET"}
 ```
 
 Expect HTTP 409 from apply, the new grid sensor, and the original 4000 W rating. Preview again after any Settings change or app restart. For local verification, run `npm run test:integration` from `addon/`. The onboarding test checks the mock Home Assistant event log for zero commands.
+
+## Move a settings backup between installations
+
+Read the backup from `GET /api/settings-backup.json` on the source app.
+On the destination, post `{"intent":"preview","backup":{...}}` to
+`/api/v1/settings-restore` and review `current` and `incoming`.
+Stop the source before applying a backup with curtailment enabled.
+Post the same backup with `intent: "apply"` and the preview's `revision`.
+A changed destination or backup requires a new preview. Check
+`restartFailed` in the response and verify the destination export matches.
