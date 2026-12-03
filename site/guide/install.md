@@ -1,5 +1,11 @@
 # Installing
 
+> The current Elias EMS preview shows Hello world on Home, Diagnostics, and
+> Settings. The full controller instructions below apply to earlier releases.
+> For PV control, install Elias-ems PV Curtailment from the same app store
+> repository and follow its [setup guide](https://github.com/elias-ems/elias-ems/tree/main/app-helper-pv-curtail).
+
+
 Elias ems is distributed as a Home Assistant **add-on repository**. You add the
 repository once, then install the add-on from the store like any other.
 

@@ -189,3 +189,38 @@ jobs:
       - run: npm test
         working-directory: engine
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+
+  elias-ems-preview:
+    name: Elias EMS preview routes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: node --test app-elias-ems/server.test.mjs
+
+  helper-pv-curtail:
+    name: PV helper (${{ matrix.runner }})
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app-helper-pv-curtail
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: app-helper-pv-curtail/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:integration
+      - run: docker build -t helper-pv-curtail .

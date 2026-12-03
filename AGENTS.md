@@ -68,7 +68,7 @@ Two things about its dependency are settled decisions, so that neither a depende
 
 The app is **React Router 8 in framework mode** (the successor to Remix — Remix v2's packages were collapsed into `react-router` in v7), written in **TypeScript**.
 
-- React Router 8 requires **Node >= 22.22**, React >= 19.2.7, and Vite 7+, but the add-on itself asks for **Node >= 24** (`engines` in [addon/package.json](addon/package.json), and the same floor in `site/` and `engine/`). Three separate places then pin a Node *major*, and they are not currently the same number: `26.12.0` in [.node-version](.node-version), which is what `actions/setup-node` and mise read, so CI and local shells run Node 26; `node:24-alpine` in both stages of [addon/Dockerfile](addon/Dockerfile), which is what a Home Assistant install actually runs; and `@types/node` on `^24`, which is the major the typecheck describes. They are pinned separately because they have to be: `.node-version` is outside the image's build context (`addon/Dockerfile.dockerignore` admits only `addon/` and `engine/`), so the base image tag cannot be derived from it. **Keep `@types/node` on the major the *image* runs**, not the newest release and not `.node-version` — it is there to describe the runtime the server code has to be correct for, and `engine/`'s TypeScript is run by that Node's type stripping rather than compiled ahead of time. So a bump in any one of the three is a decision about the other two, and leaving them apart means CI never exercises the Node the user gets. Node 24 publishes no 32-bit ARM builds, which is why [addon/config.yaml](addon/config.yaml) lists only `aarch64` and `amd64`: `armv7` was dropped when Home Assistant itself dropped armv7 support.
+- React Router 8 requires **Node >= 22.22**, React >= 19.2.7, and Vite 7+, but the add-on itself asks for **Node >= 24** (`engines` in [addon/package.json](addon/package.json), and the same floor in `site/` and `engine/`). Three separate places then pin a Node *major*, and they are not currently the same number: `26.12.0` in [.node-version](.node-version), which is what `actions/setup-node` and mise read, so CI and local shells run Node 26; `node:24-alpine` in both stages of [addon/Dockerfile](addon/Dockerfile), which is what a Home Assistant install actually runs; and `@types/node` on `^24`, which is the major the typecheck describes. They are pinned separately because they have to be: `.node-version` is outside the image's build context (`addon/Dockerfile.dockerignore` admits only `addon/` and `engine/`), so the base image tag cannot be derived from it. **Keep `@types/node` on the major the *image* runs**, not the newest release and not `.node-version` — it is there to describe the runtime the server code has to be correct for, and `engine/`'s TypeScript is run by that Node's type stripping rather than compiled ahead of time. So a bump in any one of the three is a decision about the other two, and leaving them apart means CI never exercises the Node the user gets. Node 24 publishes no 32-bit ARM builds, which is why [app-elias-ems/config.yaml](app-elias-ems/config.yaml) lists only `aarch64` and `amd64`: `armv7` was dropped when Home Assistant itself dropped armv7 support.
 - Routes still use Remix-style file naming under `addon/app/routes/`, wired up by `flatRoutes()` from `@react-router/fs-routes` in [addon/app/routes.ts](addon/app/routes.ts).
 - Route modules get generated per-route types in `.react-router/types` (gitignored). Import them as `import type { Route } from "./+types/<route-file-name>"` and prefer `Route.ComponentProps` over `useLoaderData`/`useActionData`. Run `npm run typecheck` after adding or renaming a route so the types exist.
 - `json()` and `defer()` were removed in v7 — return plain objects from loaders/actions, and use `data(value, { status })` when you need to set a status code.
@@ -145,17 +145,13 @@ Points worth not re-deriving:
 
 Nothing enforces these on merge by itself — the job names have to be added as **required status checks** on `main` in the repository settings for a red run to block anything.
 
-### Publishing the add-on image
+### Publishing app releases
 
-[addon/config.yaml](addon/config.yaml)'s `image` field points Supervisor at `ghcr.io/elias-ems/elias-ems` — a prebuilt multi-arch image — rather than leaving it unset, which would make every install and update compile the app on the user's own Home Assistant box. [image.yml](.github/workflows/image.yml) is what keeps that image in step with the repository:
-
-- **A GitHub release, not a merge, is the release.** Publishing one (`gh release create v1.0.0-alpha.39 --title 1.0.0-alpha.39 --generate-notes --prerelease`) builds `amd64` and `aarch64`, pushes both, publishes the multi-arch manifest, and only then commits the new `version` into `addon/config.yaml` on `main` and pushes — see [Versioning](#versioning) for why that order can't be reversed. Release tags always use the `v<version>` form; release titles use the unprefixed version, and the workflow rejects an unprefixed tag before building. `main` has a ruleset blocking deletion and force-push but no PR requirement, which is what lets that last step push directly.
-- **The builder actions are `home-assistant/builder`'s, pinned to `2026.06.0`.** That repo's own `home-assistant/builder@master` action is deprecated and due for removal; the composite actions (`prepare-multi-arch-matrix`, `build-image`, `publish-multi-arch-manifest`) are the current path. Bumping the pin is a manual, deliberate edit — there is no Renovate/Dependabot config for GitHub Actions in this repo.
-- **Both architectures build natively, no QEMU.** `prepare-multi-arch-matrix` maps `amd64 → ubuntu-24.04` and `aarch64 → ubuntu-24.04-arm`; ARM runners are free on public repositories, which this one is.
-- **The build context is the repository root, not `addon/`.** The add-on loads the HiGHS planning engine at runtime from `../engine`, so the image carries `/app/engine` beside `/app/addon` and the workflow passes `context: "."` with `file: addon/Dockerfile`. The ignore file is therefore `addon/Dockerfile.dockerignore` — BuildKit's per-Dockerfile ignore — which admits `addon/` and `engine/` and nothing else; a `.dockerignore` inside `addon/` would no longer be read. Build locally with `docker build -f addon/Dockerfile .` from the root.
-- **On a pull request nothing is pushed**, and only Dockerfile-shaped changes (`addon/Dockerfile`, `addon/Dockerfile.dockerignore`, the engine's `package.json`/lockfile, the workflow itself) trigger a build at all — `addon-integration` in ci.yml already runs `npm run build` on every PR, so the image build only needs to prove the Dockerfile and build context, not the app.
-- **The GHCR packages must stay public.** They default to private on first push, which anonymous Supervisor pulls cannot read; this is a one-time manual step in the repo's Packages settings, not something the workflow can set.
-- **`workflow_dispatch` re-publishes a specific version**, for when a release's build failed partway — it takes the same path (build, push, manifest, bump) and needs `force: true` to overwrite a tag that already exists. Overwriting one otherwise fails the `init` job on purpose: a version string a user already has installed can never be re-offered to them, so publishing over it silently would leave that install stuck.
+See [app releases](docs/app-releases.md) for the two release tracks, builds,
+and release-note commands. The Home Assistant catalog contains the preview in
+`app-elias-ems/` and the PV helper in `app-helper-pv-curtail/`. `addon/`
+remains the development project for the full energy management app and its
+planning engine. Its Dockerfile is for development builds.
 
 ## Home Assistant ingress
 
@@ -265,28 +261,22 @@ To exercise the app inside Home Assistant itself, add this repo as a custom repo
 
 ## Naming
 
-- Display name (sidebar, Add-on Store, `name` in [addon/config.yaml](addon/config.yaml)): **Elias ems**.
+- Display name (sidebar, Add-on Store, `name` in [app-elias-ems/config.yaml](app-elias-ems/config.yaml)): **Elias ems**.
 - Slug/identifier (folder-safe, used in `slug` in config.yaml, npm package name, git remotes): **elias-ems**.
 - Changing `slug` in config.yaml is a breaking change for any already-installed add-on — Supervisor treats it as a different add-on, so existing installs need manual removal/reinstall rather than an in-place update.
 
 ## Versioning
 
-The add-on version lives in the `version` field of [addon/config.yaml](addon/config.yaml). Home Assistant Supervisor detects updates purely by comparing this string to the installed version — it does not look at commits or file diffs, so a version bump is what actually surfaces "Update available" in HA.
-
-- Use semver with an incrementing pre-release counter while pre-1.0: `1.0.0-alpha.1`, `1.0.0-alpha.2`, ... → `1.0.0-beta.1`, `1.0.0-beta.2`, ... → `1.0.0` for the first stable release.
-- Prefix Git tags with `v` (for example, `v1.0.0-alpha.39`). GitHub release titles, the Home Assistant version, and container image tags remain unprefixed.
-- Bump once per meaningful release (batch related changes), not on every commit.
-- **Never edit `version` by hand.** [image.yml](.github/workflows/image.yml)'s `bump` job owns it: publishing a GitHub release builds and pushes the image first, and only after that succeeds does the workflow commit the new `version` into `addon/config.yaml` on `main` and push. That order is load-bearing — Supervisor reads `version` from `main` to decide an update exists, so `main` must never advertise a version before its image is pullable. A feature PR should not touch `version` at all; cut a release when you want one in front of users:
-  ```bash
-  gh release create v1.0.0-alpha.39 --title 1.0.0-alpha.39 --generate-notes --prerelease
-  ```
+Follow [app releases](docs/app-releases.md). Supervisor offers updates by
+comparing the installed version with the one in the catalog manifest. Keep
+each app's version independent and preserve both app slugs.
 
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <description>`.
 
 - Common types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`.
-- Scope is optional; use it for the affected area (e.g. `addon`).
+- Use `elias-ems` for preview changes and `helper-pv-curtail` for PV helper changes. Keep user-facing changes to each app in separate commits so release notes can name the right app.
 - Description is imperative mood, lowercase, no trailing period.
 - Keep the subject line under ~72 characters; add a body for context when needed.
 

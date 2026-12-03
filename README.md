@@ -1,21 +1,19 @@
 # Elias ems
 
-A (H)EMS (Home Energy Management System) that complements and extends Home Assistant — see [docs/project.md](docs/project.md). Structured as a Home Assistant add-on repository so it installs as an app.
-
-📖 **[Documentation](https://elias-ems.github.io/elias-ems/)** — install, configure, and how battery control decides.
+A Home Assistant app repository for Elias EMS and PV Curtailment. See
+[project documentation](docs/project.md) for the full energy management system
+that remains in development.
 
 ## Installing in Home Assistant
 
-Requires a Supervisor-based install (Home Assistant OS or Supervised) — Core-only/plain Docker installs don't have an Add-on Store. Builds are published for `aarch64` and `amd64` only; 32-bit ARM (`armv7`) is not supported, matching Home Assistant's own dropping of it.
+Requires Home Assistant OS or Supervised on amd64 or aarch64.
 
-1. In the Home Assistant UI, go to **Settings → Add-ons → Add-on Store**.
-2. Click the **⋮** menu (top right) → **Repositories**.
-3. Add `https://github.com/elias-ems/elias-ems` and close the dialog.
-4. Refresh the store page — the "Elias EMS Add-ons" repository shows up with "Elias ems" listed.
-5. Open it and click **Install** — it pulls a prebuilt image, so this takes seconds rather than minutes.
-6. Once installed, click **Start**, then open the app from the sidebar panel.
-
-Then point it at your entities — the [configuration guide](https://elias-ems.github.io/elias-ems/guide/configure) covers the grid sensor's sign convention and what makes a battery steerable, which are the two things worth getting right first.
+1. Open **Settings → Apps → App store** and choose **Repositories** from the menu.
+2. Add `https://github.com/elias-ems/elias-ems`.
+3. Install **Elias ems** for the Hello World preview or **Elias-ems PV Curtailment**
+   for price-based solar curtailment. The PV helper builds on your Home Assistant host.
+4. Start the app and open its web UI. For PV setup or migration, follow the
+   [PV helper instructions](app-helper-pv-curtail/README.md).
 
 ## Development
 
@@ -42,15 +40,23 @@ cd addon && npm install && npm run dev:mock
 
 `npm install` is also what installs the git hooks. See [AGENTS.md](AGENTS.md) for the full command list, the ingress quirks worth knowing before touching `server.js`, and why this repo uses Biome rather than ESLint.
 
-### Releasing
+### Home Assistant apps and releases
 
-A GitHub release is what publishes a new version — merging to `main` never does. Publishing one builds and pushes the `amd64`/`aarch64` image to GHCR and, once that succeeds, bumps `version` in [addon/config.yaml](addon/config.yaml) on `main` for you:
+Add `https://github.com/elias-ems/elias-ems` to the Home Assistant app store.
+It lists two independently installable apps.
 
-```bash
-gh release create v1.0.0-alpha.39 --title 1.0.0-alpha.39 --generate-notes --prerelease
-```
+| App | Folder | GitHub release tag |
+| --- | --- | --- |
+| Elias EMS preview | [app-elias-ems/](app-elias-ems/) | `v<version>` |
+| Elias-ems PV Curtailment | [app-helper-pv-curtail/](app-helper-pv-curtail/) | `helper-pv-curtail-v<version>` |
 
-See [Versioning](AGENTS.md#versioning) and [Publishing the add-on image](AGENTS.md#publishing-the-add-on-image) in AGENTS.md for why the order matters and what [.github/workflows/image.yml](.github/workflows/image.yml) does.
+The preview shows Hello world on Home, Diagnostics, and Settings. Existing
+energy management source stays in `addon/` for development and tests. The
+preview does not run its battery or PV controllers.
+
+[Release instructions](docs/app-releases.md) cover versioning and per-app notes.
+[PV helper migration](app-helper-pv-curtail/README.md#migrate-an-existing-pv-helper)
+covers moving settings from the standalone repository.
 
 ### The documentation site
 
