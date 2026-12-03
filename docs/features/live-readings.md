@@ -15,9 +15,9 @@ Home Assistant ──WebSocket──▶ add-on ──SSE──▶ browser
 
 [`ha-live.server.ts`](../../addon/app/lib/ha-live.server.ts) holds one WebSocket per
 add-on process to `ws://supervisor/core/websocket` — the Supervisor's proxy to
-Core's WebSocket API, reachable because [config.yaml](../../addon/config.yaml) sets
-`homeassistant_api: true`, and authenticated with the same `SUPERVISOR_TOKEN` the
-REST calls use. Node 24 has a global `WebSocket` client, so nothing ships to make
+Core's WebSocket API. It authenticates with the same `SUPERVISOR_TOKEN` the REST
+calls use. Deploying the full controller requires an app manifest with
+`homeassistant_api: true`. Node 24 has a global `WebSocket` client, so nothing ships to make
 this work.
 
 Everything that reads a state goes through
