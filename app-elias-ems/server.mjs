@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -6,6 +7,12 @@ const pages = new Map([
   ["/diagnostics", "Diagnostics"],
   ["/settings", "Settings"],
 ]);
+const stylesheet = readFileSync(new URL("./style.css", import.meta.url));
+const stylesheetVersion = createHash("sha256")
+  .update(stylesheet)
+  .digest("hex")
+  .slice(0, 12);
+const stylesheetPath = `/style-${stylesheetVersion}.css`;
 const assets = new Map([
   ...["Regular", "Medium", "Bold"].map((weight) => {
     const path = `/fonts/Roboto-${weight}.woff2`;
@@ -14,10 +21,8 @@ const assets = new Map([
       ["font/woff2", readFileSync(new URL(`.${path}`, import.meta.url))],
     ];
   }),
-  [
-    "/style.css",
-    ["text/css", readFileSync(new URL("./style.css", import.meta.url))],
-  ],
+  ["/style.css", ["text/css", stylesheet]],
+  [stylesheetPath, ["text/css", stylesheet]],
   [
     "/icon.svg",
     ["image/svg+xml", readFileSync(new URL("./icon.svg", import.meta.url))],
@@ -50,6 +55,7 @@ export function handleRequest(request, response) {
 
   response.writeHead(page ? 200 : 404, {
     "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-cache",
   });
   response.end(`<!doctype html>
 <html lang="en">
@@ -59,7 +65,7 @@ export function handleRequest(request, response) {
   <meta name="color-scheme" content="light dark">
   <title>${page ? `${page} · ` : ""}Elias EMS</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href=".${stylesheetPath}">
 </head>
 <body>
   <header class="app-header">

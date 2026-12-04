@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
@@ -19,6 +20,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
   await once(server, "listening");
   const home = new URL(prefix, `http://127.0.0.1:${server.address().port}`);
 
+  let stylesheetHref;
   for (const [path, title] of [
     ["", "Home"],
     ["diagnostics", "Diagnostics"],
@@ -28,6 +30,9 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     const response = await fetch(url);
     const html = await response.text();
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
+    stylesheetHref = html.match(/rel="stylesheet" href="([^"]+)"/)?.[1];
+    assert.match(stylesheetHref, /style-[a-f0-9]{12}\.css$/);
     assert.match(html, /<h1>Hello world<\/h1>/);
     assert.match(html, new RegExp(`aria-current="page">${title}<`));
 
@@ -39,8 +44,13 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     }
   }
 
-  const stylesheetUrl = new URL("style.css", home);
+  const stylesheetUrl = new URL(stylesheetHref, home);
   const stylesheet = await (await fetch(stylesheetUrl)).text();
+  const hash = createHash("sha256")
+    .update(stylesheet)
+    .digest("hex")
+    .slice(0, 12);
+  assert(stylesheetUrl.pathname.endsWith(`/style-${hash}.css`));
   const fonts = [...stylesheet.matchAll(/url\("([^"]+\.woff2)"\)/g)];
   assert.equal(fonts.length, 3);
   for (const [, path] of fonts) {
