@@ -39,6 +39,18 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     }
   }
 
+  const stylesheetUrl = new URL("style.css", home);
+  const stylesheet = await (await fetch(stylesheetUrl)).text();
+  const fonts = [...stylesheet.matchAll(/url\("([^"]+\.woff2)"\)/g)];
+  assert.equal(fonts.length, 3);
+  for (const [, path] of fonts) {
+    const fontUrl = new URL(path, stylesheetUrl);
+    assert(fontUrl.pathname.startsWith(prefix));
+    const font = await fetch(fontUrl);
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get("content-type"), "font/woff2");
+  }
+
   assert.equal((await fetch(new URL("api/diagnostics", home))).status, 404);
   assert.equal(
     (await fetch(new URL("settings", home), { method: "POST" })).status,

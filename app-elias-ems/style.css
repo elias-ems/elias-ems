@@ -1,3 +1,27 @@
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/Roboto-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/Roboto-Medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/Roboto-Bold.woff2") format("woff2");
+}
+
 :root {
   color-scheme: light dark;
   --brand-ink: #112f53;
@@ -25,7 +49,9 @@ body {
 .app-header {
   display: flex;
   align-items: center;
-  height: 64px;
+  box-sizing: border-box;
+  height: 56px;
+  font-family: Roboto, Noto, sans-serif;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -45,18 +71,17 @@ body {
 
 .app-header-icon {
   display: none;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   margin: 7px 0;
 }
 
 .app-header-title {
   display: none;
-  font-weight: 700;
-  font-size: 1rem;
+  font-weight: 400;
+  font-size: 20px;
   line-height: 1.25;
   white-space: nowrap;
-  transform: translateY(1px);
 }
 
 .app-header nav {
@@ -95,12 +120,8 @@ body {
     gap: 0.5rem;
   }
 
-  .app-header-title,
   .app-header nav > a {
-    font-size: 0.875rem;
-  }
-
-  .app-header nav > a {
+    font-size: 14px;
     padding-inline: 0.5rem;
   }
 }
@@ -116,7 +137,6 @@ body {
 
   .app-header-title {
     display: block;
-    transform: none;
   }
 }
 

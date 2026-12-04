@@ -7,6 +7,13 @@ const pages = new Map([
   ["/settings", "Settings"],
 ]);
 const assets = new Map([
+  ...["Regular", "Medium", "Bold"].map((weight) => {
+    const path = `/fonts/Roboto-${weight}.woff2`;
+    return [
+      path,
+      ["font/woff2", readFileSync(new URL(`.${path}`, import.meta.url))],
+    ];
+  }),
   [
     "/style.css",
     ["text/css", readFileSync(new URL("./style.css", import.meta.url))],
@@ -57,7 +64,7 @@ export function handleRequest(request, response) {
 <body>
   <header class="app-header">
     <img class="app-header-logo" src="./logo.svg" alt="Elias EMS" width="128" height="32">
-    <img class="app-header-icon" src="./icon.svg" alt="Elias EMS" width="28" height="28">
+    <img class="app-header-icon" src="./icon.svg" alt="Elias EMS" width="24" height="24">
     <span class="app-header-title" aria-hidden="true">Elias EMS</span>
     <nav aria-label="Main">${links}</nav>
   </header>
