@@ -385,15 +385,18 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
   assert(script);
   assert.equal((await fetch(new URL(script, base))).status, 200);
-  assert.match(html, /<option value="">Today and tomorrow<\/option>/);
-  assert.match(html, /<option value="2026-03-31">Tue 31 Mar<\/option>/);
+  assert.match(html, /aria-label="Previous day" aria-disabled="true"/);
+  assert.match(html, /aria-label="Next day" href="\?forecast=2026-03-30"/);
   const later = await (
-    await fetch(new URL("?forecast=2026-03-31", base))
+    await fetch(new URL("?forecast=2026-03-30", base))
   ).text();
-  assert.match(later, /<option value="2026-03-31" selected>/);
+  assert.match(later, /aria-label="Previous day" href="\.\/"/);
+  assert.match(later, /aria-label="Next day" aria-disabled="true"/);
+  assert.match(later, /data-window-label="Tomorrow and Tue 31 Mar"/);
   assert.match(later, /9\.99 EUR\/kWh, Forecast/);
-  assert.doesNotMatch(later, /0\.19 EUR\/kWh/);
-  assert.equal((later.match(/<rect /g) ?? []).length, 1);
+  assert.match(later, /0\.19 EUR\/kWh, Forecast/);
+  assert.doesNotMatch(later, /0\.12 EUR\/kWh/);
+  assert.equal((later.match(/<rect /g) ?? []).length, 2);
   const expired = await (
     await fetch(new URL("?forecast=2000-01-01", base))
   ).text();

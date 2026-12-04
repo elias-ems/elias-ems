@@ -53,7 +53,6 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
   const calendar = calendarFor(zone);
   const timeZone = calendar.resolvedOptions().timeZone;
   const day = Date.parse(`${calendar.format(now)}T00:00:00Z`);
-  const firstLaterDay = midnight(day + 2 * dayMs, timeZone);
   const publishedThrough = timestamp(source?.attributes.knownUntil);
   const time = new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -82,31 +81,37 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
     month: "short",
   });
   const orderedSlots = [...slots.values()].sort((a, b) => a.start - b.start);
-  const laterDays = [
-    ...new Set(
-      orderedSlots
-        .filter((slot) => slot.start >= firstLaterDay)
-        .map((slot) => calendar.format(slot.start)),
-    ),
-  ].map((value) => {
-    const date = Date.parse(`${value}T00:00:00Z`);
-    return {
-      value,
-      label: dateLabel.format(date),
-      start: midnight(date, timeZone),
-      end: midnight(date + dayMs, timeZone),
-    };
-  });
-  const selected = laterDays.find(({ value }) => value === selectedDay);
-  const start = selected?.start ?? midnight(day, timeZone);
-  const end = selected?.end ?? firstLaterDay;
+  const lastSlot = orderedSlots.at(-1);
+  const lastDay = lastSlot
+    ? Date.parse(`${calendar.format(lastSlot.start)}T00:00:00Z`)
+    : day;
+  const lastWindow = Math.max(day, lastDay - dayMs);
+  const dayKey = (date) => new Date(date).toISOString().slice(0, 10);
+  const requested = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay ?? "")
+    ? Date.parse(`${selectedDay}T00:00:00Z`)
+    : NaN;
+  const windowDay =
+    requested >= day && requested <= lastDay
+      ? Math.min(requested, lastWindow)
+      : day;
+  const dayTitle = (date) => {
+    if (date === day) return "Today";
+    if (date === day + dayMs) return "Tomorrow";
+    return dateLabel.format(date);
+  };
+  const windowHref = (date) =>
+    date === day ? "./" : `?forecast=${dayKey(date)}`;
+  const start = midnight(windowDay, timeZone);
+  const tomorrow = midnight(windowDay + dayMs, timeZone);
+  const end = midnight(windowDay + 2 * dayMs, timeZone);
 
   return {
     start,
-    tomorrow: selected ? null : midnight(day + dayMs, timeZone),
+    tomorrow,
     end,
-    laterDays,
-    selected,
+    days: [dayTitle(windowDay), dayTitle(windowDay + dayMs)],
+    previous: windowDay > day ? windowHref(windowDay - dayMs) : null,
+    next: windowDay < lastWindow ? windowHref(windowDay + dayMs) : null,
     points: orderedSlots.filter(
       (slot) => slot.start >= start && slot.end <= end,
     ),
@@ -121,35 +126,41 @@ function marker(published) {
   return published ? "Published" : "Forecast";
 }
 
+function arrowLink(direction, href) {
+  const name = direction === "previous" ? "Previous day" : "Next day";
+  const path = direction === "previous" ? "M15 5l-7 7 7 7" : "m9 5 7 7-7 7";
+  return `<a class="price-arrow" data-direction="${direction}" aria-label="${name}" ${href ? `href="${href}"` : 'aria-disabled="true" role="link"'}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" /></svg>
+  </a>`;
+}
+
 export function renderEnergyPrices({
   start,
   tomorrow,
   end,
   points,
-  laterDays,
-  selected,
+  days,
+  previous,
+  next,
 }) {
-  const title = selected?.label ?? "Today and tomorrow";
-  const controls = laterDays.length
-    ? `<form class="price-window" action="./" method="get">
-    <label for="price-window">Forecast window</label>
-    <select id="price-window" name="forecast">
-      <option value="">Today and tomorrow</option>
-      ${laterDays.map(({ value, label }) => `<option value="${value}"${selected?.value === value ? " selected" : ""}>${label}</option>`).join("")}
-    </select>
-    <noscript><button type="submit">Show</button></noscript>
-  </form>`
-    : "";
+  const title = days.join(" and ");
   const contents = points.length
-    ? renderChart({ start, tomorrow, end, points, title })
+    ? renderChart({ start, tomorrow, end, points, title, days })
     : `<p class="price-note" role="status">No EPEX Predictor prices are available for this window.</p>`;
   return `<section class="energy-prices" aria-labelledby="energy-prices-heading">
-    <div class="card-header"><h2 id="energy-prices-heading">Energy prices</h2>${controls}</div>
-    <div class="card">${contents}</div>
+    <div class="card-header"><h2 id="energy-prices-heading">Energy prices</h2></div>
+    <div class="card">
+      <nav class="price-window" aria-label="Forecast window">
+        ${arrowLink("previous", previous)}${arrowLink("next", next)}
+      </nav>
+      <p class="visually-hidden" data-price-announcement role="status"></p>
+      <p class="price-note" data-price-error role="status" hidden>Could not load forecast prices. Try again.</p>
+      <div data-price-chart data-window-label="${title}">${contents}</div>
+    </div>
   </section>`;
 }
 
-function renderChart({ start, tomorrow, end, points, title }) {
+function renderChart({ start, tomorrow, end, points, title, days }) {
   const prices = points.map(({ price }) => price);
   const high = Math.max(0, ...prices);
   const low = Math.min(0, ...prices);
@@ -157,7 +168,7 @@ function renderChart({ start, tomorrow, end, points, title }) {
   const x = (time) => (100 * (time - start)) / (end - start);
   const y = (price) => 5 + (90 * (high - price)) / range;
   const zero = y(0);
-  const divider = tomorrow === null ? null : x(tomorrow);
+  const divider = x(tomorrow);
   const bars = points
     .map((point) => {
       const top = y(point.price);
@@ -175,13 +186,9 @@ function renderChart({ start, tomorrow, end, points, title }) {
       <span>${money(high)}</span>${low !== high ? `<span>${money(low)}</span>` : ""}
     </div>
     <div>
-      ${
-        divider === null
-          ? `<div class="price-chart-days"><strong>${title}</strong></div>`
-          : `<div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
-          <strong>Today</strong><strong>Tomorrow</strong>
-        </div>`
-      }
+      <div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
+        <strong>${days[0]}</strong><strong>${days[1]}</strong>
+      </div>
       <div class="price-chart-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy prices in EUR per kWh for ${title}">
           <defs>
@@ -191,7 +198,7 @@ function renderChart({ start, tomorrow, end, points, title }) {
             </pattern>
           </defs>
           <line x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />
-          ${divider === null ? "" : `<line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />`}
+          <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
           ${bars}
         </svg>
         ${buttons}

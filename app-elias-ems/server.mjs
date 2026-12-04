@@ -139,13 +139,11 @@ function renderPage({ path, page, doctorReport, forecast }) {
   <title>${page ? `${page} · ` : ""}Elias EMS</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href=".${stylesheetPath}">
-  ${forecast && (forecast.points.length || forecast.laterDays.length) ? `<script type="module" src=".${chartScriptPath}"></script>` : ""}
+  ${forecast ? `<script type="module" src=".${chartScriptPath}"></script>` : ""}
 </head>
 <body>
   <header class="app-header">
     <img class="app-header-logo" src="./logo.svg" alt="Elias EMS" width="128" height="32">
-    <img class="app-header-icon" src="./icon.svg" alt="Elias EMS" width="24" height="24">
-    <span class="app-header-title" aria-hidden="true">Elias EMS</span>
     <nav aria-label="Main">${links}</nav>
   </header>
   <main>${body}</main>
