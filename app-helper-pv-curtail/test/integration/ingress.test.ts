@@ -114,9 +114,24 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       const diagnostics = await fetch(new URL("diagnostics", stack.baseUrl));
       expect(diagnostics.status).toBe(200);
       expect(await diagnostics.text()).toContain("nothing logged yet");
-      const asset = html.match(/href="([^"]+\/assets\/[^"]+)"/)?.[1];
+      const asset = html.match(/href="([^"]+\/assets\/[^"]+\.css)"/)?.[1];
       expect(asset).toBeDefined();
-      expect((await fetch(new URL(asset ?? "", stack.baseUrl))).ok).toBe(true);
+      const stylesheetUrl = new URL(asset ?? "", stack.baseUrl);
+      const stylesheet = await fetch(stylesheetUrl);
+      expect(stylesheet.ok).toBe(true);
+      const fonts = [
+        ...(await stylesheet.text()).matchAll(/url\(([^)]+\.woff2)\)/g),
+      ];
+      expect(fonts).toHaveLength(3);
+      for (const [, path] of fonts) {
+        const fontUrl = new URL(path, stylesheetUrl);
+        expect(
+          fontUrl.pathname.startsWith(new URL(stack.baseUrl).pathname),
+        ).toBe(true);
+        const font = await fetch(fontUrl);
+        expect(font.ok).toBe(true);
+        expect(font.headers.get("content-type")).toContain("font/woff2");
+      }
 
       const settings = new URL("settings", stack.baseUrl);
       async function save(

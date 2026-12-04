@@ -6,10 +6,6 @@ import AppPageLink from "./AppPageLink";
 const headerStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
-  // Matches the height of Home Assistant's own app bar, so the add-on's bar
-  // lines up with HA's when HA shows one (narrow layouts, where the panel gets
-  // a header with the sidebar's menu button).
-  height: 64,
   background: "var(--color-header-bg)",
   color: "var(--color-header-text)",
   // Above the autocomplete's suggestion popover, which sits at 10.
@@ -19,7 +15,7 @@ const headerStyle: CSSProperties = {
 };
 
 const titleStyle: CSSProperties = {
-  fontWeight: 700,
+  fontWeight: 400,
 };
 
 const navStyle: CSSProperties = {
@@ -56,8 +52,8 @@ export default function AppHeader() {
         className="app-header-icon"
         src={brandIcon}
         alt="Elias EMS"
-        width={28}
-        height={28}
+        width={24}
+        height={24}
       />
       <span aria-hidden="true" className="app-header-title" style={titleStyle}>
         Elias EMS

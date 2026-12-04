@@ -3,4 +3,10 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [reactRouter()],
+  experimental: {
+    renderBuiltUrl(_filename, { hostType }) {
+      // CSS assets must resolve under the current Supervisor ingress prefix.
+      if (hostType === "css") return { relative: true };
+    },
+  },
 });
