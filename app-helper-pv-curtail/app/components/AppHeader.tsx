@@ -59,8 +59,8 @@ export default function AppHeader() {
         width={28}
         height={28}
       />
-      <span className="app-header-title" style={titleStyle}>
-        PV Curtailment
+      <span aria-hidden="true" className="app-header-title" style={titleStyle}>
+        Elias EMS
       </span>
       <nav aria-label="Main" style={navStyle}>
         <AppPageLink to="/" end style={linkStyle}>

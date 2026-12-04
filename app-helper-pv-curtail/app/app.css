@@ -212,6 +212,7 @@ select {
 
 .app-header :focus-visible {
   outline-color: var(--color-header-text);
+  outline-offset: -2px;
 }
 
 .app-header {
@@ -235,6 +236,7 @@ select {
 }
 
 .app-header-title {
+  display: none;
   font-size: 1rem;
   line-height: 1.25;
   white-space: nowrap;
@@ -281,6 +283,7 @@ select {
   }
 
   .app-header-title {
+    display: block;
     transform: none;
   }
 }
