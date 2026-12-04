@@ -19,14 +19,13 @@ const headerStyle: CSSProperties = {
 };
 
 const titleStyle: CSSProperties = {
-  // Pushes the links to the far end of the bar.
-  marginRight: "auto",
   fontWeight: 700,
 };
 
 const navStyle: CSSProperties = {
   display: "flex",
   alignSelf: "stretch",
+  marginInlineStart: "auto",
 };
 
 /**
@@ -46,12 +45,24 @@ const linkStyle = ({ isActive }: { isActive: boolean }): CSSProperties => ({
 export default function AppHeader() {
   return (
     <header className="app-header" style={headerStyle}>
-      <img className="app-header-logo" src={brandLogo} alt="elias-ems" />
-      <img className="app-header-icon" src={brandIcon} alt="elias-ems" />
+      <img
+        className="app-header-logo"
+        src={brandLogo}
+        alt="Elias EMS"
+        width={128}
+        height={32}
+      />
+      <img
+        className="app-header-icon"
+        src={brandIcon}
+        alt="Elias EMS"
+        width={28}
+        height={28}
+      />
       <span className="app-header-title" style={titleStyle}>
         PV Curtailment
       </span>
-      <nav style={navStyle}>
+      <nav aria-label="Main" style={navStyle}>
         <AppPageLink to="/" end style={linkStyle}>
           Home
         </AppPageLink>
