@@ -9,6 +9,6 @@ arch:
 init: false
 ingress: true
 ingress_port: 3000
-panel_icon: mdi:home-analytics
+panel_icon: mdi:lightning-bolt
 startup: application
 boot: auto

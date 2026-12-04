@@ -15,6 +15,10 @@ const assets = new Map([
     "/icon.svg",
     ["image/svg+xml", readFileSync(new URL("./icon.svg", import.meta.url))],
   ],
+  [
+    "/logo.svg",
+    ["image/svg+xml", readFileSync(new URL("./logo.svg", import.meta.url))],
+  ],
 ]);
 
 export function handleRequest(request, response) {
@@ -51,8 +55,10 @@ export function handleRequest(request, response) {
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="./"><img src="./icon.svg" alt="" width="28" height="28">Elias EMS</a>
+  <header class="app-header">
+    <img class="app-header-logo" src="./logo.svg" alt="Elias EMS" width="128" height="32">
+    <img class="app-header-icon" src="./icon.svg" alt="Elias EMS" width="28" height="28">
+    <span class="app-header-title" aria-hidden="true">Elias EMS</span>
     <nav aria-label="Main">${links}</nav>
   </header>
   <main><h1>${page ? "Hello world" : "Page not found"}</h1></main>

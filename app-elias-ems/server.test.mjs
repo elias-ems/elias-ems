@@ -31,7 +31,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     assert.match(html, /<h1>Hello world<\/h1>/);
     assert.match(html, new RegExp(`aria-current="page">${title}<`));
 
-    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+    for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const linked = new URL(href, url);
       assert(linked.pathname.startsWith(prefix));
       const linkResponse = await fetch(linked, { method: "HEAD" });
