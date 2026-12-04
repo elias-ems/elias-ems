@@ -324,3 +324,62 @@ test("Home renders the Doctor card with escaped output and exposes /api/doctor",
   assert.equal(json.checks.length, 3);
   assert.equal(json.checks[0].label, "Running");
 });
+
+test("Home charts the EPEX price sensor and keeps diagnostic attributes private", async (t) => {
+  const startsAt = (time) => `2026-03-${time}+02:00`;
+  const supervisorUrl = await startMockSupervisor((request, response) => {
+    const payload = {
+      "/core/api/config": {
+        components: ["epexpredictor"],
+        time_zone: "Europe/Brussels",
+      },
+      "/core/api/states": [
+        {
+          entity_id: "sensor.epexpredictor_be_forecast_fetched",
+          state: "2026-03-29T05:30:00Z",
+          attributes: { device_class: "timestamp" },
+        },
+        {
+          entity_id: "sensor.epexpredictor_be_price_prediction",
+          state: "0.12",
+          attributes: {
+            unit_of_measurement: "EUR/kWh",
+            knownUntil: startsAt("29T08:00:00"),
+            prices: [
+              { startsAt: startsAt("29T08:00:00"), total: -0.02 },
+              { startsAt: startsAt("29T08:30:00"), total: 0.12 },
+              { startsAt: startsAt("30T23:45:00"), total: 0.19 },
+              { startsAt: startsAt("31T00:00:00"), total: 9.99 },
+              { startsAt: "invalid", total: 9.99 },
+            ],
+          },
+        },
+      ],
+    }[request.url];
+    response.writeHead(payload ? 200 : 404, {
+      "Content-Type": "application/json",
+    });
+    response.end(JSON.stringify(payload ?? {}));
+  }, t);
+  const handler = createRequestHandler({
+    doctor: { token: "secret-test-token", supervisorUrl },
+    now: () => Date.parse("2026-03-29T10:00:00+02:00"),
+  });
+  const base = await startMockSupervisor(handler, t);
+  const page = await fetch(base);
+  const html = await page.text();
+  assert.match(html, /Energy prices/);
+  assert.match(html, /-0\.02 EUR\/kWh, Published/);
+  assert.match(html, /0\.12 EUR\/kWh, Forecast/);
+  assert.match(html, /0\.19 EUR\/kWh, Forecast/);
+  assert.match(html, /48\.93617\d+fr/);
+  assert.doesNotMatch(html, /9\.99|secret-test-token/);
+  assert.equal((html.match(/<rect /g) ?? []).length, 3);
+
+  const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
+  assert(script);
+  assert.equal((await fetch(new URL(script, base))).status, 200);
+  const doctor = await (await fetch(new URL("api/doctor", base))).text();
+  assert.match(doctor, /2 sensors/);
+  assert.doesNotMatch(doctor, /knownUntil|secret-test-token|0\.12/);
+});

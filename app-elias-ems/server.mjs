@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 import { checkDependencies } from "./doctor.mjs";
+import { epexForecast, renderEnergyPrices } from "./energy-prices.mjs";
 
 const pages = new Map([
   ["/", "Home"],
@@ -15,7 +16,12 @@ const stylesheetVersion = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 const stylesheetPath = `/style-${stylesheetVersion}.css`;
+const chartScript = readFileSync(
+  new URL("./energy-prices.client.mjs", import.meta.url),
+);
+const chartScriptPath = `/energy-prices-${createHash("sha256").update(chartScript).digest("hex").slice(0, 12)}.mjs`;
 const assets = new Map([
+  [chartScriptPath, ["text/javascript", chartScript]],
   ...["Regular", "Medium", "Bold"].map((weight) => {
     const path = `/fonts/Roboto-${weight}.woff2`;
     return [
@@ -109,7 +115,7 @@ function renderDoctorCard(report) {
   </section>`;
 }
 
-function renderPage({ path, page, doctorReport }) {
+function renderPage({ path, page, doctorReport, forecast }) {
   const links = Array.from(pages, ([href, label]) => {
     const current = href === path ? ' aria-current="page"' : "";
     return `<a href=".${href}"${current}>${label}</a>`;
@@ -119,7 +125,7 @@ function renderPage({ path, page, doctorReport }) {
   if (!page) {
     body = "<h1>Page not found</h1>";
   } else if (path === "/") {
-    body = `<h1 class="page-title">Home</h1>${renderDoctorCard(doctorReport)}`;
+    body = `<h1 class="page-title">Home</h1>${forecast ? renderEnergyPrices(forecast) : ""}${renderDoctorCard(doctorReport)}`;
   } else {
     body = "<h1>Hello world</h1>";
   }
@@ -133,6 +139,7 @@ function renderPage({ path, page, doctorReport }) {
   <title>${page ? `${page} · ` : ""}Elias EMS</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href=".${stylesheetPath}">
+  ${forecast?.points.length ? `<script type="module" src=".${chartScriptPath}"></script>` : ""}
 </head>
 <body>
   <header class="app-header">
@@ -148,7 +155,9 @@ function renderPage({ path, page, doctorReport }) {
 
 export function createRequestHandler(options = {}) {
   const getDoctorReport =
-    options.checkDependencies ?? (() => checkDependencies(options.doctor));
+    options.checkDependencies ??
+    ((onEnergyPrices) =>
+      checkDependencies({ ...options.doctor, onEnergyPrices }));
 
   return async function handleRequest(request, response) {
     try {
@@ -177,8 +186,14 @@ export function createRequestHandler(options = {}) {
       }
 
       const page = pages.get(path);
-      const doctorReport = path === "/" ? await getDoctorReport() : null;
-      const html = renderPage({ path, page, doctorReport });
+      let forecast;
+      const doctorReport =
+        path === "/"
+          ? await getDoctorReport((sensors, zone) => {
+              forecast = epexForecast(sensors, zone, options.now?.());
+            })
+          : null;
+      const html = renderPage({ path, page, doctorReport, forecast });
 
       response.writeHead(page ? 200 : 404, {
         "Content-Type": "text/html; charset=utf-8",

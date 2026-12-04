@@ -1,7 +1,11 @@
 const DEFAULT_SUPERVISOR_URL = "http://supervisor";
 const DEFAULT_TIMEOUT_MS = 5_000;
 
-export const EVCC_SLUGS = ["49686a9f_evcc", "49686a9f_evcc-nightly", "local_evcc"];
+export const EVCC_SLUGS = [
+  "49686a9f_evcc",
+  "49686a9f_evcc-nightly",
+  "local_evcc",
+];
 export const PV_HELPER_DEFAULT_SLUGS = [
   "e1046b12_helper-pv-curtail",
   "local_helper-pv-curtail",
@@ -128,6 +132,7 @@ async function checkEpexPredictor({
   supervisorUrl,
   token,
   timeoutMs,
+  onEnergyPrices,
 }) {
   const meta = {
     id: "epexpredictor",
@@ -188,11 +193,14 @@ async function checkEpexPredictor({
         typeof entity?.entity_id === "string" &&
         entity.entity_id.startsWith("sensor.epexpredictor_"),
     );
+    onEnergyPrices?.(sensors, config.body.time_zone);
     if (sensors.length === 1) {
       detail = `Integration loaded (${sensors[0].entity_id})`;
     } else if (sensors.length > 1) {
       detail = `Integration loaded (${sensors.length} sensors)`;
     }
+  } else {
+    onEnergyPrices?.([], config.body.time_zone);
   }
 
   return {
@@ -223,7 +231,8 @@ export async function checkDependencies(options = {}) {
     DEFAULT_SUPERVISOR_URL
   ).replace(/\/+$/, "");
   const timeoutMs =
-    options.timeoutMs ?? (Number(process.env.HA_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS);
+    options.timeoutMs ??
+    (Number(process.env.HA_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS);
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const now = options.now ?? (() => new Date());
 
@@ -287,6 +296,7 @@ export async function checkDependencies(options = {}) {
       supervisorUrl,
       token,
       timeoutMs,
+      onEnergyPrices: options.onEnergyPrices,
     }),
     probeSupervisorApp({
       fetchImpl,

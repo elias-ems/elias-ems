@@ -335,3 +335,100 @@ h2 {
 .refresh-link:hover {
   text-decoration: underline;
 }
+
+.energy-prices {
+  margin-bottom: 1.25rem;
+  --color-chart-bar: light-dark(#6b8299, #9aa5b1);
+  --color-chart-now: light-dark(#334155, #e2e8f0);
+  --shadow-popover: light-dark(
+    0 4px 12px rgba(0, 0, 0, 0.08),
+    0 4px 12px rgba(0, 0, 0, 0.5)
+  );
+}
+
+.price-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.price-chart-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.price-chart-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-top: 1.5rem;
+  text-align: right;
+}
+
+.price-chart-days {
+  display: grid;
+  margin-bottom: 0.25rem;
+  text-align: center;
+}
+
+.price-chart-plot {
+  position: relative;
+}
+
+.price-chart-plot svg {
+  display: block;
+  width: 100%;
+  height: clamp(10rem, 28vw, 16rem);
+  background: var(--color-bg);
+}
+
+.price-chart-plot line {
+  stroke: var(--color-border-strong);
+}
+
+.price-chart-active {
+  fill: var(--color-chart-now);
+}
+
+.price-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+.price-chart-slot {
+  position: absolute;
+  inset-block: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+}
+
+.price-chart-slot:focus-visible {
+  outline: 1px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
+.price-chart-tooltip {
+  position: absolute;
+  top: 0.375rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.3rem 0.5rem;
+  white-space: nowrap;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.375rem;
+  box-shadow: var(--shadow-popover);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.price-chart-tooltip[hidden] {
+  display: none;
+}
