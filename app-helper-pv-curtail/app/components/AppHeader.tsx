@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import brandLogo from "../assets/elias-ems-dark.svg?inline";
-import brandIcon from "../assets/elias-ems-icon.svg?inline";
 import AppPageLink from "./AppPageLink";
 
 const headerStyle: CSSProperties = {
@@ -12,10 +11,6 @@ const headerStyle: CSSProperties = {
   position: "sticky",
   top: 0,
   zIndex: 20,
-};
-
-const titleStyle: CSSProperties = {
-  fontWeight: 400,
 };
 
 const navStyle: CSSProperties = {
@@ -48,16 +43,6 @@ export default function AppHeader() {
         width={128}
         height={32}
       />
-      <img
-        className="app-header-icon"
-        src={brandIcon}
-        alt="Elias EMS"
-        width={24}
-        height={24}
-      />
-      <span aria-hidden="true" className="app-header-title" style={titleStyle}>
-        Elias EMS
-      </span>
       <nav aria-label="Main" style={navStyle}>
         <AppPageLink to="/" end style={linkStyle}>
           Home

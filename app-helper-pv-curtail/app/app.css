@@ -255,20 +255,6 @@ select {
   margin: 8px 0;
 }
 
-.app-header-icon {
-  display: none;
-  width: 24px;
-  height: 24px;
-  margin: 7px 0;
-}
-
-.app-header-title {
-  display: none;
-  font-size: 20px;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
 .app-header nav > a {
   padding-inline: 0.875rem;
 }
@@ -297,21 +283,7 @@ select {
 
 @media (max-width: 520px) {
   .app-header-logo {
-    display: none;
-  }
-
-  .app-header-icon {
-    display: block;
-  }
-
-  .app-header-title {
-    display: block;
-  }
-}
-
-@media (max-width: 380px) {
-  .app-header-title {
-    display: none;
+    width: clamp(5rem, 26vw, 8rem);
   }
 }
 
