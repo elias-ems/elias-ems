@@ -9,6 +9,9 @@ arch:
 init: false
 ingress: true
 ingress_port: 3000
+homeassistant_api: true
+hassio_api: true
+hassio_role: default
 panel_icon: mdi:lightning-bolt
 startup: application
 boot: auto

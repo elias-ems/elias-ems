@@ -4,7 +4,17 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 
-import { handleRequest } from "./server.mjs";
+import { checkDependencies } from "./doctor.mjs";
+import { createRequestHandler, handleRequest } from "./server.mjs";
+
+async function startMockSupervisor(handler, t) {
+  const server = createServer((request, response) => {
+    handler(request, response);
+  }).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  return `http://127.0.0.1:${server.address().port}`;
+}
 
 test("the preview and its assets work under a Supervisor ingress prefix", async (t) => {
   const prefix = "/api/hassio_ingress/mock-session/";
@@ -21,10 +31,10 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
   const home = new URL(prefix, `http://127.0.0.1:${server.address().port}`);
 
   let stylesheetHref;
-  for (const [path, title] of [
-    ["", "Home"],
-    ["diagnostics", "Diagnostics"],
-    ["settings", "Settings"],
+  for (const [path, title, heading] of [
+    ["", "Home", '<h1 class="page-title">Home</h1>'],
+    ["diagnostics", "Diagnostics", "<h1>Hello world</h1>"],
+    ["settings", "Settings", "<h1>Hello world</h1>"],
   ]) {
     const url = new URL(path, home);
     const response = await fetch(url);
@@ -33,10 +43,18 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     assert.equal(response.headers.get("cache-control"), "no-cache");
     stylesheetHref = html.match(/rel="stylesheet" href="([^"]+)"/)?.[1];
     assert.match(stylesheetHref, /style-[a-f0-9]{12}\.css$/);
-    assert.match(html, /<h1>Hello world<\/h1>/);
+    assert(html.includes(heading));
     assert.match(html, new RegExp(`aria-current="page">${title}<`));
 
+    if (path === "") {
+      assert.match(html, /<h2 id="doctor-heading">Doctor<\/h2>/);
+      assert.match(html, /evcc/);
+      assert.match(html, /EpexPredictor/);
+      assert.match(html, /Elias-ems PV Curtailment/);
+    }
+
     for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (href.startsWith("https://")) continue;
       const linked = new URL(href, url);
       assert(linked.pathname.startsWith(prefix));
       const linkResponse = await fetch(linked, { method: "HEAD" });
@@ -66,4 +84,243 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     (await fetch(new URL("settings", home), { method: "POST" })).status,
     405,
   );
+});
+
+test("checkDependencies reports unavailable outside Home Assistant", async () => {
+  const report = await checkDependencies({
+    token: "",
+    now: () => new Date("2026-12-04T12:00:00.000Z"),
+  });
+
+  assert.equal(report.supervisorAvailable, false);
+  assert.equal(report.checkedAt, "2026-12-04T12:00:00.000Z");
+  assert.equal(report.checks.length, 3);
+  for (const check of report.checks) {
+    assert.equal(check.status, "unknown");
+    assert.equal(check.label, "Unavailable");
+  }
+});
+
+test("checkDependencies detects installed evcc, EpexPredictor, and PV helper", async (t) => {
+  const supervisorUrl = await startMockSupervisor((request, response) => {
+    assert.equal(request.headers.authorization, "Bearer test-token");
+    response.writeHead(200, { "Content-Type": "application/json" });
+
+    if (request.url === "/addons/self/info") {
+      response.end(
+        JSON.stringify({
+          result: "ok",
+          data: { slug: "deadbeef_elias-ems", version: "1.0.0" },
+        }),
+      );
+      return;
+    }
+
+    if (request.url === "/addons/49686a9f_evcc/info") {
+      response.end(
+        JSON.stringify({
+          result: "ok",
+          data: {
+            slug: "49686a9f_evcc",
+            version: "0.200.1",
+            state: "started",
+          },
+        }),
+      );
+      return;
+    }
+
+    if (request.url === "/addons/deadbeef_helper-pv-curtail/info") {
+      response.end(
+        JSON.stringify({
+          result: "ok",
+          data: {
+            slug: "deadbeef_helper-pv-curtail",
+            version: "0.1.24",
+            state: "stopped",
+          },
+        }),
+      );
+      return;
+    }
+
+    if (request.url === "/core/api/config") {
+      response.end(
+        JSON.stringify({
+          components: ["sensor", "epexpredictor", "sun"],
+        }),
+      );
+      return;
+    }
+
+    if (request.url === "/core/api/states") {
+      response.end(
+        JSON.stringify([
+          { entity_id: "sensor.sun_next_dawn", state: "2026-12-05" },
+          {
+            entity_id: "sensor.epexpredictor_de_price_prediction",
+            state: "0.12",
+          },
+        ]),
+      );
+      return;
+    }
+
+    response.writeHead(404).end(JSON.stringify({ result: "error" }));
+  }, t);
+
+  const report = await checkDependencies({
+    token: "test-token",
+    supervisorUrl,
+  });
+
+  assert.equal(report.supervisorAvailable, true);
+  assert.deepEqual(
+    report.checks.map((check) => ({
+      id: check.id,
+      status: check.status,
+      label: check.label,
+      detail: check.detail,
+    })),
+    [
+      {
+        id: "evcc",
+        status: "ok",
+        label: "Running",
+        detail: "Installed (49686a9f_evcc, v0.200.1)",
+      },
+      {
+        id: "epexpredictor",
+        status: "ok",
+        label: "Installed",
+        detail: "Integration loaded (sensor.epexpredictor_de_price_prediction)",
+      },
+      {
+        id: "helper-pv-curtail",
+        status: "warn",
+        label: "Stopped",
+        detail: "Installed (deadbeef_helper-pv-curtail, v0.1.24)",
+      },
+    ],
+  );
+});
+
+test("checkDependencies distinguishes store-only or uninstalled apps from API errors", async (t) => {
+  const supervisorUrl = await startMockSupervisor((request, response) => {
+    if (request.url === "/addons/self/info") {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({
+          result: "ok",
+          data: { slug: "e1046b12_elias-ems", version: "1.0.0" },
+        }),
+      );
+      return;
+    }
+
+    if (request.url === "/addons/e1046b12_helper-pv-curtail/info") {
+      // Present in the store repository, not installed on the host.
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({
+          result: "ok",
+          data: { slug: "e1046b12_helper-pv-curtail", version: null },
+        }),
+      );
+      return;
+    }
+
+    if (
+      request.url === "/addons/local_helper-pv-curtail/info" ||
+      request.url === "/addons/49686a9f_evcc/info" ||
+      request.url === "/addons/49686a9f_evcc-nightly/info" ||
+      request.url === "/addons/local_evcc/info"
+    ) {
+      response.writeHead(400, { "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({ result: "error", message: "Addon is not installed" }),
+      );
+      return;
+    }
+
+    if (request.url === "/core/api/config") {
+      response.writeHead(403, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ message: "Forbidden" }));
+      return;
+    }
+
+    response.writeHead(404).end();
+  }, t);
+
+  const report = await checkDependencies({
+    token: "test-token",
+    supervisorUrl,
+  });
+
+  assert.equal(report.checks[0].status, "missing");
+  assert.equal(report.checks[0].label, "Not installed");
+
+  assert.equal(report.checks[1].status, "unknown");
+  assert.equal(report.checks[1].label, "Unavailable");
+  assert.match(report.checks[1].detail, /403/);
+
+  assert.equal(report.checks[2].status, "missing");
+  assert.equal(report.checks[2].label, "Not installed");
+});
+
+test("Home renders the Doctor card with escaped output and exposes /api/doctor", async (t) => {
+  const handler = createRequestHandler({
+    checkDependencies: async () => ({
+      checkedAt: "2026-12-04T12:00:00.000Z",
+      supervisorAvailable: true,
+      checks: [
+        {
+          id: "evcc",
+          name: "evcc",
+          kind: "app",
+          status: "ok",
+          label: "Running",
+          detail: "Installed (49686a9f_evcc, v0.200.1)",
+          href: "https://github.com/evcc-io/hassio-addon",
+        },
+        {
+          id: "epexpredictor",
+          name: "EpexPredictor",
+          kind: "integration",
+          status: "missing",
+          label: "Not installed",
+          detail: "Missing <script>alert(1)</script>",
+          href: "https://github.com/b3nn0/EpexPredictor",
+        },
+        {
+          id: "helper-pv-curtail",
+          name: "Elias-ems PV Curtailment",
+          kind: "app",
+          status: "ok",
+          label: "Running",
+          detail: "Installed (e1046b12_helper-pv-curtail, v0.1.24)",
+          href: "https://github.com/elias-ems/elias-ems",
+        },
+      ],
+    }),
+  });
+
+  const server = createServer(handler).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const homeHtml = await (await fetch(`${base}/`)).text();
+  assert.match(homeHtml, /2 of 3 ready \(1 not installed\)\./);
+  assert.match(homeHtml, /status-pill--ok">Running</);
+  assert.match(homeHtml, /status-pill--missing">Not installed</);
+  assert(!homeHtml.includes("<script>alert(1)</script>"));
+  assert(homeHtml.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+
+  const apiResponse = await fetch(`${base}/api/doctor`);
+  assert.equal(apiResponse.status, 200);
+  assert.match(apiResponse.headers.get("content-type"), /application\/json/);
+  const json = await apiResponse.json();
+  assert.equal(json.checks.length, 3);
+  assert.equal(json.checks[0].label, "Running");
 });

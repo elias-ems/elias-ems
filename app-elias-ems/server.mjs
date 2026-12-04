@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
+import { checkDependencies } from "./doctor.mjs";
+
 const pages = new Map([
   ["/", "Home"],
   ["/diagnostics", "Diagnostics"],
@@ -33,31 +35,96 @@ const assets = new Map([
   ],
 ]);
 
-export function handleRequest(request, response) {
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    response.writeHead(405, { Allow: "GET, HEAD" }).end();
-    return;
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function summarizeReport(report) {
+  if (!report.supervisorAvailable) {
+    return (
+      report.note ??
+      "Supervisor API is unavailable; dependency checks could not run."
+    );
   }
 
-  const path = request.url.split("?")[0];
-  const asset = assets.get(path);
-  if (asset) {
-    const [type, content] = asset;
-    response.writeHead(200, { "Content-Type": type }).end(content);
-    return;
+  const readyCount = report.checks.filter(
+    (check) => check.status === "ok",
+  ).length;
+  const totalCount = report.checks.length;
+  if (readyCount === totalCount) {
+    return `All ${totalCount} dependencies are installed and active.`;
   }
 
-  const page = pages.get(path);
+  const missingCount = report.checks.filter(
+    (check) => check.status === "missing",
+  ).length;
+  const stoppedCount = report.checks.filter(
+    (check) => check.status === "warn",
+  ).length;
+  const unknownCount = report.checks.filter(
+    (check) => check.status === "unknown",
+  ).length;
+
+  const parts = [];
+  if (missingCount > 0) parts.push(`${missingCount} not installed`);
+  if (stoppedCount > 0) parts.push(`${stoppedCount} stopped`);
+  if (unknownCount > 0) parts.push(`${unknownCount} unavailable`);
+  return `${readyCount} of ${totalCount} ready (${parts.join(", ")}).`;
+}
+
+function renderDoctorCard(report) {
+  const rows = report.checks
+    .map((check) => {
+      const kindLabel = check.kind === "app" ? "App" : "Integration";
+      const nameMarkup = check.href
+        ? `<a href="${escapeHtml(check.href)}" target="_blank" rel="noreferrer"><strong>${escapeHtml(check.name)}</strong></a>`
+        : `<strong>${escapeHtml(check.name)}</strong>`;
+      return `<li>
+        <div class="doctor-item-info">
+          <div class="doctor-item-title">
+            ${nameMarkup}
+            <span class="doctor-item-kind">${escapeHtml(kindLabel)}</span>
+          </div>
+          <p class="doctor-item-detail">${escapeHtml(check.detail)}</p>
+        </div>
+        <span class="status-pill status-pill--${escapeHtml(check.status)}">${escapeHtml(check.label)}</span>
+      </li>`;
+    })
+    .join("");
+
+  return `<section class="card-section" aria-labelledby="doctor-heading">
+    <div class="card-header">
+      <h2 id="doctor-heading">Doctor</h2>
+      <a class="refresh-link" href="./">Re-check</a>
+    </div>
+    <div class="card">
+      <p class="doctor-summary" role="status">${escapeHtml(summarizeReport(report))}</p>
+      <ul class="doctor-list">${rows}</ul>
+    </div>
+  </section>`;
+}
+
+function renderPage({ path, page, doctorReport }) {
   const links = Array.from(pages, ([href, label]) => {
     const current = href === path ? ' aria-current="page"' : "";
     return `<a href=".${href}"${current}>${label}</a>`;
   }).join("");
 
-  response.writeHead(page ? 200 : 404, {
-    "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": "no-cache",
-  });
-  response.end(`<!doctype html>
+  let body;
+  if (!page) {
+    body = "<h1>Page not found</h1>";
+  } else if (path === "/") {
+    body = `<h1 class="page-title">Home</h1>${renderDoctorCard(doctorReport)}`;
+  } else {
+    body = "<h1>Hello world</h1>";
+  }
+
+  return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -74,14 +141,71 @@ export function handleRequest(request, response) {
     <span class="app-header-title" aria-hidden="true">Elias EMS</span>
     <nav aria-label="Main">${links}</nav>
   </header>
-  <main><h1>${page ? "Hello world" : "Page not found"}</h1></main>
+  <main>${body}</main>
 </body>
-</html>`);
+</html>`;
 }
 
+export function createRequestHandler(options = {}) {
+  const getDoctorReport =
+    options.checkDependencies ?? (() => checkDependencies(options.doctor));
+
+  return async function handleRequest(request, response) {
+    try {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        response.writeHead(405, { Allow: "GET, HEAD" }).end();
+        return;
+      }
+
+      const path = request.url.split("?")[0];
+      const asset = assets.get(path);
+      if (asset) {
+        const [type, content] = asset;
+        response.writeHead(200, { "Content-Type": type }).end(content);
+        return;
+      }
+
+      if (path === "/api/doctor") {
+        const report = await getDoctorReport();
+        const json = JSON.stringify(report);
+        response.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-cache",
+        });
+        response.end(request.method === "HEAD" ? undefined : json);
+        return;
+      }
+
+      const page = pages.get(path);
+      const doctorReport = path === "/" ? await getDoctorReport() : null;
+      const html = renderPage({ path, page, doctorReport });
+
+      response.writeHead(page ? 200 : 404, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+      response.end(request.method === "HEAD" ? undefined : html);
+    } catch (error) {
+      console.error("Unhandled request error:", error);
+      if (!response.headersSent) {
+        response.writeHead(500, { "Content-Type": "text/plain" });
+      }
+      response.end("Internal Server Error");
+    }
+  };
+}
+
+export const handleRequest = createRequestHandler();
+
 if (import.meta.main) {
-  createServer(handleRequest).listen(
-    Number(process.env.PORT ?? 3000),
-    "0.0.0.0",
-  );
+  const server = createServer((request, response) => {
+    handleRequest(request, response).catch((error) => {
+      console.error("Unhandled request error:", error);
+      if (!response.headersSent) {
+        response.writeHead(500, { "Content-Type": "text/plain" });
+      }
+      response.end("Internal Server Error");
+    });
+  });
+  server.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");
 }

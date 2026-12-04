@@ -28,17 +28,53 @@
   --brand-paper: #f5f9ff;
   --brand-cobalt: #3c84da;
   --brand-apricot: #ffc08d;
+  --brand-soft: #e4efff;
   --brand-deep-blue: #235991;
+  --color-bg: light-dark(var(--brand-paper), var(--brand-ink));
+  --color-surface: light-dark(#ffffff, #17283f);
+  --color-card: light-dark(var(--brand-soft), #1d3e64);
+  --color-surface-raised: light-dark(var(--brand-soft), #263f5e);
+  --color-text: light-dark(var(--brand-ink), var(--brand-paper));
+  --color-text-muted: light-dark(#49617e, #b9cbe1);
+  --color-border: light-dark(#ccdcef, #395574);
+  --color-border-strong: light-dark(#7189a6, #829ebc);
+  --color-danger: light-dark(#ae1829, #ffabb3);
+  --color-danger-soft: light-dark(
+    rgba(174, 24, 41, 0.1),
+    rgba(255, 171, 179, 0.14)
+  );
+  --color-warning: light-dark(#775500, #ffd682);
+  --color-warning-soft: light-dark(
+    rgba(141, 103, 8, 0.1),
+    rgba(240, 180, 41, 0.14)
+  );
+  --color-success: light-dark(#0f6938, #76e5a8);
+  --color-success-soft: light-dark(
+    rgba(15, 105, 56, 0.12),
+    rgba(118, 229, 168, 0.14)
+  );
+  --color-focus: light-dark(var(--brand-deep-blue), #a4cdff);
+  --color-link: light-dark(var(--brand-deep-blue), #acd1ff);
   --color-header-bg: light-dark(var(--brand-ink), #0d2441);
   --color-header-text: var(--brand-paper);
   --color-heading: light-dark(var(--brand-deep-blue), #c9dfff);
+  --shadow-card: light-dark(0 1px 2px rgba(16, 24, 40, 0.05), none);
 }
 
 body {
   margin: 0;
-  background: light-dark(var(--brand-paper), var(--brand-ink));
-  color: light-dark(var(--brand-ink), var(--brand-paper));
+  background: var(--color-bg);
+  color: var(--color-text);
   font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+
+a {
+  color: var(--color-link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .app-header :focus-visible {
@@ -147,6 +183,8 @@ body {
 }
 
 main {
+  display: grid;
+  gap: 1rem;
   padding: 1.125rem 1.5rem 1.75rem;
 }
 
@@ -156,6 +194,144 @@ main {
   }
 }
 
-h1 {
+h1,
+h2 {
   color: var(--color-heading);
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.card-section {
+  max-width: 48rem;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.card-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  padding: 1.125rem 1.25rem 1.25rem;
+}
+
+.doctor-summary {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.doctor-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.doctor-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-block: 0.65rem;
+}
+
+.doctor-list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.doctor-item-info {
+  min-width: 0;
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+
+.doctor-item-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.doctor-item-kind {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.doctor-item-detail {
+  margin: 0.2rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.status-pill--ok {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.status-pill--warn {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.status-pill--missing {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.status-pill--unknown {
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+}
+
+.refresh-link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.refresh-link:hover {
+  text-decoration: underline;
 }

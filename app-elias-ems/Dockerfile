@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY server.mjs style.css icon.svg logo.svg ./
+COPY server.mjs doctor.mjs style.css icon.svg logo.svg ./
 COPY fonts/ ./fonts/
 USER node
 EXPOSE 3000
