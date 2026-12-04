@@ -121,10 +121,6 @@ function marker(published) {
   return published ? "Published" : "Forecast";
 }
 
-function barColor(published) {
-  return published ? "var(--color-link)" : "var(--color-chart-bar)";
-}
-
 export function renderEnergyPrices({
   start,
   tomorrow,
@@ -165,7 +161,7 @@ function renderChart({ start, tomorrow, end, points, title }) {
   const bars = points
     .map((point) => {
       const top = y(point.price);
-      return `<rect x="${x(point.start)}" y="${Math.min(top, zero)}" width="${(x(point.end) - x(point.start)) * 0.9}" height="${Math.max(0.7, Math.abs(top - zero))}" fill="${barColor(point.published)}"></rect>`;
+      return `<rect x="${x(point.start)}" y="${Math.min(top, zero)}" width="${(x(point.end) - x(point.start)) * 0.9}" height="${Math.max(0.7, Math.abs(top - zero))}" fill="${point.published ? "var(--color-link)" : "url(#forecast-hatch)"}"${point.published ? "" : " data-forecast"}></rect>`;
     })
     .join("");
   const buttons = points
@@ -188,6 +184,12 @@ function renderChart({ start, tomorrow, end, points, title }) {
       }
       <div class="price-chart-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy prices in EUR per kWh for ${title}">
+          <defs>
+            <pattern id="forecast-hatch" width="2" height="5" patternUnits="userSpaceOnUse" viewBox="0 0 8 8" preserveAspectRatio="none">
+              <path d="M0 0H8V8H0Z" fill="var(--color-chart-bar)" opacity="0.22" />
+              <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" stroke="var(--color-chart-bar)" stroke-width="1.5" />
+            </pattern>
+          </defs>
           <line x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />
           ${divider === null ? "" : `<line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />`}
           ${bars}
@@ -201,7 +203,7 @@ function renderChart({ start, tomorrow, end, points, title }) {
   </div>
   <p class="price-note price-chart-legend">
     <span>EUR/kWh</span>
-    <span><span aria-hidden="true" style="color:${barColor(true)}">■</span> Published</span>
-    <span><span aria-hidden="true" style="color:${barColor(false)}">■</span> Forecast</span>
+    <span><span aria-hidden="true" class="price-key price-key-published"></span> Published</span>
+    <span><span aria-hidden="true" class="price-key price-key-forecast"></span> Forecast</span>
   </p>`;
 }

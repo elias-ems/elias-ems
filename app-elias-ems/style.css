@@ -391,6 +391,32 @@ h2 {
   fill: var(--color-chart-now);
 }
 
+.price-chart-active[data-forecast] {
+  fill: url("#forecast-hatch");
+  stroke: var(--color-chart-now);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.price-key {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  vertical-align: -0.02rem;
+}
+
+.price-key-published {
+  background: var(--color-link);
+}
+
+.price-key-forecast {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-chart-bar) 0 1px,
+    color-mix(in srgb, var(--color-chart-bar) 22%, transparent) 1px 4px
+  );
+}
+
 .price-chart-legend {
   display: flex;
   flex-wrap: wrap;

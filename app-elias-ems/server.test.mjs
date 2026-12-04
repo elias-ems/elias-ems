@@ -371,6 +371,12 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /Energy prices/);
   assert.match(html, /-0\.02 EUR\/kWh, Published/);
   assert.match(html, /0\.12 EUR\/kWh, Forecast/);
+  assert.match(html, /<pattern id="forecast-hatch"/);
+  assert.equal(
+    (html.match(/fill="url\(#forecast-hatch\)" data-forecast/g) ?? []).length,
+    2,
+  );
+  assert.equal((html.match(/fill="var\(--color-link\)"/g) ?? []).length, 1);
   assert.match(html, /0\.19 EUR\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);

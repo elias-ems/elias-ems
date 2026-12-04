@@ -6,6 +6,19 @@ windowSelector?.addEventListener("change", () =>
 const plot = document.querySelector(".price-chart-plot");
 if (plot) {
   const bars = [...plot.querySelectorAll("rect")];
+  const pattern = plot.querySelector("#forecast-hatch");
+  const svg = plot.querySelector("svg");
+  new ResizeObserver(
+    ([
+      {
+        contentRect: { width, height },
+      },
+    ]) => {
+      if (!width || !height) return;
+      pattern.setAttribute("width", (800 / width).toString());
+      pattern.setAttribute("height", (800 / height).toString());
+    },
+  ).observe(svg);
   const slots = [...plot.querySelectorAll(".price-chart-slot")];
   const tooltip = plot.querySelector(".price-chart-tooltip");
   let hovered;
