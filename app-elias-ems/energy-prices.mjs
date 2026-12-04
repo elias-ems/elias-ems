@@ -38,7 +38,7 @@ function midnight(day, timeZone) {
   return day - offset(day - offset(day));
 }
 
-export function epexForecast(sensors, zone, now = Date.now()) {
+export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
   const sources = [...sensors]
     .filter(
       (sensor) =>
@@ -53,9 +53,7 @@ export function epexForecast(sensors, zone, now = Date.now()) {
   const calendar = calendarFor(zone);
   const timeZone = calendar.resolvedOptions().timeZone;
   const day = Date.parse(`${calendar.format(now)}T00:00:00Z`);
-  const start = midnight(day, timeZone);
-  const tomorrow = midnight(day + dayMs, timeZone);
-  const end = midnight(day + 2 * dayMs, timeZone);
+  const firstLaterDay = midnight(day + 2 * dayMs, timeZone);
   const publishedThrough = timestamp(source?.attributes.knownUntil);
   const time = new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -77,13 +75,41 @@ export function epexForecast(sensors, zone, now = Date.now()) {
     });
   }
 
+  const dateLabel = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+  const orderedSlots = [...slots.values()].sort((a, b) => a.start - b.start);
+  const laterDays = [
+    ...new Set(
+      orderedSlots
+        .filter((slot) => slot.start >= firstLaterDay)
+        .map((slot) => calendar.format(slot.start)),
+    ),
+  ].map((value) => {
+    const date = Date.parse(`${value}T00:00:00Z`);
+    return {
+      value,
+      label: dateLabel.format(date),
+      start: midnight(date, timeZone),
+      end: midnight(date + dayMs, timeZone),
+    };
+  });
+  const selected = laterDays.find(({ value }) => value === selectedDay);
+  const start = selected?.start ?? midnight(day, timeZone);
+  const end = selected?.end ?? firstLaterDay;
+
   return {
     start,
-    tomorrow,
+    tomorrow: selected ? null : midnight(day + dayMs, timeZone),
     end,
-    points: [...slots.values()]
-      .filter((slot) => slot.start >= start && slot.end <= end)
-      .sort((a, b) => a.start - b.start),
+    laterDays,
+    selected,
+    points: orderedSlots.filter(
+      (slot) => slot.start >= start && slot.end <= end,
+    ),
   };
 }
 
@@ -99,17 +125,35 @@ function barColor(published) {
   return published ? "var(--color-link)" : "var(--color-chart-bar)";
 }
 
-export function renderEnergyPrices({ start, tomorrow, end, points }) {
+export function renderEnergyPrices({
+  start,
+  tomorrow,
+  end,
+  points,
+  laterDays,
+  selected,
+}) {
+  const title = selected?.label ?? "Today and tomorrow";
+  const controls = laterDays.length
+    ? `<form class="price-window" action="./" method="get">
+    <label for="price-window">Forecast window</label>
+    <select id="price-window" name="forecast">
+      <option value="">Today and tomorrow</option>
+      ${laterDays.map(({ value, label }) => `<option value="${value}"${selected?.value === value ? " selected" : ""}>${label}</option>`).join("")}
+    </select>
+    <noscript><button type="submit">Show</button></noscript>
+  </form>`
+    : "";
   const contents = points.length
-    ? renderChart({ start, tomorrow, end, points })
-    : '<p class="price-note" role="status">No EPEX Predictor prices are available for today and tomorrow.</p>';
+    ? renderChart({ start, tomorrow, end, points, title })
+    : `<p class="price-note" role="status">No EPEX Predictor prices are available for this window.</p>`;
   return `<section class="energy-prices" aria-labelledby="energy-prices-heading">
-    <div class="card-header"><h2 id="energy-prices-heading">Energy prices</h2></div>
+    <div class="card-header"><h2 id="energy-prices-heading">Energy prices</h2>${controls}</div>
     <div class="card">${contents}</div>
   </section>`;
 }
 
-function renderChart({ start, tomorrow, end, points }) {
+function renderChart({ start, tomorrow, end, points, title }) {
   const prices = points.map(({ price }) => price);
   const high = Math.max(0, ...prices);
   const low = Math.min(0, ...prices);
@@ -117,7 +161,7 @@ function renderChart({ start, tomorrow, end, points }) {
   const x = (time) => (100 * (time - start)) / (end - start);
   const y = (price) => 5 + (90 * (high - price)) / range;
   const zero = y(0);
-  const divider = x(tomorrow);
+  const divider = tomorrow === null ? null : x(tomorrow);
   const bars = points
     .map((point) => {
       const top = y(point.price);
@@ -135,13 +179,17 @@ function renderChart({ start, tomorrow, end, points }) {
       <span>${money(high)}</span>${low !== high ? `<span>${money(low)}</span>` : ""}
     </div>
     <div>
-      <div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
-        <strong>Today</strong><strong>Tomorrow</strong>
-      </div>
+      ${
+        divider === null
+          ? `<div class="price-chart-days"><strong>${title}</strong></div>`
+          : `<div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
+          <strong>Today</strong><strong>Tomorrow</strong>
+        </div>`
+      }
       <div class="price-chart-plot">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy prices in EUR per kWh for today and tomorrow">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy prices in EUR per kWh for ${title}">
           <line x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />
-          <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
+          ${divider === null ? "" : `<line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />`}
           ${bars}
         </svg>
         ${buttons}

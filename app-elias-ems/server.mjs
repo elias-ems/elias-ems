@@ -139,7 +139,7 @@ function renderPage({ path, page, doctorReport, forecast }) {
   <title>${page ? `${page} · ` : ""}Elias EMS</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href=".${stylesheetPath}">
-  ${forecast?.points.length ? `<script type="module" src=".${chartScriptPath}"></script>` : ""}
+  ${forecast && (forecast.points.length || forecast.laterDays.length) ? `<script type="module" src=".${chartScriptPath}"></script>` : ""}
 </head>
 <body>
   <header class="app-header">
@@ -166,7 +166,7 @@ export function createRequestHandler(options = {}) {
         return;
       }
 
-      const path = request.url.split("?")[0];
+      const [path, query] = request.url.split("?", 2);
       const asset = assets.get(path);
       if (asset) {
         const [type, content] = asset;
@@ -190,7 +190,12 @@ export function createRequestHandler(options = {}) {
       const doctorReport =
         path === "/"
           ? await getDoctorReport((sensors, zone) => {
-              forecast = epexForecast(sensors, zone, options.now?.());
+              forecast = epexForecast(
+                sensors,
+                zone,
+                options.now?.(),
+                new URLSearchParams(query).get("forecast"),
+              );
             })
           : null;
       const html = renderPage({ path, page, doctorReport, forecast });

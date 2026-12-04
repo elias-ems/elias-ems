@@ -379,6 +379,21 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
   assert(script);
   assert.equal((await fetch(new URL(script, base))).status, 200);
+  assert.match(html, /<option value="">Today and tomorrow<\/option>/);
+  assert.match(html, /<option value="2026-03-31">Tue 31 Mar<\/option>/);
+  const later = await (
+    await fetch(new URL("?forecast=2026-03-31", base))
+  ).text();
+  assert.match(later, /<option value="2026-03-31" selected>/);
+  assert.match(later, /9\.99 EUR\/kWh, Forecast/);
+  assert.doesNotMatch(later, /0\.19 EUR\/kWh/);
+  assert.equal((later.match(/<rect /g) ?? []).length, 1);
+  const expired = await (
+    await fetch(new URL("?forecast=2000-01-01", base))
+  ).text();
+  assert.match(expired, /0\.19 EUR\/kWh, Forecast/);
+  assert.doesNotMatch(expired, /9\.99 EUR\/kWh/);
+
   const doctor = await (await fetch(new URL("api/doctor", base))).text();
   assert.match(doctor, /2 sensors/);
   assert.doesNotMatch(doctor, /knownUntil|secret-test-token|0\.12/);

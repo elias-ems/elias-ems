@@ -432,3 +432,22 @@ h2 {
 .price-chart-tooltip[hidden] {
   display: none;
 }
+
+.price-window {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.price-window select {
+  max-width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.375rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}

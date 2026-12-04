@@ -1,3 +1,8 @@
+const windowSelector = document.querySelector("#price-window");
+windowSelector?.addEventListener("change", () =>
+  windowSelector.form.requestSubmit(),
+);
+
 const plot = document.querySelector(".price-chart-plot");
 if (plot) {
   const bars = [...plot.querySelectorAll("rect")];
