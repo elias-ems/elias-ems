@@ -1,7 +1,23 @@
 function bindPlot(chart) {
   const plot = chart.querySelector(".price-chart-plot");
-  if (!plot) return;
-  const slots = [...plot.querySelectorAll(".price-chart-slot")];
+  if (!plot) return () => {};
+  const svg = plot.querySelector("svg");
+  const hatch = svg.querySelector("#solar-forecast-hatch");
+  const observer = new ResizeObserver(
+    ([
+      {
+        contentRect: { width, height },
+      },
+    ]) => {
+      if (!width || !height) return;
+      hatch.setAttribute("width", (800 / width).toString());
+      hatch.setAttribute("height", (800 / height).toString());
+    },
+  );
+  observer.observe(svg);
+  const slots = [
+    ...plot.querySelectorAll(".price-chart-slot, .energy-chart-hit"),
+  ];
   const tooltip = plot.querySelector(".price-chart-tooltip");
   let hovered;
   let focused;
@@ -17,13 +33,10 @@ function bindPlot(chart) {
     const middle =
       parseFloat(slot.style.left) + parseFloat(slot.style.width) / 2;
     tooltip.style.left = `clamp(min(6rem, 50%), ${middle}%, max(calc(100% - 6rem), 50%))`;
-    const labels = slot.getAttribute("aria-label").split(", ");
-    const status = labels.pop();
-    const price = labels.pop();
     const [timeLabel, amountLabel, statusLabel, energyLabel] = tooltip.children;
-    timeLabel.textContent = labels.join(", ");
-    amountLabel.textContent = price;
-    statusLabel.textContent = status;
+    timeLabel.textContent = slot.dataset.time;
+    amountLabel.textContent = slot.dataset.value ?? "";
+    statusLabel.textContent = slot.dataset.detail;
     energyLabel.textContent = slot.getAttribute("aria-description") ?? "";
   }
 
@@ -53,6 +66,7 @@ function bindPlot(chart) {
       slots[index + direction]?.focus();
     });
   }
+  return () => observer.disconnect();
 }
 
 const card = document.querySelector(".energy-prices");
@@ -60,7 +74,7 @@ const chart = card.querySelector("[data-price-chart]");
 const nav = card.querySelector(".price-window");
 const announcement = card.querySelector("[data-price-announcement]");
 const error = card.querySelector("[data-price-error]");
-bindPlot(chart);
+let cleanupPlot = bindPlot(chart);
 let changing = false;
 
 nav.addEventListener("click", async (event) => {
@@ -92,9 +106,10 @@ nav.addEventListener("click", async (event) => {
     if (!nextChart || nextArrows.length !== 2)
       throw new Error("Forecast unavailable.");
 
+    cleanupPlot();
     chart.replaceChildren(...nextChart.childNodes);
     chart.dataset.windowLabel = nextChart.dataset.windowLabel;
-    bindPlot(chart);
+    cleanupPlot = bindPlot(chart);
     for (const next of nextArrows) {
       const current = nav.querySelector(
         `[data-direction="${next.dataset.direction}"]`,

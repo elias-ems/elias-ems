@@ -11,16 +11,20 @@ export async function readEnergyHistory(
   const send = (command) => request(options, command);
   const preferences = await send({ type: "energy/get_prefs" });
   const sources = preferences?.energy_sources ?? [];
-  const [solar, used] = await Promise.allSettled([
+  const [solar, recorded] = await Promise.allSettled([
     solarHours(sources, send, start, end),
-    usedHours(
+    recordedHours(
       sources,
       send,
       start,
       Math.min(end, Math.floor(now / hour) * hour),
     ),
   ]);
-  return { solar: solar.value ?? [], used: used.value ?? [] };
+  return {
+    solar: solar.value ?? [],
+    actual: recorded.value?.actual ?? [],
+    used: recorded.value?.used ?? [],
+  };
 }
 
 async function solarHours(sources, send, start, end) {
@@ -81,18 +85,33 @@ function usageCounters(sources) {
     : counters;
 }
 
-async function usedHours(sources, send, start, end) {
+async function recordedHours(sources, send, start, end) {
   const counters = usageCounters(sources);
-  if (!counters.size || end <= start) return [];
+  const solarIds = sources
+    .filter(({ type }) => type === "solar")
+    .map((source) => source.stat_energy_from);
+  const actualCounters = solarIds.every(Boolean)
+    ? new Map(solarIds.map((id) => [id, 1]))
+    : new Map();
+  const ids = [...new Set([...counters.keys(), ...actualCounters.keys()])];
+  if (!ids.length || end <= start) return { actual: [], used: [] };
   const stats = await send({
     type: "recorder/statistics_during_period",
     start_time: new Date(Math.floor(start / hour) * hour).toISOString(),
     end_time: new Date(end).toISOString(),
-    statistic_ids: [...counters.keys()],
+    statistic_ids: ids,
     period: "hour",
     types: ["change"],
     units: { energy: "kWh" },
   });
+  return {
+    actual: meterHours(actualCounters, stats, start, end),
+    used: meterHours(counters, stats, start, end),
+  };
+}
+
+function meterHours(counters, stats, start, end) {
+  if (!counters.size) return [];
   const series = [...counters].map(([id, sign]) => ({
     sign,
     hours: new Map((stats?.[id] ?? []).map((row) => [row.start, row])),

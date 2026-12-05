@@ -50,19 +50,57 @@ export function priceSources(sensors) {
     .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
 }
 
-export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
-  const source = priceSources(sensors)[0];
-  const calendar = calendarFor(zone);
-  const timeZone = calendar.resolvedOptions().timeZone;
-  const day = Date.parse(`${calendar.format(now)}T00:00:00Z`);
-  const publishedThrough = timestamp(source?.attributes.knownUntil);
-  const time = new Intl.DateTimeFormat("en-GB", {
+function priceClock(timeZone) {
+  return new Intl.DateTimeFormat("en-GB", {
     timeZone,
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
     timeZoneName: "shortOffset",
   });
+}
+
+export function addRecordedPrices(forecast, history, now) {
+  const time = priceClock(forecast.timeZone);
+  const recorded = new Map();
+  for (const row of history) {
+    const updated = timestamp(row.last_updated ?? row.last_changed);
+    const start = Math.floor(updated / slotMs) * slotMs;
+    const end = start + slotMs;
+    const price =
+      typeof row.state === "string" && row.state.trim()
+        ? Number(row.state)
+        : NaN;
+    if (
+      !Number.isFinite(price) ||
+      !(start >= forecast.start && end <= Math.min(now, forecast.end)) ||
+      !(start <= timestamp(row.attributes?.knownUntil)) ||
+      updated < (recorded.get(start)?.updated ?? 0)
+    )
+      continue;
+    recorded.set(start, {
+      start,
+      end,
+      price,
+      published: true,
+      label: time.format(start),
+      updated,
+    });
+  }
+  for (const slot of forecast.points) {
+    if (slot.published || !recorded.has(slot.start))
+      recorded.set(slot.start, slot);
+  }
+  forecast.points = [...recorded.values()].sort((a, b) => a.start - b.start);
+}
+
+export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
+  const source = priceSources(sensors)[0];
+  const calendar = calendarFor(zone);
+  const timeZone = calendar.resolvedOptions().timeZone;
+  const day = Date.parse(`${calendar.format(now)}T00:00:00Z`);
+  const publishedThrough = timestamp(source?.attributes.knownUntil);
+  const time = priceClock(timeZone);
   const slots = new Map();
   for (const point of source?.attributes.prices ?? []) {
     const start = timestamp(point?.startsAt);
@@ -109,6 +147,7 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
 
   return {
     start,
+    timeZone,
     tomorrow,
     end,
     days: [dayTitle(windowDay), dayTitle(windowDay + dayMs)],
@@ -145,11 +184,24 @@ export function renderEnergyPrices({
   previous,
   next,
   energy,
+  timeZone,
 }) {
   const title = days.join(" and ");
   const contents =
-    points.length || energy?.solar.length || energy?.used.length
-      ? renderChart({ start, tomorrow, end, points, title, days, energy })
+    points.length ||
+    energy?.solar.length ||
+    energy?.used.length ||
+    energy?.actual.length
+      ? renderChart({
+          start,
+          tomorrow,
+          end,
+          points,
+          title,
+          days,
+          energy,
+          timeZone,
+        })
       : `<p class="price-note" role="status">No energy data is available for this window.</p>`;
   return `<section class="energy-prices" aria-labelledby="energy-prices-heading">
     <div class="card-header"><h2 id="energy-prices-heading">Energy</h2></div>
@@ -164,7 +216,16 @@ export function renderEnergyPrices({
   </section>`;
 }
 
-function renderChart({ start, tomorrow, end, points, title, days, energy }) {
+function renderChart({
+  start,
+  tomorrow,
+  end,
+  points,
+  title,
+  days,
+  energy,
+  timeZone,
+}) {
   const prices = points.map(({ price }) => price);
   const low = Math.min(0, ...prices);
   const high = Math.max(0, ...prices) || (low === 0 ? 0.01 : 0);
@@ -189,18 +250,20 @@ function renderChart({ start, tomorrow, end, points, title, days, energy }) {
         : "";
     })
     .join("");
-  const solar = energy?.solar ?? [];
-  const used = energy?.used ?? [];
+  const hours = chartHours(energy, start, end);
   const maxEnergy =
     Math.ceil(
       Math.max(
         0,
-        ...solar.map((bar) => bar.kwh),
-        ...used.map((bar) => bar.kwh),
+        ...hours.flatMap((hour) => [
+          hour.solar ?? 0,
+          hour.actual ?? 0,
+          hour.used ?? 0,
+        ]),
       ),
     ) || 1;
-  const hasEnergy = solar.length > 0 || used.length > 0;
-  const bars = renderHourlyEnergy({ solar, used, start, end, x, maxEnergy });
+  const bars = hours.map((hour) => hourlyBars(hour, x, maxEnergy));
+  const hasEnergy = hours.length > 0;
   const dayHeadings = days
     .map((day, index) => {
       const dailyPrices = pricesInDay(
@@ -214,22 +277,38 @@ function renderChart({ start, tomorrow, end, points, title, days, energy }) {
       return `<div><strong>${day}</strong><div class="price-day-range price-note">${summary}</div></div>`;
     })
     .join("");
-  const buttons = points
-    .map((point, index) => {
-      const label = `${point.label}, ${money(point.price)} EUR/kWh, ${marker(point.published)}`;
-      const energyReadings = [
-        ["Solar forecast", solar],
-        ["Household usage", used],
-      ]
-        .flatMap(([name, rows]) => {
-          const hour = rows.find(
-            (row) => row.start <= point.start && row.end > point.start,
-          );
-          return hour ? [`${name}: ${hour.kwh.toFixed(2)} kWh`] : [];
-        })
-        .join(" · ");
-      return `<button type="button" class="price-chart-slot" tabindex="${index === 0 ? 0 : -1}" aria-label="${label}"${energyReadings ? ` aria-description="${energyReadings}"` : ""} style="left:${x(point.start)}%;width:${x(point.end) - x(point.start)}%"></button>`;
-    })
+  const targets = points.map((point) => {
+    const price = `${money(point.price)} EUR/kWh`;
+    const status = marker(point.published);
+    const label = `${point.label}, ${price}, ${status}`;
+    const hourly = hours.find(
+      (hour) => hour.start <= point.start && hour.end > point.start,
+    );
+    const details = hourly
+      ? energyDetails(hourly, ["solar", "actual", "used"])
+      : "";
+    return {
+      start: point.start,
+      html: `<button type="button" class="price-chart-slot" tabindex="-1" aria-label="${label}"${details ? ` aria-description="${details}"` : ""} data-time="${point.label}" data-value="${price}" data-detail="${status}" style="left:${x(point.start)}%;width:${x(point.end) - x(point.start)}%"></button>`,
+    };
+  });
+  const hourClock = priceClock(timeZone);
+  for (const { hits } of bars) {
+    for (const hit of hits) {
+      const time = hourClock.format(hit.start);
+      targets.push({
+        start: hit.start,
+        html: `<button type="button" class="energy-chart-hit" tabindex="-1" aria-label="${time}, ${hit.detail}" data-time="${time}" data-detail="${hit.detail}" style="left:${hit.left}%;width:${hit.width}%;height:${hit.height}%"></button>`,
+      });
+    }
+  }
+  const buttons = targets
+    .sort((a, b) => a.start - b.start)
+    .map((target, index) =>
+      index === 0
+        ? target.html.replace('tabindex="-1"', 'tabindex="0"')
+        : target.html,
+    )
     .join("");
   return `<div class="price-chart-grid">
     <div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
@@ -241,10 +320,13 @@ function renderChart({ start, tomorrow, end, points, title, days, energy }) {
       ${points.length ? `<span>${money(high)}</span><span>${money(low)}</span>` : ""}
     </div>
     <div class="price-chart-plot">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy for ${title}: electricity prices in EUR per kWh, solar forecast and household usage in kWh">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy for ${title}: electricity prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh">
         <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
         ${points.length && low < 0 && high > 0 ? `<line class="price-zero" x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />` : ""}
-        ${bars}
+        <defs><pattern id="solar-forecast-hatch" width="1" height="3" patternUnits="userSpaceOnUse" viewBox="0 0 8 8" preserveAspectRatio="none">
+          <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" />
+        </pattern></defs>
+        ${bars.map(({ shapes }) => shapes).join("")}
         ${paths}
       </svg>
       ${buttons}
@@ -259,11 +341,12 @@ function renderChart({ start, tomorrow, end, points, title, days, energy }) {
   <p class="price-note price-chart-legend">
     ${
       points.length
-        ? `<span><span aria-hidden="true" class="price-key price-key-published"></span> Published</span>
-    <span><span aria-hidden="true" class="price-key price-key-forecast"></span> Forecast</span>`
+        ? `<span><span aria-hidden="true" class="price-key price-key-published"></span> Published price</span>
+    <span><span aria-hidden="true" class="price-key price-key-forecast"></span> Forecast price</span>`
         : ""
     }
-    ${energy?.solar.length ? '<span><span class="price-key price-key-solar" aria-hidden="true"></span> Solar forecast</span>' : "<span>Solar forecast unavailable</span>"}
+    ${energy?.solar.length ? '<span><span class="price-key price-key-solar-forecast" aria-hidden="true"></span> Solar forecast</span>' : "<span>Solar forecast unavailable</span>"}
+    ${energy?.actual.length ? '<span><span class="price-key price-key-solar" aria-hidden="true"></span> Recorded solar</span>' : ""}
     ${energy?.used.length ? '<span><span class="price-key price-key-usage" aria-hidden="true"></span> Household usage</span>' : "<span>No recorded usage in this window</span>"}
   </p>`;
 }
@@ -274,21 +357,74 @@ function pricesInDay(points, start, end) {
     .map((point) => point.price);
 }
 
-function renderHourlyEnergy({ solar, used, start, end, x, maxEnergy }) {
-  const barGroups = [
-    { rows: solar, label: "Solar forecast", className: "energy-solar" },
-    { rows: used, label: "Household usage", className: "energy-usage" },
-  ];
-  return barGroups
-    .map(({ rows, className, label }, index) =>
-      rows
-        .map((row) => {
-          const left = x(Math.max(start, row.start));
-          const width = (x(Math.min(end, row.end)) - left) / 2;
-          const height = (row.kwh / maxEnergy) * 90;
-          return `<rect class="${className}" x="${left + index * width}" y="${95 - height}" width="${width * 0.9}" height="${height}"><title>${label}: ${row.kwh.toFixed(2)} kWh</title></rect>`;
-        })
-        .join(""),
-    )
-    .join("");
+const energyLabels = {
+  solar: "Solar forecast",
+  actual: "Recorded solar",
+  used: "Household usage",
+};
+
+function energyDetails(hour, keys) {
+  return keys
+    .filter((key) => hour[key] != null)
+    .map((key) => `${energyLabels[key]}: ${hour[key].toFixed(2)} kWh`)
+    .join(" · ");
+}
+
+function chartHours(energy, start, end) {
+  const hours = new Map();
+  for (const key of ["used", "actual", "solar"]) {
+    for (const row of energy?.[key] ?? []) {
+      const from = Math.max(start, row.start);
+      const to = Math.min(end, row.end);
+      if (from >= to) continue;
+      const hour = hours.get(row.start) ?? { start: from, end: to };
+      hour[key] = (row.kwh * (to - from)) / (row.end - row.start);
+      hours.set(row.start, hour);
+    }
+  }
+  return [...hours.values()];
+}
+
+function hourlyBars(hour, x, maxEnergy) {
+  const left = x(hour.start);
+  const available = x(hour.end) - left;
+  const hasMeasured = hour.used != null || hour.actual != null;
+  const measuredWidth = available * (hour.solar != null ? 0.56 : 0.9);
+  const forecastLeft = hasMeasured ? left + available * 0.62 : left;
+  const forecastWidth = available * (hasMeasured ? 0.28 : 0.9);
+  const barHeight = (value) => (value / maxEnergy) * 90;
+  const shape = (key, color, xStart, width) => {
+    if (hour[key] == null) return "";
+    const height = barHeight(hour[key]);
+    return `<rect class="${color}" x="${xStart}" y="${95 - height}" width="${width}" height="${height}"></rect>`;
+  };
+  const hits = [];
+  if (hasMeasured)
+    hits.push({
+      start: hour.start,
+      left,
+      width: measuredWidth,
+      height: barHeight(Math.max(hour.actual ?? 0, hour.used ?? 0)),
+      detail: energyDetails(hour, ["used", "actual"]),
+    });
+  if (hour.solar != null)
+    hits.push({
+      start: hour.start,
+      left: forecastLeft,
+      width: forecastWidth,
+      height: barHeight(hour.solar),
+      detail: energyDetails(hour, ["solar"]),
+    });
+  return {
+    shapes:
+      shape("used", "energy-usage", left, measuredWidth) +
+      shape(
+        "actual",
+        "energy-solar-actual",
+        left + measuredWidth * 0.2,
+        measuredWidth * 0.6,
+      ) +
+      shape("solar", "energy-solar-forecast", forecastLeft, forecastWidth),
+    hits,
+  };
 }

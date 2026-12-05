@@ -10,7 +10,11 @@ When Home Assistant has EPEX Predictor configured, Home displays the
 integration's EUR/kWh price series with solid lines for published slots and
 dashed lines for predictions. The left axis shows prices. The right axis shows
 solar forecast and recorded household usage in kWh. Each day shows its lowest
-and highest available price. The default chart covers today and tomorrow in Home
+and highest available price. Earlier published prices can come from Recorder
+when EPEX Predictor has rolled them out of its current price list. Solid solar
+and usage bars overlap from zero so their heights can be compared. A separate
+hatched bar shows the solar provider's forecast for the same hour. Hover over
+or focus a bar to see its readings in kWh. The default chart covers today and tomorrow in Home
 Assistant's time zone. Use the **Previous day** and **Next day** arrows to move the
 two-day window without refreshing Home. Gaps stay blank, including the hours
 outside a partial forecast day.
