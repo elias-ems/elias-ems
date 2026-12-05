@@ -17,11 +17,7 @@ import { readHomeStatus } from "../lib/home-status.server";
 import { usePolledJson } from "../lib/json-fetch";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import { readHomePriceForecast } from "../lib/price-source.server";
-import {
-  missingPvSetup,
-  pvActivationError,
-  pvReviewKey,
-} from "../lib/pv-onboarding";
+import { missingPvSetup } from "../lib/pv-onboarding";
 import { readSettings } from "../lib/settings-backup.server";
 import type { Route } from "./+types/_index";
 
@@ -61,7 +57,7 @@ export async function action({ request }: Route.ActionArgs) {
   return withCurtailmentPaused(async () => {
     const settings = await readSettings();
     if (settings.curtailment.enabled) return { error: null };
-    const error = pvActivationError(settings, form.get("pvReview"), false);
+    const error = missingPvSetup(settings)[0];
     if (error) return data({ error }, { status: 400 });
     await saveCurtailmentConfig({ ...settings.curtailment, enabled: true });
     return { error: null };
@@ -69,7 +65,6 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function Home({ loaderData, actionData }: Route.ComponentProps) {
-  const [reviewedKey, setReviewedKey] = useState<string | null>(null);
   const [setupCollapsed, setSetupCollapsed] = useState(false);
   const setupBodyId = useId();
   useEffect(() => {
@@ -92,8 +87,6 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 
   const navigation = useNavigation();
   const { onboarding } = loaderData;
-  const reviewKey = onboarding ? pvReviewKey(onboarding.arrays) : null;
-  const reviewed = reviewKey !== null && reviewKey === reviewedKey;
   const forecast = usePolledJson<HomePriceForecast>("/api/price-forecast", {
     intervalMs: 60_000,
     leading: false,
@@ -127,10 +120,6 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             arrays={onboarding.arrays}
             gridEntityId={onboarding.gridEntityId}
             enabled={onboarding.enabled}
-            reviewed={reviewed}
-            onReview={(confirmed) =>
-              setReviewedKey(confirmed ? reviewKey : null)
-            }
             homeReadings={{
               status: status.data ?? loaderData.status,
               prices: forecast.data ?? loaderData.forecast,
@@ -147,17 +136,10 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
           )}
           {!onboarding.enabled && (
             <Form method="post">
-              <input
-                type="hidden"
-                name="pvReview"
-                value={reviewed ? reviewKey : ""}
-              />
               <button
                 type="submit"
                 className="primary-button"
-                disabled={
-                  !reviewed || !onboarding.ready || navigation.state !== "idle"
-                }
+                disabled={!onboarding.ready || navigation.state !== "idle"}
               >
                 Enable PV curtailment
               </button>

@@ -23,10 +23,10 @@ import {
   saveCurtailmentConfig,
 } from "../lib/curtailment-config.server";
 import { appendDiagnostic } from "../lib/diagnostics.server";
-import { isGridConfigured, parseGrid } from "../lib/grid";
+import { parseGrid } from "../lib/grid";
 import { readGrid, saveGrid } from "../lib/grid.server";
 import { readPrices, summarizePrices } from "../lib/price-source.server";
-import { isPriceConfigured, parsePriceConfig } from "../lib/prices";
+import { parsePriceConfig } from "../lib/prices";
 import { readPriceConfig, savePriceConfig } from "../lib/prices.server";
 import {
   DUPLICATE_PV_SLUG_ERROR,
@@ -40,7 +40,7 @@ import {
   removePvEntity,
   updatePvEntity,
 } from "../lib/pv-entities.server";
-import { pvActivationError } from "../lib/pv-onboarding";
+import { missingPvSetup } from "../lib/pv-onboarding";
 import type { SettingsActionData } from "../lib/settings-form";
 import { titleSlugClashes } from "../lib/slug";
 import { useCardFlash } from "../lib/use-card-flash";
@@ -218,10 +218,9 @@ async function settingsAction({ request }: Route.ActionArgs) {
           readGrid(),
           readCurtailmentConfig(),
         ]);
-        const error = pvActivationError(
+        const [error] = missingPvSetup(
           { pvEntities, prices, grid },
-          formData.get("pvReview"),
-          previous.enabled,
+          !previous.enabled,
         );
         if (error) {
           return failed({
@@ -324,11 +323,10 @@ export default function Settings({
           key={String(curtailment.enabled)}
           config={curtailment}
           pvEntities={pvEntities}
-          ready={{
-            grid: isGridConfigured(grid),
-            arrays: pvEntities.some(isCurtailable),
-            prices: isPriceConfigured(prices),
-          }}
+          requirements={missingPvSetup(
+            { pvEntities, prices, grid },
+            !curtailment.enabled,
+          )}
           actionData={actionData}
         />
       </div>

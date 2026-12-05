@@ -286,6 +286,13 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
           curtailment[bandFieldName(index, field)] = String(band[field]);
         }
       });
+      const activateFromHome = () =>
+        fetch(new URL("?index", stack.baseUrl), {
+          method: "POST",
+          headers: { Origin: stack.origin },
+          body: new URLSearchParams(),
+        });
+      expect((await activateFromHome()).status).toBe(400);
       expect(
         await save({ ...curtailment, enabled: "on" }, false, 400),
       ).toContain("Choose a grid power sensor before enabling PV curtailment.");
@@ -296,57 +303,21 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       const gridApplied = await applySensor("grid", "", "sensor.grid_power");
       expect(gridApplied.status).toBe(200);
       expect(await gridApplied.text()).toContain("Power sensor saved.");
-      expect(
-        await save({ ...curtailment, enabled: "on" }, false, 400),
-      ).toContain("Complete the setup review");
       expect(stack.ha.events).toHaveLength(0);
-      const statusBeforeActivation = (await (
-        await fetch(new URL("api/home-status", stack.baseUrl))
-      ).json()) as HomeStatus;
-      const arrayId = statusBeforeActivation.devices
-        .find((device) => device.kind === "PV array")
-        ?.key.slice(3);
-      expect(arrayId).toBeDefined();
       const eventType = "elias_ems_pv_curtail_south_roof_pv_limit";
-      const reviewedArray = [
-        arrayId,
-        eventType,
-        "sensor.inverter_power",
-        5000,
-        "modulating",
-        null,
-      ];
-      const pvReview = JSON.stringify([reviewedArray]);
-      const staleReview = JSON.stringify([
-        reviewedArray.map((value) => (value === 5000 ? 4000 : value)),
-      ]);
-      expect(
-        await save(
-          { ...curtailment, enabled: "on", pvReview: staleReview },
-          false,
-          400,
-        ),
-      ).toContain("Complete the setup review");
       expect(persisted).toContain("PV curtailment setup checklist");
       const readyToEnable = await (await fetch(stack.baseUrl)).text();
       expect(readyToEnable).toContain("PV curtailment Doctor");
       expect(readyToEnable).toContain("South roof automation YAML");
       expect(readyToEnable).toContain("✅");
-      expect(readyToEnable).toContain("Awaiting verification");
+      expect(readyToEnable).not.toContain("Review and verify");
+      expect(readyToEnable).not.toContain("pvReview");
       expect(readyToEnable).toContain(eventType);
       expect(readyToEnable).not.toContain("No curtailable arrays configured.");
-      const activateFromHome = (review: string) =>
-        fetch(new URL("?index", stack.baseUrl), {
-          method: "POST",
-          headers: { Origin: stack.origin },
-          body: new URLSearchParams({ pvReview: review }),
-        });
-      expect((await activateFromHome(staleReview)).status).toBe(400);
       expect(persisted).toContain("trigger.event.data.released");
       expect(persisted).toContain("trigger.event.data.limit_percent");
-      expect(persisted).toContain("The inverter readback confirms");
       await save(curtailment);
-      expect((await activateFromHome(pvReview)).status).toBe(200);
+      expect((await activateFromHome()).status).toBe(200);
       const setupComplete = await (await fetch(stack.baseUrl)).text();
       expect(setupComplete).not.toContain("PV curtailment Doctor");
       expect(
@@ -433,7 +404,7 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
         }),
       );
       stack.ha.events.length = 0;
-      await save({ ...curtailment, enabled: "on", pvReview });
+      await save({ ...curtailment, enabled: "on" });
       await expect.poll(() => stack.ha.events.length).toBe(1);
     } finally {
       await stack.close();

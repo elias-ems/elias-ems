@@ -12,9 +12,6 @@ import {
   pvSlug,
 } from "./pv-entities";
 
-export const PV_REVIEW_ERROR =
-  "Complete the setup review for all curtailable arrays before enabling.";
-
 export function missingPvSetup(
   {
     grid,
@@ -39,35 +36,6 @@ export function missingPvSetup(
       ) &&
       "Set a fixed limit for each stepped inverter.",
   ].filter((message): message is string => Boolean(message));
-}
-
-export function pvActivationError(
-  settings: Parameters<typeof missingPvSetup>[0],
-  review: FormDataEntryValue | null,
-  alreadyEnabled: boolean,
-) {
-  const missing = missingPvSetup(settings, !alreadyEnabled);
-  return (
-    missing[0] ??
-    (!alreadyEnabled && review !== pvReviewKey(settings.pvEntities)
-      ? PV_REVIEW_ERROR
-      : undefined)
-  );
-}
-
-export function pvReviewKey(arrays: PvEntity[]) {
-  return JSON.stringify(
-    arrays
-      .filter(isCurtailable)
-      .map((array) => [
-        array.id,
-        pvLimitEventType(pvSlug(array)),
-        array.powerEntityId,
-        array.ratedPowerW,
-        array.controlMode,
-        array.stepLimitPercent,
-      ]),
-  );
 }
 
 export function pvAutomationYaml(array: PvEntity) {

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { formatMoney, formatWatts } from "../../lib/formatters";
 import type { HomeStatus } from "../../lib/home-status";
 import { usePolledJson } from "../../lib/json-fetch";
@@ -35,15 +35,11 @@ function StepHeading({
 export default function PvCurtailmentChecklist({
   arrays,
   enabled,
-  reviewed,
-  onReview,
   homeReadings,
   gridEntityId,
 }: {
   arrays: PvEntity[];
   enabled: boolean;
-  reviewed: boolean;
-  onReview: (reviewed: boolean) => void;
   gridEntityId?: string;
   homeReadings?: {
     status: HomeStatus;
@@ -52,7 +48,6 @@ export default function PvCurtailmentChecklist({
   };
 }) {
   const [open, setOpen] = useState(false);
-  const reviewId = useId();
   const options = {
     enabled: open && !homeReadings,
     intervalMs: 5_000,
@@ -247,13 +242,7 @@ export default function PvCurtailmentChecklist({
         )}
       </li>
       <li>
-        <StepHeading
-          title="Set up Home Assistant automations"
-          complete={invertersReady && reviewed}
-          pending={
-            invertersReady ? "Awaiting verification" : "Inverter setup needed"
-          }
-        />
+        <h3>Set up Home Assistant automations</h3>
         <p style={hintStyle}>
           Paste each template into an automation’s YAML editor. Replace both
           placeholder targets. The example expects a percentage control that
@@ -291,48 +280,6 @@ export default function PvCurtailmentChecklist({
             />
           </details>
         ))}
-      </li>
-      <li>
-        <StepHeading
-          title="Review and verify"
-          complete={invertersReady && reviewed}
-          pending="Confirmation needed"
-        />
-        <p style={hintStyle}>
-          With PV curtailment off, use Home Assistant’s Developer Tools → Events
-          to fire each array’s exact event. Send <code>released: false</code>{" "}
-          and a supported test value in <code>limit_percent</code> (or{" "}
-          <code>limit_w</code> for a watts-based action). Then send{" "}
-          <code>released: true</code> to restore normal operation.
-        </p>
-        <p style={hintStyle}>
-          Check both automation traces to see which actions ran. Separately
-          check the inverter’s own applied limit or mode after each event. A
-          successful trace shows that Home Assistant ran the action. The
-          inverter readback confirms the limit and release took effect. PV
-          generation alone can fall below a limit as sunlight changes.{" "}
-          <AppPageLink to="/settings" section="curtailment-settings">
-            Curtailment settings
-          </AppPageLink>
-          .
-        </p>
-        {!enabled && (
-          <div
-            style={{ display: "flex", alignItems: "baseline", gap: "0.5rem" }}
-          >
-            <input
-              id={reviewId}
-              type="checkbox"
-              checked={reviewed}
-              disabled={!invertersReady}
-              onChange={(event) => onReview(event.target.checked)}
-            />
-            <label htmlFor={reviewId} style={labelStyle}>
-              I reviewed the AC ratings and write modes and verified limit and
-              release on every curtailable inverter.
-            </label>
-          </div>
-        )}
       </li>
     </ol>
   );
