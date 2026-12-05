@@ -1,9 +1,14 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 import { checkDependencies } from "./doctor.mjs";
-import { epexForecast, renderEnergyPrices } from "./energy-prices.mjs";
+import {
+  epexForecast,
+  priceSources,
+  renderEnergyPrices,
+} from "./energy-prices.mjs";
+import { isSensorId, priceSettings } from "./price-settings.mjs";
 
 const pages = new Map([
   ["/", "Home"],
@@ -83,13 +88,36 @@ function summarizeReport(report) {
   return `${readyCount} of ${totalCount} ready (${parts.join(", ")}).`;
 }
 
-function renderDoctorCard(report) {
+function renderDoctorCard(
+  report,
+  candidates,
+  entityId,
+  formToken,
+  configuredAvailable,
+) {
   const rows = report.checks
     .map((check) => {
       const kindLabel = check.kind === "app" ? "App" : "Integration";
       const nameMarkup = check.href
         ? `<a href="${escapeHtml(check.href)}" target="_blank" rel="noreferrer"><strong>${escapeHtml(check.name)}</strong></a>`
         : `<strong>${escapeHtml(check.name)}</strong>`;
+      const suggestions =
+        check.id !== "epexpredictor"
+          ? ""
+          : candidates
+              .map(({ entity_id }) =>
+                entity_id === entityId
+                  ? `<p class="doctor-item-detail"><code>${escapeHtml(entity_id)}</code> · In use</p>`
+                  : `<form class="price-settings-form" method="post" action="./settings">
+            <code>${escapeHtml(entity_id)}</code>
+            <input type="hidden" name="token" value="${formToken}">
+            <input type="hidden" name="entityId" value="${escapeHtml(entity_id)}">
+            <button type="submit" name="from" value="doctor">Apply</button>
+          </form>`,
+              )
+              .join("");
+      const missing =
+        check.id === "epexpredictor" && entityId && !configuredAvailable;
       return `<li>
         <div class="doctor-item-info">
           <div class="doctor-item-title">
@@ -97,6 +125,8 @@ function renderDoctorCard(report) {
             <span class="doctor-item-kind">${escapeHtml(kindLabel)}</span>
           </div>
           <p class="doctor-item-detail">${escapeHtml(check.detail)}</p>
+          ${missing ? `<p class="doctor-item-detail">Saved sensor <code>${escapeHtml(entityId)}</code> is unavailable or is not in the discovered list. <a href="./settings">Review settings</a></p>` : ""}
+          ${suggestions}
         </div>
         <span class="status-pill status-pill--${escapeHtml(check.status)}">${escapeHtml(check.label)}</span>
       </li>`;
@@ -115,7 +145,32 @@ function renderDoctorCard(report) {
   </section>`;
 }
 
-function renderPage({ path, page, doctorReport, forecast }) {
+function renderPriceSettings(entityId, formToken) {
+  return `<h1 class="page-title">Settings</h1>
+    <section class="card-section" aria-labelledby="price-settings-heading">
+      <div class="card-header"><h2 id="price-settings-heading">Energy prices</h2></div>
+      <form class="card price-settings-form price-settings-editor" method="post" action="./settings">
+        <label for="price-entity-id">EPEX Predictor price sensor</label>
+        <input id="price-entity-id" name="entityId" value="${escapeHtml(entityId)}"
+          placeholder="sensor.epexpredictor_be_price_prediction" maxlength="255" spellcheck="false"
+          autocomplete="off" aria-describedby="price-entity-help">
+        <p id="price-entity-help" class="doctor-item-detail">Leave blank to discover the sensor automatically.</p>
+        <input type="hidden" name="token" value="${formToken}">
+        <button type="submit">Save</button>
+      </form>
+    </section>`;
+}
+
+function renderPage({
+  path,
+  page,
+  doctorReport,
+  forecast,
+  candidates,
+  entityId,
+  formToken,
+  configuredAvailable,
+}) {
   const links = Array.from(pages, ([href, label]) => {
     const current = href === path ? ' aria-current="page"' : "";
     return `<a href=".${href}"${current}>${label}</a>`;
@@ -125,7 +180,9 @@ function renderPage({ path, page, doctorReport, forecast }) {
   if (!page) {
     body = "<h1>Page not found</h1>";
   } else if (path === "/") {
-    body = `<h1 class="page-title">Home</h1>${forecast ? renderEnergyPrices(forecast) : ""}${renderDoctorCard(doctorReport)}`;
+    body = `<h1 class="page-title">Home</h1>${forecast ? renderEnergyPrices(forecast) : ""}${renderDoctorCard(doctorReport, candidates, entityId, formToken, configuredAvailable)}`;
+  } else if (path === "/settings") {
+    body = renderPriceSettings(entityId, formToken);
   } else {
     body = "<h1>Hello world</h1>";
   }
@@ -152,19 +209,58 @@ function renderPage({ path, page, doctorReport, forecast }) {
 }
 
 export function createRequestHandler(options = {}) {
+  const settings = priceSettings(options.dataDir);
+  const formToken = randomUUID();
   const getDoctorReport =
     options.checkDependencies ??
-    ((onEnergyPrices) =>
-      checkDependencies({ ...options.doctor, onEnergyPrices }));
+    ((onEnergyPrices, configuredSensor) =>
+      checkDependencies({
+        ...options.doctor,
+        onEnergyPrices,
+        configuredSensor,
+      }));
 
   return async function handleRequest(request, response) {
     try {
+      const [path, query] = request.url.split("?", 2);
+      if (request.method === "POST" && path === "/settings") {
+        let body = "";
+        for await (const chunk of request) {
+          body += chunk;
+          if (body.length > 4096) {
+            response.writeHead(413).end();
+            return;
+          }
+        }
+        const form = new URLSearchParams(body);
+        const entityId = form.get("entityId")?.trim() ?? "";
+        if (form.get("token") !== formToken) {
+          response.writeHead(403).end("Reload the app and try again.");
+        } else if (entityId && !isSensorId(entityId)) {
+          response
+            .writeHead(400)
+            .end(
+              "Enter a sensor entity ID, such as sensor.electricity_prices.",
+            );
+        } else {
+          await settings.save(entityId);
+          response
+            .writeHead(303, {
+              Location:
+                form.get("from") === "doctor"
+                  ? "./#doctor-heading"
+                  : "./settings",
+            })
+            .end();
+        }
+        return;
+      }
+
       if (request.method !== "GET" && request.method !== "HEAD") {
         response.writeHead(405, { Allow: "GET, HEAD" }).end();
         return;
       }
 
-      const [path, query] = request.url.split("?", 2);
       const asset = assets.get(path);
       if (asset) {
         const [type, content] = asset;
@@ -184,19 +280,36 @@ export function createRequestHandler(options = {}) {
       }
 
       const page = pages.get(path);
+      const entityId =
+        path === "/" || path === "/settings" ? await settings.read() : "";
       let forecast;
+      let candidates = [];
+      let configuredAvailable = false;
       const doctorReport =
         path === "/"
-          ? await getDoctorReport((sensors, zone) => {
+          ? await getDoctorReport((sensors, zone, configured) => {
+              candidates = priceSources(sensors);
+              configuredAvailable = Boolean(
+                configured && priceSources([configured]).length,
+              );
               forecast = epexForecast(
-                sensors,
+                entityId ? (configured ? [configured] : []) : candidates,
                 zone,
                 options.now?.(),
                 new URLSearchParams(query).get("forecast"),
               );
-            })
+            }, entityId)
           : null;
-      const html = renderPage({ path, page, doctorReport, forecast });
+      const html = renderPage({
+        path,
+        page,
+        doctorReport,
+        forecast,
+        candidates,
+        entityId,
+        formToken,
+        configuredAvailable,
+      });
 
       response.writeHead(page ? 200 : 404, {
         "Content-Type": "text/html; charset=utf-8",

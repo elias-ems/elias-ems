@@ -12,3 +12,9 @@ from predictions. The default chart covers today and tomorrow in Home
 Assistant's time zone. Use the **Previous day** and **Next day** arrows to move the
 two-day window without refreshing Home. Gaps stay blank, including the hours
 outside a partial forecast day.
+
+Doctor discovers EPEX Predictor sensors through Home Assistant's entity
+registry, including sensors with renamed entity IDs. Select **Apply** beside
+a discovered price sensor to save it. You can also enter its entity ID in
+**Settings → Energy prices**. Clear the setting to return to automatic
+discovery. If a saved entity ID changes, apply the newly discovered ID.

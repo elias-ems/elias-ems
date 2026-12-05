@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
@@ -34,7 +37,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
   for (const [path, title, heading] of [
     ["", "Home", '<h1 class="page-title">Home</h1>'],
     ["diagnostics", "Diagnostics", "<h1>Hello world</h1>"],
-    ["settings", "Settings", "<h1>Hello world</h1>"],
+    ["settings", "Settings", '<h1 class="page-title">Settings</h1>'],
   ]) {
     const url = new URL(path, home);
     const response = await fetch(url);
@@ -82,7 +85,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
   assert.equal((await fetch(new URL("api/diagnostics", home))).status, 404);
   assert.equal(
     (await fetch(new URL("settings", home), { method: "POST" })).status,
-    405,
+    403,
   );
 });
 
@@ -172,6 +175,7 @@ test("checkDependencies detects installed evcc, EpexPredictor, and PV helper", a
   const report = await checkDependencies({
     token: "test-token",
     supervisorUrl,
+    registryIds: async () => null,
   });
 
   assert.equal(report.supervisorAvailable, true);
@@ -326,6 +330,8 @@ test("Home renders the Doctor card with escaped output and exposes /api/doctor",
 });
 
 test("Home charts the EPEX price sensor and keeps diagnostic attributes private", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "ems-price-test-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
   const startsAt = (time) => `2026-03-${time}+02:00`;
   const supervisorUrl = await startMockSupervisor((request, response) => {
     const payload = {
@@ -340,7 +346,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
           attributes: { device_class: "timestamp" },
         },
         {
-          entity_id: "sensor.epexpredictor_be_price_prediction",
+          entity_id: "sensor.electricity_prices",
           state: "0.12",
           attributes: {
             unit_of_measurement: "EUR/kWh",
@@ -361,10 +367,20 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
     });
     response.end(JSON.stringify(payload ?? {}));
   }, t);
-  const handler = createRequestHandler({
-    doctor: { token: "secret-test-token", supervisorUrl },
+  const options = {
+    dataDir,
+    doctor: {
+      token: "secret-test-token",
+      supervisorUrl,
+      registryIds: async () =>
+        new Set([
+          "sensor.electricity_prices",
+          "sensor.epexpredictor_be_forecast_fetched",
+        ]),
+    },
     now: () => Date.parse("2026-03-29T10:00:00+02:00"),
-  });
+  };
+  const handler = createRequestHandler(options);
   const base = await startMockSupervisor(handler, t);
   const page = await fetch(base);
   const html = await page.text();
@@ -402,6 +418,35 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   ).text();
   assert.match(expired, /0\.19 EUR\/kWh, Forecast/);
   assert.doesNotMatch(expired, /9\.99 EUR\/kWh/);
+
+  assert.match(html, /name="entityId" value="sensor.electricity_prices"/);
+  const token = html.match(/name="token" value="([a-f0-9-]+)"/)?.[1];
+  assert(token);
+  const save = (entityId) =>
+    fetch(new URL("settings", base), {
+      method: "POST",
+      body: new URLSearchParams({ token, from: "doctor", entityId }),
+      redirect: "manual",
+    });
+  assert.equal((await save("switch.invalid")).status, 400);
+  const applied = await save("sensor.electricity_prices");
+  assert.equal(applied.status, 303);
+  assert.equal(applied.headers.get("location"), "./#doctor-heading");
+
+  const restarted = await startMockSupervisor(createRequestHandler(options), t);
+  const saved = await (await fetch(new URL("settings", restarted))).text();
+  assert.match(saved, /name="entityId" value="sensor.electricity_prices"/);
+  assert.match(
+    await (await fetch(restarted)).text(),
+    /0\.12 EUR\/kWh, Forecast/,
+  );
+  assert.equal((await save("sensor.unavailable_source")).status, 303);
+  assert.doesNotMatch(
+    await (await fetch(base)).text(),
+    /0\.12 EUR\/kWh, Forecast/,
+  );
+  assert.equal((await save("")).status, 303);
+  assert.match(await (await fetch(base)).text(), /0\.12 EUR\/kWh, Forecast/);
 
   const doctor = await (await fetch(new URL("api/doctor", base))).text();
   assert.match(doctor, /2 sensors/);
