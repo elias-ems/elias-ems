@@ -1,3 +1,5 @@
+import { epexRegistryIds } from "./price-settings.mjs";
+
 const DEFAULT_SUPERVISOR_URL = "http://supervisor";
 const DEFAULT_TIMEOUT_MS = 5_000;
 
@@ -133,6 +135,8 @@ async function checkEpexPredictor({
   token,
   timeoutMs,
   onEnergyPrices,
+  registryIds,
+  configuredSensor,
 }) {
   const meta = {
     id: "epexpredictor",
@@ -180,20 +184,27 @@ async function checkEpexPredictor({
   }
 
   let detail = "Integration loaded in Home Assistant Core (epexpredictor)";
-  const states = await fetchJson(
-    fetchImpl,
-    `${supervisorUrl}/core/api/states`,
-    token,
-    timeoutMs,
-    "Home Assistant Core",
-  );
+  const [states, registry] = await Promise.all([
+    fetchJson(
+      fetchImpl,
+      `${supervisorUrl}/core/api/states`,
+      token,
+      timeoutMs,
+      "Home Assistant Core",
+    ),
+    registryIds({ supervisorUrl, token, timeoutMs }),
+  ]);
   if (states.ok && Array.isArray(states.body)) {
     const sensors = states.body.filter(
       (entity) =>
         typeof entity?.entity_id === "string" &&
-        entity.entity_id.startsWith("sensor.epexpredictor_"),
+        (registry?.has(entity.entity_id) ??
+          entity.entity_id.startsWith("sensor.epexpredictor_")),
     );
-    onEnergyPrices?.(sensors, config.body.time_zone);
+    const configured = states.body.find(
+      (entity) => entity?.entity_id === configuredSensor,
+    );
+    onEnergyPrices?.(sensors, config.body.time_zone, configured);
     if (sensors.length === 1) {
       detail = `Integration loaded (${sensors[0].entity_id})`;
     } else if (sensors.length > 1) {
@@ -297,6 +308,8 @@ export async function checkDependencies(options = {}) {
       token,
       timeoutMs,
       onEnergyPrices: options.onEnergyPrices,
+      registryIds: options.registryIds ?? epexRegistryIds,
+      configuredSensor: options.configuredSensor,
     }),
     probeSupervisorApp({
       fetchImpl,

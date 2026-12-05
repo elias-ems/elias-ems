@@ -1,0 +1,90 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export function isSensorId(id) {
+  return (
+    typeof id === "string" &&
+    id.length <= 255 &&
+    /^sensor\.[a-z0-9_]+$/.test(id)
+  );
+}
+
+export function priceSettings(
+  dataDir = process.env.ELIAS_EMS_DATA_DIR ?? "/data/elias-ems",
+) {
+  const file = join(dataDir, "price-settings.json");
+  return {
+    async read() {
+      try {
+        const { entityId } = JSON.parse(await readFile(file, "utf8"));
+        return isSensorId(entityId) ? entityId : "";
+      } catch (error) {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      }
+    },
+    async save(entityId) {
+      await mkdir(dataDir, { recursive: true });
+      const temporary = `${file}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, JSON.stringify({ entityId }), {
+          flag: "wx",
+        });
+        await rename(temporary, file);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    },
+  };
+}
+
+export function epexRegistryIds({ supervisorUrl, token, timeoutMs }) {
+  const url = new URL(`${supervisorUrl}/core/websocket`);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return new Promise((resolve) => {
+    const socket = new WebSocket(url);
+    const timeout = setTimeout(() => finish(null), timeoutMs);
+    let finished = false;
+    function finish(ids) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      socket.close();
+      resolve(ids);
+    }
+    socket.addEventListener("close", () => finish(null));
+    socket.addEventListener("error", () => finish(null));
+    socket.addEventListener("message", ({ data }) => {
+      try {
+        const message = JSON.parse(String(data));
+        if (message.type === "auth_required") {
+          socket.send(JSON.stringify({ type: "auth", access_token: token }));
+        } else if (message.type === "auth_ok") {
+          socket.send(
+            JSON.stringify({ id: 1, type: "config/entity_registry/list" }),
+          );
+        } else if (message.type === "result" && message.id === 1) {
+          finish(
+            message.success && Array.isArray(message.result)
+              ? new Set(
+                  message.result
+                    .filter(
+                      (entry) =>
+                        entry.platform === "epexpredictor" &&
+                        !entry.disabled_by &&
+                        isSensorId(entry.entity_id),
+                    )
+                    .map((entry) => entry.entity_id),
+                )
+              : null,
+          );
+        } else if (message.type === "auth_invalid") {
+          finish(null);
+        }
+      } catch {
+        finish(null);
+      }
+    });
+  });
+}

@@ -38,18 +38,20 @@ function midnight(day, timeZone) {
   return day - offset(day - offset(day));
 }
 
-export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
-  const sources = [...sensors]
+export function priceSources(sensors) {
+  return sensors
     .filter(
       (sensor) =>
         sensor.attributes?.unit_of_measurement === "EUR/kWh" &&
-        Array.isArray(sensor.attributes.prices),
+        Array.isArray(sensor.attributes.prices) &&
+        sensor.state !== "unavailable" &&
+        sensor.state !== "unknown",
     )
     .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
-  const usable = sources.filter(
-    ({ state }) => state !== "unavailable" && state !== "unknown",
-  );
-  const source = usable[0];
+}
+
+export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
+  const source = priceSources(sensors)[0];
   const calendar = calendarFor(zone);
   const timeZone = calendar.resolvedOptions().timeZone;
   const day = Date.parse(`${calendar.format(now)}T00:00:00Z`);
