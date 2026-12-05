@@ -622,3 +622,49 @@ test("a saved settings row fits a phone", async ({ page }) => {
     "the settings page must not scroll sideways",
   ).toEqual({ wants: 375, has: 375 });
 });
+
+test("lines up forecast solar and recorded usage and switches to tomorrow", async ({
+  page,
+}) => {
+  await page.route("**/api/hassio_ingress/*/api/dashboard-energy", (route) =>
+    route.fulfill({
+      json: {
+        solarToday: [{ startMinutes: 600, endMinutes: 660, kwh: 2 }],
+        usedToday: [{ startMinutes: 600, endMinutes: 660, kwh: 1 }],
+        solarTomorrow: [{ startMinutes: 600, endMinutes: 660, kwh: 3 }],
+      },
+    }),
+  );
+  await page.goto("./");
+  for (const [width, colorScheme] of [
+    [1280, "light"],
+    [390, "dark"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme });
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    const chart = page.getByRole("img", { name: /Hourly energy bars/ });
+    await expect(chart).toBeVisible();
+    await expect(chart.locator("title")).toHaveText([
+      /Solar forecast: 2.00 kWh/,
+      /Household usage: 1.00 kWh/,
+    ]);
+    await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
+    await expect(chart.locator("title")).toHaveText([
+      /Solar forecast: 3.00 kWh/,
+    ]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.goto("./playground");
+  const priceChart = page.getByRole("img", {
+    name: /Electricity price curves.*Hourly energy bars/,
+  });
+  await expect(
+    priceChart.locator("path[stroke-dasharray='5 3']").first(),
+  ).toHaveAttribute("d", /^M /);
+  await expect(
+    priceChart.locator("path:not([stroke-dasharray])").first(),
+  ).toHaveAttribute("d", /^M /);
+});

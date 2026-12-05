@@ -10,7 +10,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import type { DashboardPrices } from "../../lib/dashboard";
+import type { DashboardEnergy, DashboardPrices } from "../../lib/dashboard";
 import {
   captionStyle,
   cardLinkStyle,
@@ -24,12 +24,16 @@ import PriceChart, { type PriceSeriesId, SERIES_META } from "./PriceChart";
 
 export default function PriceCard({
   prices,
+  energy,
+  energyFailing,
   thresholdPerKwh,
   thresholdDisplay,
   strategyLabel,
   curtailing,
 }: {
   prices: DashboardPrices;
+  energy?: DashboardEnergy | null;
+  energyFailing?: boolean;
   /** The number the chart draws its line at. */
   thresholdPerKwh: number;
   /** The same, formatted the way every other price on the page is. */
@@ -63,13 +67,29 @@ export default function PriceCard({
   };
 
   const hasTomorrow = Boolean(
-    prices.curveTomorrow && prices.curveTomorrow.length > 0,
+    prices.curveTomorrow?.length || energy?.solarTomorrow.length,
   );
+  const day = selectedDay === "tomorrow" && hasTomorrow ? "tomorrow" : "today";
   const activeCurve =
-    selectedDay === "tomorrow" && hasTomorrow
-      ? prices.curveTomorrow
-      : prices.curve;
-  const activeNowMinutes = selectedDay === "today" ? prices.nowMinutes : null;
+    day === "tomorrow" ? (prices.curveTomorrow ?? []) : prices.curve;
+  const activeNowMinutes = day === "today" ? prices.nowMinutes : null;
+  const solar = day === "today" ? energy?.solarToday : energy?.solarTomorrow;
+  const used = day === "today" ? energy?.usedToday : undefined;
+  const hasEnergy = Boolean(solar?.length || used?.length);
+
+  const energyNotice = [
+    energyFailing
+      ? energy
+        ? "Energy data is not updating."
+        : "Home Assistant energy data unavailable."
+      : null,
+    energy && !solar?.length ? "Solar forecast unavailable." : null,
+    energy && day === "today" && !used?.length
+      ? "No completed hours of household usage available."
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   // The question the card is really asking: is exporting worth doing right now?
   // Not "is the price negative" — the threshold is configurable because a
@@ -199,13 +219,13 @@ export default function PriceCard({
             gap: "0.5rem",
           }}
         >
-          <h2 style={eyebrowStyle}>Price curve</h2>
+          <h2 style={eyebrowStyle}>Energy prices</h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
             <SeriesToggles visible={visibleSeries} onChange={toggleSeries} />
             {hasTomorrow && (
               <SegmentedControl
                 label="Forecast day"
-                value={selectedDay}
+                value={day}
                 options={[
                   ["today", "Today"],
                   ["tomorrow", "Tomorrow"],
@@ -217,7 +237,7 @@ export default function PriceCard({
             )}
           </div>
         </div>
-        {activeCurve.length > 0 ? (
+        {activeCurve.length > 0 || hasEnergy ? (
           <>
             {/*
               The same chart at two plot sizes, one shown at a time. The wide
@@ -231,7 +251,9 @@ export default function PriceCard({
                 nowMinutes={activeNowMinutes}
                 thresholdPerKwh={thresholdPerKwh}
                 currency={prices.currency}
-                dayLabel={selectedDay}
+                dayLabel={day}
+                solar={solar}
+                used={used}
               />
             </div>
             <div className="dash-chart-narrow">
@@ -242,16 +264,26 @@ export default function PriceCard({
                 nowMinutes={activeNowMinutes}
                 thresholdPerKwh={thresholdPerKwh}
                 currency={prices.currency}
-                dayLabel={selectedDay}
+                dayLabel={day}
+                solar={solar}
+                used={used}
               />
             </div>
           </>
         ) : (
           <Empty>
             {prices.configured
-              ? `Nothing to chart — no price curve is available for ${selectedDay}.`
+              ? `Nothing to chart — no price curve is available for ${day}.`
               : "The day's prices appear here once a source is configured."}
           </Empty>
+        )}
+        {hasEnergy && activeCurve.length === 0 && (
+          <p style={{ ...captionStyle, margin: 0 }}>
+            Prices unavailable for {day}.
+          </p>
+        )}
+        {energyNotice && (
+          <p style={{ ...captionStyle, margin: 0 }}>{energyNotice}</p>
         )}
         {prices.coverage && (
           <p style={{ ...captionStyle, margin: 0 }}>
@@ -357,8 +389,8 @@ function SeriesToggles({
               style={{
                 display: "inline-block",
                 width: 7,
-                height: meta.dashed ? 3 : 7,
-                borderRadius: meta.dashed ? 1 : 3,
+                height: 3,
+                borderRadius: 1,
                 background: meta.color,
                 opacity: active ? 1 : 0.35,
               }}

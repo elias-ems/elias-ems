@@ -69,6 +69,7 @@
      value. Active ("now") bars take a contextual tint rather than an alarming
      universal red: darker in light theme, brighter in dark theme. */
   --color-chart-bar: light-dark(#6b8299, #9aa5b1);
+  --color-chart-solar: light-dark(#68740b, #b9d651);
   --color-chart-bar-now: light-dark(#334155, #e2e8f0);
   --color-import-now: light-dark(#7f0710, #ffd1d1);
   --color-chart-now: var(--color-chart-bar-now);

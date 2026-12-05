@@ -11,7 +11,7 @@
  * minutes past local midnight.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PriceCurvePoint } from "../../lib/dashboard";
+import type { DashboardEnergyBar, PriceCurvePoint } from "../../lib/dashboard";
 import { captionStyle } from "./chrome";
 
 const MINUTES_PER_DAY = 1440;
@@ -21,7 +21,7 @@ export type ChartPricePoint = PriceCurvePoint;
 
 export const SERIES_META: Record<
   PriceSeriesId,
-  { label: string; color: string; dashed?: boolean }
+  { label: string; color: string }
 > = {
   production: {
     label: "Production",
@@ -34,7 +34,6 @@ export const SERIES_META: Record<
   market: {
     label: "Market",
     color: "var(--color-chart-bar)",
-    dashed: true,
   },
 };
 
@@ -122,6 +121,8 @@ export default function PriceChart({
   currency,
   dayLabel,
   compact = false,
+  solar = [],
+  used = [],
 }: {
   curve: PriceCurvePoint[];
   visibleSeries?: Record<PriceSeriesId, boolean>;
@@ -131,6 +132,8 @@ export default function PriceChart({
   currency: string;
   dayLabel: "today" | "tomorrow";
   compact?: boolean;
+  solar?: DashboardEnergyBar[];
+  used?: DashboardEnergyBar[];
 }) {
   const box = useRef<HTMLDivElement>(null);
   const measured = useMeasuredWidth(box);
@@ -193,9 +196,34 @@ export default function PriceChart({
     return result;
   }, [curve, visibleSeries]);
 
-  if (curve.length === 0) return null;
+  if (!curve.length && !solar.length && !used.length) return null;
 
-  const g = compact ? COMPACT : wideGeometry(measured);
+  const geometry = compact ? COMPACT : wideGeometry(measured);
+  const g = curve.length ? geometry : { ...geometry, h: 0 };
+  const energyHeight = solar.length || used.length ? 76 : 0;
+  const energyTop = g.h + (g.h && energyHeight ? 16 : 0);
+  const plotBottom = energyTop + energyHeight;
+  const maxEnergy = Math.max(
+    1,
+    Math.ceil(
+      Math.max(
+        0,
+        ...solar.map((bar) => bar.kwh),
+        ...used.map((bar) => bar.kwh),
+      ),
+    ),
+  );
+  const forecastStart =
+    dayLabel === "tomorrow"
+      ? 0
+      : (curve.find((p) => p.startMinutes === nowMinutes)?.endMinutes ??
+        MINUTES_PER_DAY);
+  const knownPrices = curve.filter((p) => p.startMinutes < forecastStart);
+  const upcomingPrices = curve.filter((p) => p.startMinutes >= forecastStart);
+  const energySeries = [
+    { bars: solar, label: "Solar forecast", color: "var(--color-chart-solar)" },
+    { bars: used, label: "Household usage", color: "var(--color-chart-bar)" },
+  ];
 
   // Collect values from all currently active series to compute scale domain
   const activeValues: number[] = [];
@@ -215,11 +243,14 @@ export default function PriceChart({
     }
   }
 
-  const activeThreshold = visibleSeries.production ? thresholdPerKwh : null;
+  const activeThreshold =
+    curve.length && visibleSeries.production ? thresholdPerKwh : null;
   const scale = buildScale(activeValues, activeThreshold, g.h);
   const baselineY = activeThreshold !== null ? scale.y(activeThreshold) : null;
   const nowX =
-    nowMinutes === null ? null : (nowMinutes / MINUTES_PER_DAY) * g.w;
+    nowMinutes === null || !curve.length
+      ? null
+      : (nowMinutes / MINUTES_PER_DAY) * g.w;
   const halfChip = g.nowChip / 2;
 
   const selectAt = (clientX: number, svg: SVGSVGElement) => {
@@ -230,9 +261,7 @@ export default function PriceChart({
     const index = curve.findIndex(
       (p) => p.startMinutes <= cursorMinutes && cursorMinutes < p.endMinutes,
     );
-    setHoveredIndex(
-      index < 0 ? (cursorMinutes < 0 ? 0 : curve.length - 1) : index,
-    );
+    setHoveredIndex(index < 0 ? null : index);
   };
 
   const hovered = hoveredIndex !== null ? curve[hoveredIndex] : null;
@@ -302,18 +331,15 @@ export default function PriceChart({
     <div ref={box}>
       <svg
         viewBox={`0 0 ${g.padLeft + g.w + PAD_RIGHT} ${
-          g.padTop + g.h + g.padBottom
+          g.padTop + plotBottom + g.padBottom
         }`}
         width="100%"
         role="img"
-        aria-label={describe(
-          curve,
-          visibleSeries,
-          activeThreshold,
-          currency,
-          dayLabel,
-        )}
-        style={{ touchAction: "none" }}
+        aria-label={
+          describe(curve, visibleSeries, activeThreshold, currency, dayLabel) +
+          (energyHeight ? " Hourly energy bars in kWh." : "")
+        }
+        style={{ touchAction: "pan-y" }}
         onPointerMove={(e) => selectAt(e.clientX, e.currentTarget)}
         onPointerDown={(e) => selectAt(e.clientX, e.currentTarget)}
         onPointerLeave={() => setHoveredIndex(null)}
@@ -331,16 +357,17 @@ export default function PriceChart({
           )}
 
           {/* Grid lines */}
-          {scale.ticks.map((tick) => (
-            <line
-              key={tick.value}
-              x1="0"
-              y1={tick.y}
-              x2={g.w}
-              y2={tick.y}
-              stroke="var(--color-border)"
-            />
-          ))}
+          {curve.length > 0 &&
+            scale.ticks.map((tick) => (
+              <line
+                key={tick.value}
+                x1="0"
+                y1={tick.y}
+                x2={g.w}
+                y2={tick.y}
+                stroke="var(--color-border)"
+              />
+            ))}
 
           {/* Zero reference baseline */}
           {scale.inRange(0) &&
@@ -369,46 +396,41 @@ export default function PriceChart({
             />
           )}
 
-          {/* Stepped price curves */}
-          {visibleSeries.market && (
-            <path
-              d={buildSteppedPath(curve, (p) => p.marketPerKwh, scale.y, g.w)}
-              fill="none"
-              stroke={SERIES_META.market.color}
-              strokeWidth="1.75"
-              strokeDasharray="5 3"
-              strokeLinejoin="round"
-            />
-          )}
-
-          {visibleSeries.consumption && (
-            <path
-              d={buildSteppedPath(
-                curve,
-                (p) => p.consumptionPerKwh,
-                scale.y,
-                g.w,
-              )}
-              fill="none"
-              stroke={SERIES_META.consumption.color}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          )}
-
-          {visibleSeries.production && (
-            <path
-              d={buildSteppedPath(
-                curve,
-                (p) => p.productionPerKwh,
-                scale.y,
-                g.w,
-              )}
-              fill="none"
-              stroke={SERIES_META.production.color}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
+          {(
+            [
+              ["market", "marketPerKwh"],
+              ["consumption", "consumptionPerKwh"],
+              ["production", "productionPerKwh"],
+            ] as const
+          ).map(
+            ([id, field]) =>
+              visibleSeries[id] && (
+                <g
+                  key={id}
+                  fill="none"
+                  stroke={SERIES_META[id].color}
+                  strokeWidth={id === "market" ? 1.75 : 2}
+                  strokeLinejoin="round"
+                >
+                  <path
+                    d={buildSteppedPath(
+                      knownPrices,
+                      (p) => p[field],
+                      scale.y,
+                      g.w,
+                    )}
+                  />
+                  <path
+                    d={buildSteppedPath(
+                      upcomingPrices,
+                      (p) => p[field],
+                      scale.y,
+                      g.w,
+                    )}
+                    strokeDasharray="5 3"
+                  />
+                </g>
+              ),
           )}
 
           {/* Curtailment threshold line */}
@@ -431,7 +453,7 @@ export default function PriceChart({
                 x1={hoverX}
                 y1="0"
                 x2={hoverX}
-                y2={g.h}
+                y2={plotBottom}
                 stroke="var(--color-text)"
                 strokeWidth="1"
                 strokeDasharray="2 2"
@@ -549,7 +571,7 @@ export default function PriceChart({
                 x1={nowX}
                 y1="0"
                 x2={nowX}
-                y2={g.h}
+                y2={plotBottom}
                 stroke="var(--color-text)"
                 strokeWidth="1"
                 strokeDasharray="3 3"
@@ -580,6 +602,51 @@ export default function PriceChart({
             </>
           )}
 
+          {energyHeight > 0 && (
+            <g transform={`translate(0,${energyTop})`}>
+              {[0, maxEnergy].map((value) => {
+                const y = value === 0 ? energyHeight : 0;
+                return (
+                  <g key={value}>
+                    <line x2={g.w} y1={y} y2={y} stroke="var(--color-border)" />
+                    <text
+                      x={-6}
+                      y={y + 4}
+                      textAnchor="end"
+                      fontSize={g.font}
+                      fill="var(--color-text-muted)"
+                      fontFamily="var(--font-mono)"
+                    >
+                      {value === 0 ? 0 : `${value} kWh`}
+                    </text>
+                  </g>
+                );
+              })}
+              {energySeries.map(({ bars, color, label }, index) =>
+                bars.map((bar) => {
+                  const left = (bar.startMinutes / MINUTES_PER_DAY) * g.w;
+                  const width =
+                    (((bar.endMinutes - bar.startMinutes) / MINUTES_PER_DAY) *
+                      g.w) /
+                    2;
+                  const height = (bar.kwh / maxEnergy) * energyHeight;
+                  return (
+                    <rect
+                      key={`${label}-${bar.startMinutes}`}
+                      x={left + width * index + 0.5}
+                      y={energyHeight - Math.max(height, 1)}
+                      width={Math.max(0, width - 1)}
+                      height={Math.max(height, 1)}
+                      fill={color}
+                    >
+                      <title>{`${clock(bar.startMinutes)}–${clock(bar.endMinutes)} · ${label}: ${bar.kwh.toFixed(2)} kWh`}</title>
+                    </rect>
+                  );
+                }),
+              )}
+            </g>
+          )}
+
           {/* Hour labels on X axis */}
           <g
             fontSize={g.font}
@@ -588,7 +655,7 @@ export default function PriceChart({
             fontFamily="var(--font-mono)"
           >
             {g.hours.map((hour) => (
-              <text key={hour} x={(hour / 24) * g.w} y={g.h + 16}>
+              <text key={hour} x={(hour / 24) * g.w} y={plotBottom + 16}>
                 {String(hour).padStart(2, "0")}
               </text>
             ))}
@@ -602,22 +669,47 @@ export default function PriceChart({
           textAnchor="end"
           fontFamily="var(--font-mono)"
         >
-          {scale.ticks.map((tick) => (
-            <text
-              key={tick.value}
-              x={g.padLeft - 6}
-              y={g.padTop + tick.y + 4}
-              fill={
-                activeThreshold !== null && tick.value === activeThreshold
-                  ? "var(--color-import)"
-                  : "var(--color-text-muted)"
-              }
-            >
-              {tick.label}
-            </text>
-          ))}
+          {curve.length > 0 &&
+            scale.ticks.map((tick) => (
+              <text
+                key={tick.value}
+                x={g.padLeft - 6}
+                y={g.padTop + tick.y + 4}
+                fill={
+                  activeThreshold !== null && tick.value === activeThreshold
+                    ? "var(--color-import)"
+                    : "var(--color-text-muted)"
+                }
+              >
+                {tick.label}
+              </text>
+            ))}
         </g>
       </svg>
+
+      {(energyHeight > 0 || upcomingPrices.length > 0) && (
+        <div
+          style={{
+            ...captionStyle,
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "0.25rem 0.875rem",
+          }}
+        >
+          {upcomingPrices.length > 0 && (
+            <span>Dashed lines · upcoming prices</span>
+          )}
+          {energySeries.map(
+            ({ bars, color, label }) =>
+              bars.length > 0 && (
+                <span key={label}>
+                  <Swatch color={color} />
+                  {label}
+                </span>
+              ),
+          )}
+        </div>
+      )}
 
       {/* Threshold and now legends */}
       {(activeThreshold !== null || nowMinutes !== null) && (
@@ -665,7 +757,7 @@ export default function PriceChart({
         >
           {stats.map((s) => (
             <span key={s.id}>
-              <Swatch color={s.color} dashed={s.id === "market"} />
+              <Swatch color={s.color} />
               <span style={{ color: "var(--color-text)", fontWeight: 500 }}>
                 {s.label}
               </span>
@@ -683,25 +775,17 @@ export default function PriceChart({
   );
 }
 
-function Swatch({
-  color,
-  border,
-  dashed,
-}: {
-  color: string;
-  border?: string;
-  dashed?: boolean;
-}) {
+function Swatch({ color, border }: { color: string; border?: string }) {
   return (
     <span
       aria-hidden="true"
       style={{
         display: "inline-block",
         width: 8,
-        height: dashed ? 3 : 8,
-        borderRadius: dashed ? 1 : 2,
+        height: 8,
+        borderRadius: 2,
         marginRight: 5,
-        verticalAlign: dashed ? 2 : -1,
+        verticalAlign: -1,
         background: color,
         border: border ? `1px dashed ${border}` : undefined,
       }}
@@ -735,7 +819,7 @@ function buildScale(
   const step = niceStep(span);
 
   const min = Math.floor(lo / step) * step;
-  const max = Math.ceil(hi / step) * step;
+  const max = Math.max(min + step, Math.ceil(hi / step) * step);
   const y = (value: number) => ((max - value) / (max - min)) * h;
   const inRange = (value: number) => value >= min && value <= max;
 
@@ -776,22 +860,22 @@ function buildSteppedPath(
   plotW: number,
 ): string {
   let path = "";
-  let inSegment = false;
+  let previousEnd: number | null = null;
   for (const p of curve) {
     const val = getValue(p);
     if (val === null) {
-      inSegment = false;
+      previousEnd = null;
       continue;
     }
     const xStart = (p.startMinutes / MINUTES_PER_DAY) * plotW;
     const xEnd = (p.endMinutes / MINUTES_PER_DAY) * plotW;
     const y = scaleY(val);
-    if (!inSegment) {
+    if (previousEnd !== p.startMinutes) {
       path += `M ${xStart.toFixed(1)} ${y.toFixed(1)} H ${xEnd.toFixed(1)} `;
-      inSegment = true;
     } else {
       path += `L ${xStart.toFixed(1)} ${y.toFixed(1)} H ${xEnd.toFixed(1)} `;
     }
+    previousEnd = p.endMinutes;
   }
   return path.trim();
 }
@@ -806,6 +890,8 @@ function describe(
   const activeLabels = (Object.keys(visibleSeries) as PriceSeriesId[])
     .filter((id) => visibleSeries[id])
     .map((id) => SERIES_META[id].label);
+
+  if (curve.length === 0) return `No price data for ${dayLabel}.`;
 
   if (activeLabels.length === 0) {
     return `No price series selected for ${dayLabel}.`;

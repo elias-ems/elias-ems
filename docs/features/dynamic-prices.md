@@ -284,3 +284,18 @@ Every case degrades to a stated reason rather than an empty card:
 - **Publishing prices back to Home Assistant** as a sensor, which would make
   them usable in your own automations and the Energy dashboard.
 - **Anything acting on them.**
+
+## Energy prices card
+
+The dashboard plots published prices as stepped lines. The current and
+earlier slots use solid lines, and upcoming slots use dashed lines.
+
+Below the prices, hourly solar forecasts and recorded household usage
+share a kWh scale and line up with the same times. Solar comes from
+the forecast providers selected for each solar source in Home Assistant's
+Energy dashboard. Usage comes from completed hours of Recorder history.
+The add-on adds solar production, grid imports, and battery discharge,
+then subtracts grid exports and battery charging. Configure the relevant
+energy counters in Home Assistant to see usage. Missing readings leave
+gaps. Tomorrow shows solar when available, with usage appearing after the
+hours are recorded.

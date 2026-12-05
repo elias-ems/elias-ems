@@ -15,7 +15,7 @@ import { readControlConfig } from "../lib/control-config.server";
 import { curtailmentLoopStatus } from "../lib/control-loop.server";
 import { CURTAILMENT_STRATEGIES } from "../lib/curtailment";
 import { readCurtailmentConfig } from "../lib/curtailment-config.server";
-import type { DashboardReadings } from "../lib/dashboard";
+import type { DashboardEnergy, DashboardReadings } from "../lib/dashboard";
 import { readDashboard } from "../lib/dashboard.server";
 import { curtailmentSummary } from "../lib/dashboard-view";
 import { DECISION_ORIGINS } from "../lib/diagnostics";
@@ -192,6 +192,11 @@ export default function Index({ loaderData }: Route.ComponentProps) {
   const { arrays, grid, batteries, prices, error, health } =
     readings ?? loaderData;
 
+  const energy = usePolledJson<DashboardEnergy>("/api/dashboard-energy", {
+    intervalMs: 300_000,
+    hiddenIntervalMs: 900_000,
+  });
+
   return (
     // The column, its gaps and its padding are in app.css with the rest of the
     // dashboard's layout, because the padding tightens on a phone and an inline
@@ -234,6 +239,8 @@ export default function Index({ loaderData }: Route.ComponentProps) {
 
       <PriceCard
         prices={prices}
+        energy={energy.data}
+        energyFailing={energy.failing}
         thresholdPerKwh={curtailment.thresholdPerKwh}
         thresholdDisplay={curtailment.thresholdDisplay}
         strategyLabel={curtailment.strategyLabel}
