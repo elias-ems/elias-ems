@@ -1,5 +1,5 @@
 name: "Elias ems"
-version: "1.0.0-alpha.76"
+version: "1.0.0-alpha.77"
 slug: "elias-ems"
 description: "Elias EMS preview"
 image: "ghcr.io/elias-ems/elias-ems"
