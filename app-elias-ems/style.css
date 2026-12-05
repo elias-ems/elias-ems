@@ -309,6 +309,7 @@ h2 {
 
 .energy-prices {
   margin-bottom: 1.25rem;
+  --color-chart-solar: light-dark(#68740b, #b9d651);
   --color-chart-bar: light-dark(#6b8299, #9aa5b1);
   --color-chart-now: light-dark(#334155, #e2e8f0);
   --shadow-popover: light-dark(
@@ -334,6 +335,8 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   padding-top: 1.5rem;
+  height: calc(clamp(10rem, 28vw, 16rem) + 1.5rem);
+  box-sizing: border-box;
   text-align: right;
 }
 
@@ -358,15 +361,39 @@ h2 {
   stroke: var(--color-border-strong);
 }
 
-.price-chart-active {
-  fill: var(--color-chart-now);
+.price-line {
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 
-.price-chart-active[data-forecast] {
-  fill: url("#forecast-hatch");
-  stroke: var(--color-chart-now);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+.price-chart-slot.price-chart-active {
+  background: color-mix(in srgb, var(--color-link) 10%, transparent);
+}
+
+.energy-hourly p {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.energy-hourly svg {
+  display: block;
+  width: 100%;
+  height: 5rem;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.energy-hourly line {
+  stroke: var(--color-border-strong);
+}
+
+.energy-solar {
+  fill: var(--color-chart-solar);
+}
+
+.energy-usage {
+  fill: var(--color-chart-bar);
 }
 
 .price-key {
@@ -380,12 +407,24 @@ h2 {
   background: var(--color-link);
 }
 
+.price-key-published,
 .price-key-forecast {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--color-chart-bar) 0 1px,
-    color-mix(in srgb, var(--color-chart-bar) 22%, transparent) 1px 4px
-  );
+  height: 0;
+  background: transparent;
+  border-top: 2px solid var(--color-link);
+  vertical-align: 0.2rem;
+}
+
+.price-key-forecast {
+  border-top-style: dashed;
+}
+
+.price-key-solar {
+  background: var(--color-chart-solar);
+}
+
+.price-key-usage {
+  background: var(--color-chart-bar);
 }
 
 .price-chart-legend {

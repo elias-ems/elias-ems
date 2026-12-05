@@ -1,21 +1,6 @@
 function bindPlot(chart) {
   const plot = chart.querySelector(".price-chart-plot");
-  if (!plot) return () => {};
-  const bars = [...plot.querySelectorAll("rect")];
-  const pattern = plot.querySelector("#forecast-hatch");
-  const svg = plot.querySelector("svg");
-  const observer = new ResizeObserver(
-    ([
-      {
-        contentRect: { width, height },
-      },
-    ]) => {
-      if (!width || !height) return;
-      pattern.setAttribute("width", (800 / width).toString());
-      pattern.setAttribute("height", (800 / height).toString());
-    },
-  );
-  observer.observe(svg);
+  if (!plot) return;
   const slots = [...plot.querySelectorAll(".price-chart-slot")];
   const tooltip = plot.querySelector(".price-chart-tooltip");
   let hovered;
@@ -27,7 +12,7 @@ function bindPlot(chart) {
     const slot = hovered ?? focused;
     tooltip.hidden = !slot;
     if (!slot) return;
-    previous = bars[slots.indexOf(slot)];
+    previous = slot;
     previous.classList.add("price-chart-active");
     const middle =
       parseFloat(slot.style.left) + parseFloat(slot.style.width) / 2;
@@ -67,7 +52,6 @@ function bindPlot(chart) {
       slots[index + direction]?.focus();
     });
   }
-  return () => observer.disconnect();
 }
 
 const card = document.querySelector(".energy-prices");
@@ -75,7 +59,7 @@ const chart = card.querySelector("[data-price-chart]");
 const nav = card.querySelector(".price-window");
 const announcement = card.querySelector("[data-price-announcement]");
 const error = card.querySelector("[data-price-error]");
-let disconnectPlot = bindPlot(chart);
+bindPlot(chart);
 let changing = false;
 
 nav.addEventListener("click", async (event) => {
@@ -107,10 +91,9 @@ nav.addEventListener("click", async (event) => {
     if (!nextChart || nextArrows.length !== 2)
       throw new Error("Forecast unavailable.");
 
-    disconnectPlot();
     chart.replaceChildren(...nextChart.childNodes);
     chart.dataset.windowLabel = nextChart.dataset.windowLabel;
-    disconnectPlot = bindPlot(chart);
+    bindPlot(chart);
     for (const next of nextArrows) {
       const current = nav.querySelector(
         `[data-direction="${next.dataset.direction}"]`,

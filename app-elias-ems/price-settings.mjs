@@ -39,19 +39,46 @@ export function priceSettings(
   };
 }
 
-export function epexRegistryIds({ supervisorUrl, token, timeoutMs }) {
+export async function epexRegistryIds(options) {
+  const entries = await energyCommand(options, {
+    type: "config/entity_registry/list",
+  });
+  return Array.isArray(entries)
+    ? new Set(
+        entries
+          .filter(
+            (entry) =>
+              entry.platform === "epexpredictor" &&
+              !entry.disabled_by &&
+              isSensorId(entry.entity_id),
+          )
+          .map((entry) => entry.entity_id),
+      )
+    : null;
+}
+
+export function energyCommand(
+  {
+    supervisorUrl = process.env.SUPERVISOR_URL ?? "http://supervisor",
+    token = process.env.SUPERVISOR_TOKEN,
+    timeoutMs = Number(process.env.HA_TIMEOUT_MS) || 5000,
+  },
+  command,
+) {
+  if (!token) return Promise.resolve(null);
+  supervisorUrl = supervisorUrl.replace(/\/+$/, "");
   const url = new URL(`${supervisorUrl}/core/websocket`);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return new Promise((resolve) => {
     const socket = new WebSocket(url);
     const timeout = setTimeout(() => finish(null), timeoutMs);
     let finished = false;
-    function finish(ids) {
+    function finish(result) {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
       socket.close();
-      resolve(ids);
+      resolve(result);
     }
     socket.addEventListener("close", () => finish(null));
     socket.addEventListener("error", () => finish(null));
@@ -61,24 +88,9 @@ export function epexRegistryIds({ supervisorUrl, token, timeoutMs }) {
         if (message.type === "auth_required") {
           socket.send(JSON.stringify({ type: "auth", access_token: token }));
         } else if (message.type === "auth_ok") {
-          socket.send(
-            JSON.stringify({ id: 1, type: "config/entity_registry/list" }),
-          );
+          socket.send(JSON.stringify({ ...command, id: 1 }));
         } else if (message.type === "result" && message.id === 1) {
-          finish(
-            message.success && Array.isArray(message.result)
-              ? new Set(
-                  message.result
-                    .filter(
-                      (entry) =>
-                        entry.platform === "epexpredictor" &&
-                        !entry.disabled_by &&
-                        isSensorId(entry.entity_id),
-                    )
-                    .map((entry) => entry.entity_id),
-                )
-              : null,
-          );
+          finish(message.success ? message.result : null);
         } else if (message.type === "auth_invalid") {
           finish(null);
         }

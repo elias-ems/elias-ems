@@ -379,6 +379,35 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
         ]),
     },
     now: () => Date.parse("2026-03-29T10:00:00+02:00"),
+    energyCommand: async (_options, command) => {
+      const start = Date.parse(startsAt("29T08:00:00"));
+      if (command.type === "energy/get_prefs") {
+        return {
+          energy_sources: [
+            {
+              type: "solar",
+              stat_energy_from: "sensor.solar",
+              config_entry_solar_forecast: ["pv"],
+            },
+            {
+              type: "grid",
+              stat_energy_from: "sensor.import",
+              stat_energy_to: "sensor.export",
+            },
+          ],
+        };
+      }
+      if (command.type === "energy/solar_forecast") {
+        return { pv: { wh_hours: { [startsAt("29T08:00:00")]: 1800 } } };
+      }
+      assert.equal(command.type, "recorder/statistics_during_period");
+      assert.deepEqual(command.units, { energy: "kWh" });
+      return {
+        "sensor.solar": [{ start, change: 1.2 }],
+        "sensor.import": [{ start, change: 0.4 }],
+        "sensor.export": [{ start, change: 0.3 }],
+      };
+    },
   };
   const handler = createRequestHandler(options);
   const base = await startMockSupervisor(handler, t);
@@ -387,16 +416,17 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /Energy prices/);
   assert.match(html, /-0\.02 EUR\/kWh, Published/);
   assert.match(html, /0\.12 EUR\/kWh, Forecast/);
-  assert.match(html, /<pattern id="forecast-hatch"/);
-  assert.equal(
-    (html.match(/fill="url\(#forecast-hatch\)" data-forecast/g) ?? []).length,
-    2,
+  assert.match(
+    html,
+    /class="price-line" d="M[^"]+" data-forecast stroke-dasharray="5 4"/,
   );
-  assert.equal((html.match(/fill="var\(--color-link\)"/g) ?? []).length, 1);
+  assert.match(html, /class="price-line" d="M[^"]+" vector-effect=/);
+  assert.match(html, /Solar forecast: 1\.80 kWh/);
+  assert.match(html, /Household usage: 1\.30 kWh/);
   assert.match(html, /0\.19 EUR\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
-  assert.equal((html.match(/<rect /g) ?? []).length, 3);
+  assert.equal((html.match(/<rect /g) ?? []).length, 2);
 
   const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
   assert(script);
@@ -412,7 +442,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(later, /9\.99 EUR\/kWh, Forecast/);
   assert.match(later, /0\.19 EUR\/kWh, Forecast/);
   assert.doesNotMatch(later, /0\.12 EUR\/kWh/);
-  assert.equal((later.match(/<rect /g) ?? []).length, 2);
+  assert.doesNotMatch(later, /<rect /);
   const expired = await (
     await fetch(new URL("?forecast=2000-01-01", base))
   ).text();

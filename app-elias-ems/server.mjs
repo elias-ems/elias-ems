@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 import { checkDependencies } from "./doctor.mjs";
+import { readEnergyHistory } from "./energy-history.mjs";
 import {
   epexForecast,
   priceSources,
@@ -282,6 +283,7 @@ export function createRequestHandler(options = {}) {
       const page = pages.get(path);
       const entityId =
         path === "/" || path === "/settings" ? await settings.read() : "";
+      const now = options.now?.() ?? Date.now();
       let forecast;
       let candidates = [];
       let configuredAvailable = false;
@@ -295,11 +297,23 @@ export function createRequestHandler(options = {}) {
               forecast = epexForecast(
                 entityId ? (configured ? [configured] : []) : candidates,
                 zone,
-                options.now?.(),
+                now,
                 new URLSearchParams(query).get("forecast"),
               );
             }, entityId)
           : null;
+      if (forecast) {
+        try {
+          forecast.energy = await readEnergyHistory(
+            options.doctor ?? {},
+            forecast,
+            now,
+            options.energyCommand,
+          );
+        } catch {
+          // Keep the price chart available when Home Assistant energy data fails.
+        }
+      }
       const html = renderPage({
         path,
         page,

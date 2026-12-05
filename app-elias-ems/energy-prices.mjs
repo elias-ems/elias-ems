@@ -144,11 +144,13 @@ export function renderEnergyPrices({
   days,
   previous,
   next,
+  energy,
 }) {
   const title = days.join(" and ");
-  const contents = points.length
-    ? renderChart({ start, tomorrow, end, points, title, days })
-    : `<p class="price-note" role="status">No EPEX Predictor prices are available for this window.</p>`;
+  const contents =
+    points.length || energy?.solar.length || energy?.used.length
+      ? renderChart({ start, tomorrow, end, points, title, days, energy })
+      : `<p class="price-note" role="status">No EPEX Predictor prices are available for this window.</p>`;
   return `<section class="energy-prices" aria-labelledby="energy-prices-heading">
     <div class="card-header"><h2 id="energy-prices-heading">Energy prices</h2></div>
     <div class="card">
@@ -162,7 +164,7 @@ export function renderEnergyPrices({
   </section>`;
 }
 
-function renderChart({ start, tomorrow, end, points, title, days }) {
+function renderChart({ start, tomorrow, end, points, title, days, energy }) {
   const prices = points.map(({ price }) => price);
   const high = Math.max(0, ...prices);
   const low = Math.min(0, ...prices);
@@ -171,12 +173,23 @@ function renderChart({ start, tomorrow, end, points, title, days }) {
   const y = (price) => 5 + (90 * (high - price)) / range;
   const zero = y(0);
   const divider = x(tomorrow);
-  const bars = points
-    .map((point) => {
-      const top = y(point.price);
-      return `<rect x="${x(point.start)}" y="${Math.min(top, zero)}" width="${(x(point.end) - x(point.start)) * 0.9}" height="${Math.max(0.7, Math.abs(top - zero))}" fill="${point.published ? "var(--color-link)" : "url(#forecast-hatch)"}"${point.published ? "" : " data-forecast"}></rect>`;
+  const paths = [true, false]
+    .map((published) => {
+      let path = "";
+      let previous;
+      for (const point of points) {
+        if (point.published !== published) continue;
+        const height = y(point.price);
+        const contiguous = previous?.end === point.start;
+        path += `${contiguous ? "V" : `M${x(point.start)},`}${height}H${x(point.end)}`;
+        previous = point;
+      }
+      return path
+        ? `<path class="price-line" d="${path}"${published ? "" : ' data-forecast stroke-dasharray="5 4"'} vector-effect="non-scaling-stroke" />`
+        : "";
     })
     .join("");
+  const energyPlot = renderHourlyEnergy({ energy, start, end, x, divider });
   const buttons = points
     .map((point, index) => {
       const label = `${point.label}, ${money(point.price)} EUR/kWh, ${marker(point.published)}`;
@@ -184,35 +197,75 @@ function renderChart({ start, tomorrow, end, points, title, days }) {
     })
     .join("");
   return `<div class="price-chart-grid">
-    <div class="price-note price-chart-scale" aria-hidden="true">
+    <div class="price-note price-chart-scale" aria-hidden="true" ${points.length ? "" : "hidden"}>
       <span>${money(high)}</span>${low !== high ? `<span>${money(low)}</span>` : ""}
     </div>
     <div>
       <div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
         <strong>${days[0]}</strong><strong>${days[1]}</strong>
       </div>
-      <div class="price-chart-plot">
+      ${
+        points.length
+          ? `<div class="price-chart-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy prices in EUR per kWh for ${title}">
-          <defs>
-            <pattern id="forecast-hatch" width="2" height="5" patternUnits="userSpaceOnUse" viewBox="0 0 8 8" preserveAspectRatio="none">
-              <path d="M0 0H8V8H0Z" fill="var(--color-chart-bar)" opacity="0.22" />
-              <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" stroke="var(--color-chart-bar)" stroke-width="1.5" />
-            </pattern>
-          </defs>
           <line x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />
           <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
-          ${bars}
+          ${paths}
         </svg>
         ${buttons}
         <div class="price-chart-tooltip" aria-hidden="true" hidden>
           <span></span><strong></strong><span></span>
         </div>
-      </div>
+      </div>`
+          : '<p class="price-note">Prices unavailable for this window.</p>'
+      }
+      ${energyPlot}
     </div>
   </div>
   <p class="price-note price-chart-legend">
-    <span>EUR/kWh</span>
+    ${
+      points.length
+        ? `<span>EUR/kWh</span>
     <span><span aria-hidden="true" class="price-key price-key-published"></span> Published</span>
-    <span><span aria-hidden="true" class="price-key price-key-forecast"></span> Forecast</span>
+    <span><span aria-hidden="true" class="price-key price-key-forecast"></span> Forecast</span>`
+        : ""
+    }
+    ${energy?.solar.length ? '<span><span class="price-key price-key-solar" aria-hidden="true"></span> Solar forecast</span>' : "<span>Solar forecast unavailable</span>"}
+    ${energy?.used.length ? '<span><span class="price-key price-key-usage" aria-hidden="true"></span> Household usage</span>' : "<span>No recorded usage in this window</span>"}
   </p>`;
+}
+
+function renderHourlyEnergy({ energy, start, end, x, divider }) {
+  const solar = energy?.solar ?? [];
+  const used = energy?.used ?? [];
+  if (!solar.length && !used.length) return "";
+  const maximum = Math.max(
+    1,
+    Math.ceil(
+      Math.max(...solar.map((bar) => bar.kwh), ...used.map((bar) => bar.kwh)),
+    ),
+  );
+  const barGroups = [
+    { rows: solar, label: "Solar forecast", className: "energy-solar" },
+    { rows: used, label: "Household usage", className: "energy-usage" },
+  ];
+  const bars = barGroups
+    .map(({ rows, className, label }, index) =>
+      rows
+        .map((row) => {
+          const left = x(Math.max(start, row.start));
+          const width = (x(Math.min(end, row.end)) - left) / 2;
+          const height = Math.max(0.7, (row.kwh / maximum) * 100);
+          return `<rect class="${className}" x="${left + index * width}" y="${100 - height}" width="${width * 0.9}" height="${height}"><title>${label}: ${row.kwh.toFixed(2)} kWh</title></rect>`;
+        })
+        .join(""),
+    )
+    .join("");
+  return `<div class="energy-hourly">
+    <p class="price-note">${maximum} kWh</p>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Hourly solar forecast and recorded household usage in kWh">
+      <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
+      ${bars}
+    </svg>
+  </div>`;
 }
