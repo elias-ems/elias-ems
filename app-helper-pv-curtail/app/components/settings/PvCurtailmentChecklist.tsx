@@ -13,6 +13,8 @@ import { pvAutomationYaml } from "../../lib/pv-onboarding";
 import AppPageLink from "../AppPageLink";
 import { hintStyle, inputStyle, labelStyle } from "../form";
 
+import PowerSensorPicker from "./PowerSensorPicker";
+
 function StepHeading({
   title,
   complete,
@@ -36,11 +38,13 @@ export default function PvCurtailmentChecklist({
   reviewed,
   onReview,
   homeReadings,
+  gridEntityId,
 }: {
   arrays: PvEntity[];
   enabled: boolean;
   reviewed: boolean;
   onReview: (reviewed: boolean) => void;
+  gridEntityId?: string;
   homeReadings?: {
     status: HomeStatus;
     prices: HomePriceForecast;
@@ -65,7 +69,16 @@ export default function PvCurtailmentChecklist({
   const prices = homeReadings
     ? { data: homeReadings.prices, failing: homeReadings.failing }
     : polledPrices;
-  const grid = status.data?.devices.find((device) => device.kind === "Grid");
+  const grid = status.data?.devices.find(
+    (device) =>
+      device.kind === "Grid" &&
+      (gridEntityId === undefined || device.entityId === gridEntityId),
+  );
+  const canApply = homeReadings && !enabled && gridEntityId !== undefined;
+  const assigned = [
+    gridEntityId ?? "",
+    ...arrays.map((array) => array.powerEntityId),
+  ];
   const gridW = typeof grid?.reading === "number" ? grid.reading : null;
   const now = Date.now();
   const price =
@@ -74,7 +87,7 @@ export default function PvCurtailmentChecklist({
     )?.export ?? null;
   const gridDirection =
     gridW === null
-      ? status.data && !grid
+      ? status.data && !grid && !gridEntityId
         ? "Choose a grid power sensor."
         : "Unavailable"
       : gridW > 0
@@ -83,12 +96,20 @@ export default function PvCurtailmentChecklist({
           ? "Exporting"
           : "Balanced";
   const curtailable = arrays.filter(isCurtailable);
+  const incompleteInverters = arrays.filter(
+    (array) =>
+      array.curtailable &&
+      (array.ratedPowerW === null ||
+        (array.controlMode === "stepped" && array.stepLimitPercent === null)),
+  );
   const invertersReady =
-    curtailable.length > 0 &&
-    !curtailable.some(
-      (array) =>
-        array.controlMode === "stepped" && array.stepLimitPercent === null,
-    );
+    curtailable.length > 0 && incompleteInverters.length === 0;
+  const pvReading = (array: PvEntity) =>
+    status.data?.devices.find(
+      (device) =>
+        device.key === `pv-${array.id}` &&
+        device.entityId === array.powerEntityId,
+    )?.reading;
   const readingsReady =
     gridW !== null &&
     price !== null &&
@@ -96,12 +117,7 @@ export default function PvCurtailmentChecklist({
     !prices.failing &&
     !status.data?.connectionError &&
     curtailable.length > 0 &&
-    curtailable.every((array) =>
-      status.data?.devices.some(
-        (device) =>
-          device.key === `pv-${array.id}` && typeof device.reading === "number",
-      ),
-    );
+    curtailable.every((array) => typeof pvReading(array) === "number");
 
   const checklist = (
     <ol style={{ paddingInlineStart: "1.4rem" }}>
@@ -124,11 +140,21 @@ export default function PvCurtailmentChecklist({
             <AppPageLink to="/settings" section="grid-settings">
               Grid settings
             </AppPageLink>
+            {canApply && gridW === null && (
+              <PowerSensorPicker
+                key={gridEntityId}
+                target="grid"
+                title="the grid"
+                current={gridEntityId}
+                assigned={assigned}
+              />
+            )}
           </li>
           <li>
             Verified export price:{" "}
             {price === null
-              ? (prices.data?.issue ?? "Unavailable")
+              ? (prices.data?.issue ??
+                "No verified export price for the current interval.")
               : formatMoney(price, "EUR/kWh")}
             {" · "}
             <AppPageLink to="/settings" section="price-settings">
@@ -136,18 +162,35 @@ export default function PvCurtailmentChecklist({
             </AppPageLink>
           </li>
           {arrays.map((array) => {
-            const power = status.data?.devices.find(
-              (device) => device.key === `pv-${array.id}`,
-            )?.reading;
+            const power = pvReading(array);
             return (
               <li key={array.id}>
                 {array.title} PV power:{" "}
                 {typeof power === "number" ? formatWatts(power) : "Unavailable"}
+                {" · "}
+                <AppPageLink to="/settings" section={`pv-array-${array.id}`}>
+                  {array.title} settings
+                </AppPageLink>
+                {canApply && typeof power !== "number" && (
+                  <PowerSensorPicker
+                    key={array.powerEntityId}
+                    target={`pv-${array.id}`}
+                    title={array.title}
+                    current={array.powerEntityId}
+                    assigned={assigned}
+                  />
+                )}
               </li>
             );
           })}
           {arrays.length === 0 && (
-            <li>PV power: Add an array to see its reading.</li>
+            <li>
+              PV power:{" "}
+              <AppPageLink to="/settings" section="pv-settings">
+                Add an array
+              </AppPageLink>{" "}
+              to choose its power sensor.
+            </li>
           )}
         </ul>
         <p style={hintStyle}>
@@ -173,6 +216,22 @@ export default function PvCurtailmentChecklist({
         </p>
         {curtailable.length === 0 && (
           <p style={hintStyle}>No curtailable arrays configured.</p>
+        )}
+        {incompleteInverters.length > 0 && (
+          <ul>
+            {incompleteInverters.map((array) => (
+              <li key={array.id}>
+                <AppPageLink to="/settings" section={`pv-array-${array.id}`}>
+                  {array.title}
+                </AppPageLink>
+                {array.ratedPowerW === null &&
+                  " · Enter the rated AC output in watts."}
+                {array.controlMode === "stepped" &&
+                  array.stepLimitPercent === null &&
+                  " · Enter a supported fixed limit."}
+              </li>
+            ))}
+          </ul>
         )}
         {curtailable.length > 0 && (
           <ul>

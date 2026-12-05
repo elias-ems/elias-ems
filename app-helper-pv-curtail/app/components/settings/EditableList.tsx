@@ -59,7 +59,12 @@ export default function EditableList<
       {records.length > 0 && (
         <ul style={{ listStyle: "none", padding: 0, marginTop: "1rem" }}>
           {records.map((record) => (
-            <li key={record.id} style={rowStyle}>
+            <li
+              key={record.id}
+              id={intent === "pv" ? `pv-array-${record.id}` : undefined}
+              tabIndex={intent === "pv" ? -1 : undefined}
+              style={rowStyle}
+            >
               {editingId === record.id ? (
                 <TrackedSettingsForm
                   method="post"

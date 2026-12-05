@@ -23,14 +23,17 @@ const settingsSections = [
   "pv-settings",
   "curtailment-settings",
 ] as const;
-type SettingsSection = (typeof settingsSections)[number];
+type SettingsSection = (typeof settingsSections)[number] | `pv-array-${string}`;
 
 function panelDestination(path: unknown) {
   if (path === "") return "/";
   if (appPages.some((page) => page === path)) return String(path);
   // The panel forwards the path tail to the iframe without the hash.
   const section = settingsSections.find((id) => path === `/settings/${id}`);
-  return section ? `/settings#${section}` : null;
+  if (section) return `/settings#${section}`;
+  if (typeof path !== "string") return null;
+  const arraySection = /^\/settings\/(pv-array-[\w-]+)$/.exec(path)?.[1];
+  return arraySection ? `/settings#${arraySection}` : null;
 }
 
 const PanelPrefix = createContext<string | null>(null);

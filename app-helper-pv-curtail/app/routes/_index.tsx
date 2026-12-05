@@ -11,6 +11,7 @@ import PvCurtailmentChecklist from "../components/settings/PvCurtailmentChecklis
 import TitledCard from "../components/TitledCard";
 import { withCurtailmentPaused } from "../lib/control-loop.server";
 import { saveCurtailmentConfig } from "../lib/curtailment-config.server";
+import { applyPowerSensor } from "../lib/doctor.server";
 import type { HomeStatus } from "../lib/home-status";
 import { readHomeStatus } from "../lib/home-status.server";
 import { usePolledJson } from "../lib/json-fetch";
@@ -38,12 +39,25 @@ export async function loader() {
     forecast,
     status,
     onboarding:
-      enabled && ready ? null : { arrays: settings.pvEntities, enabled, ready },
+      enabled && ready
+        ? null
+        : {
+            arrays: settings.pvEntities,
+            gridEntityId: settings.grid.powerEntityId,
+            enabled,
+            ready,
+          },
   };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
+  if (form.get("intent") === "apply-power-sensor") {
+    const error = await applyPowerSensor(form);
+    return error
+      ? data({ error }, { status: 400 })
+      : { error: null, sensorSaved: true };
+  }
   return withCurtailmentPaused(async () => {
     const settings = await readSettings();
     if (settings.curtailment.enabled) return { error: null };
@@ -94,7 +108,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
       <h1 style={pageTitleStyle}>Home</h1>
       {onboarding && (
         <TitledCard
-          title="Set up PV curtailment"
+          title="PV curtailment Doctor"
           bodyId={setupBodyId}
           collapsed={setupCollapsed}
           actions={
@@ -111,6 +125,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
         >
           <PvCurtailmentChecklist
             arrays={onboarding.arrays}
+            gridEntityId={onboarding.gridEntityId}
             enabled={onboarding.enabled}
             reviewed={reviewed}
             onReview={(confirmed) =>
@@ -122,6 +137,14 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
               failing: status.failing || forecast.failing,
             }}
           />
+          {actionData?.error && (
+            <p role="alert" style={errorStyle}>
+              {actionData.error}
+            </p>
+          )}
+          {actionData && "sensorSaved" in actionData && (
+            <p role="status">Power sensor saved.</p>
+          )}
           {!onboarding.enabled && (
             <Form method="post">
               <input
@@ -138,11 +161,6 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
               >
                 Enable PV curtailment
               </button>
-              {actionData?.error && (
-                <p role="alert" style={errorStyle}>
-                  {actionData.error}
-                </p>
-              )}
             </Form>
           )}
         </TitledCard>

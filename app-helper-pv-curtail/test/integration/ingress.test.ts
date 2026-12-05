@@ -65,9 +65,38 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       const home = await fetch(stack.baseUrl);
       expect(home.status).toBe(200);
       const html = await home.text();
-      expect(html).toContain("Set up PV curtailment");
+      expect(html).toContain("PV curtailment Doctor");
       expect(html).toContain("Check live readings");
       expect(html).toContain("Choose a grid power sensor.");
+      expect(html).toContain("Find a power sensor for the grid");
+      const sensorResponse = await fetch(
+        new URL("api/power-sensors", stack.baseUrl),
+      );
+      expect(sensorResponse.status).toBe(200);
+      const { sensors } = await sensorResponse.json();
+      expect(sensors).toContainEqual({
+        entityId: "sensor.grid_power",
+        name: "Grid power",
+        watts: 842,
+      });
+      expect(sensors).not.toContainEqual(
+        expect.objectContaining({ entityId: "sensor.inverter_energy_total" }),
+      );
+      const applySensor = (
+        target: string,
+        previous: string,
+        entityId: string,
+      ) =>
+        fetch(new URL("?index", stack.baseUrl), {
+          method: "POST",
+          headers: { Origin: stack.origin },
+          body: new URLSearchParams({
+            intent: "apply-power-sensor",
+            target,
+            previous,
+            entityId,
+          }),
+        });
       expect(html).toContain(
         "Select EPEX Predictor and a bidding zone in Settings.",
       );
@@ -154,11 +183,49 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       await save({
         intent: "pv-add",
         title: "South roof",
-        powerEntityId: "sensor.inverter_power",
+        powerEntityId: "sensor.missing_inverter",
         curtailable: "on",
         ratedPowerW: "5000",
         controlMode: "modulating",
       });
+      const initialStatus = (await (
+        await fetch(new URL("api/home-status", stack.baseUrl))
+      ).json()) as HomeStatus;
+      const pvDevice = initialStatus.devices.find(
+        (device) => device.kind === "PV array",
+      );
+      expect(pvDevice?.reading).toBeNull();
+      const pvTarget = pvDevice?.key ?? "";
+      expect(
+        (
+          await applySensor(
+            pvTarget,
+            "sensor.missing_inverter",
+            "sensor.inverter_energy_total",
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await applySensor(
+            pvTarget,
+            "sensor.missing_inverter",
+            "sensor.inverter_power",
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await applySensor(
+            pvTarget,
+            "sensor.missing_inverter",
+            "sensor.garage_inverter_power",
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (await applySensor("grid", "", "sensor.inverter_power")).status,
+      ).toBe(400);
       const belgianPrices = {
         intent: "prices-save",
         source: "epex-predictor",
@@ -226,10 +293,9 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
         "Curtailment is disabled.",
       );
       await save(curtailment); // A missing prerequisite must never block disabling.
-      await save(
-        { intent: "grid-save", powerEntityId: "sensor.grid_power" },
-        true,
-      );
+      const gridApplied = await applySensor("grid", "", "sensor.grid_power");
+      expect(gridApplied.status).toBe(200);
+      expect(await gridApplied.text()).toContain("Power sensor saved.");
       expect(
         await save({ ...curtailment, enabled: "on" }, false, 400),
       ).toContain("Complete the setup review");
@@ -263,7 +329,7 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       ).toContain("Complete the setup review");
       expect(persisted).toContain("PV curtailment setup checklist");
       const readyToEnable = await (await fetch(stack.baseUrl)).text();
-      expect(readyToEnable).toContain("Set up PV curtailment");
+      expect(readyToEnable).toContain("PV curtailment Doctor");
       expect(readyToEnable).toContain("South roof automation YAML");
       expect(readyToEnable).toContain("✅");
       expect(readyToEnable).toContain("Awaiting verification");
@@ -282,7 +348,16 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       await save(curtailment);
       expect((await activateFromHome(pvReview)).status).toBe(200);
       const setupComplete = await (await fetch(stack.baseUrl)).text();
-      expect(setupComplete).not.toContain("Set up PV curtailment");
+      expect(setupComplete).not.toContain("PV curtailment Doctor");
+      expect(
+        (
+          await applySensor(
+            "grid",
+            "sensor.grid_power",
+            "sensor.garage_inverter_power",
+          )
+        ).status,
+      ).toBe(400);
       await expect
         .poll(() => stack.ha.events, { timeout: 10_000 })
         .toContainEqual(
