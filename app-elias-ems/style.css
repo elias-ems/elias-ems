@@ -374,11 +374,54 @@ h2 {
   text-align: center;
 }
 
-.price-day-range {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 0.5rem;
+.price-chart-scale-price span {
+  top: 16%;
+}
+
+.price-chart-scale-price span + span {
+  top: 84%;
+}
+
+.price-extreme {
+  --label-half: min(3.1rem, (var(--day-end) - var(--day-start)) / 2);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.price-extreme-dot {
+  position: absolute;
+  left: var(--point-x);
+  top: var(--point-y);
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--color-link);
+  transform: translate(-50%, -50%);
+}
+
+.price-extreme-value {
+  position: absolute;
+  top: var(--point-y);
+  left: clamp(
+    calc(var(--day-start) + var(--label-half)),
+    var(--point-x),
+    calc(var(--day-end) - var(--label-half))
+  );
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.25rem;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  transform: translate(-50%, 0.35rem);
+}
+
+.price-extreme-high .price-extreme-value {
+  transform: translate(-50%, calc(-100% - 0.35rem));
 }
 
 .price-chart-plot {
@@ -413,6 +456,7 @@ h2 {
 
 .energy-solar-actual {
   fill: var(--color-chart-solar);
+  fill-opacity: 0.85;
 }
 
 .energy-solar-forecast {
@@ -429,6 +473,11 @@ h2 {
 
 .energy-usage {
   fill: var(--color-chart-bar);
+}
+
+.energy-usage-edge {
+  stroke: var(--color-chart-bar);
+  stroke-width: 2;
 }
 
 .price-key {

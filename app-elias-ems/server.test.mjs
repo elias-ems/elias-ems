@@ -444,11 +444,15 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /price-chart-axis-energy">kWh/);
   assert.match(
     html,
-    /Low <strong>-0\.02<\/strong>.*High <strong>0\.12<\/strong>/,
+    /price-extreme-high"[^>]+style="--point-x:[^"]+">[^]*?aria-label="[^"]+08:30 GMT\+2, High 0\.12 EUR\/kWh"/,
   );
   assert.match(
     html,
-    /Low <strong>0\.19<\/strong>.*High <strong>0\.19<\/strong>/,
+    /price-extreme-low"[^>]+style="--point-x:[^"]+">[^]*?aria-label="[^"]+08:00 GMT\+2, Low -0\.02 EUR\/kWh"/,
+  );
+  assert.match(
+    html,
+    /aria-label="[^"]+23:45 GMT\+2, Low \/ high 0\.19 EUR\/kWh"/,
   );
   assert.match(
     html,
@@ -464,13 +468,21 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /06:00 GMT\+2, 0\.07 EUR\/kWh, Published/);
   assert.doesNotMatch(html, /4\.99/);
   assert.match(html, /id="solar-forecast-hatch"/);
-  assert.match(
-    html,
-    /energy-chart-hit[^>]+aria-label="[^"]+Solar forecast: 1\.80 kWh"/,
+  const barBounds = [
+    ...html.matchAll(
+      /<rect class="energy-[^"]+" x="([^"]+)" y="[^"]+" width="([^"]+)"/g,
+    ),
+  ];
+  assert.equal(barBounds.length, 3);
+  assert.equal(
+    new Set(barBounds.map(([, x, width]) => `${x}:${width}`)).size,
+    1,
   );
+  assert.match(html, /energy-usage-edge/);
+  assert.equal((html.match(/class="energy-chart-hit"/g) ?? []).length, 1);
   assert.match(
     html,
-    /energy-chart-hit[^>]+aria-label="[^"]+Household usage: 1\.30 kWh · Recorded solar: 1\.20 kWh"/,
+    /energy-chart-hit[^>]+aria-label="[^"]+Household usage: 1\.30 kWh · Recorded solar: 1\.20 kWh · Solar forecast: 1\.80 kWh"/,
   );
 
   assert.match(html, /Household usage: 1\.30 kWh/);

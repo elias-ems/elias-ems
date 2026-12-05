@@ -231,7 +231,7 @@ function renderChart({
   const high = Math.max(0, ...prices) || (low === 0 ? 0.01 : 0);
   const range = high - low;
   const x = (time) => (100 * (time - start)) / (end - start);
-  const y = (price) => 5 + (90 * (high - price)) / range;
+  const y = (price) => 16 + (68 * (high - price)) / range;
   const zero = y(0);
   const divider = x(tomorrow);
   const paths = [true, false]
@@ -264,19 +264,10 @@ function renderChart({
     ) || 1;
   const bars = hours.map((hour) => hourlyBars(hour, x, maxEnergy));
   const hasEnergy = hours.length > 0;
-  const dayHeadings = days
-    .map((day, index) => {
-      const dailyPrices = pricesInDay(
-        points,
-        index === 0 ? start : tomorrow,
-        index === 0 ? tomorrow : end,
-      );
-      const summary = dailyPrices.length
-        ? `<span>Low <strong>${money(Math.min(...dailyPrices))}</strong></span><span>High <strong>${money(Math.max(...dailyPrices))}</strong></span>`
-        : "<span>No prices</span>";
-      return `<div><strong>${day}</strong><div class="price-day-range price-note">${summary}</div></div>`;
-    })
-    .join("");
+  const dayHeadings = days.map((day) => `<strong>${day}</strong>`).join("");
+  const priceExtrema =
+    renderPriceExtrema(points, start, tomorrow, x, y) +
+    renderPriceExtrema(points, tomorrow, end, x, y);
   const targets = points.map((point) => {
     const price = `${money(point.price)} EUR/kWh`;
     const status = marker(point.published);
@@ -293,14 +284,12 @@ function renderChart({
     };
   });
   const hourClock = priceClock(timeZone);
-  for (const { hits } of bars) {
-    for (const hit of hits) {
-      const time = hourClock.format(hit.start);
-      targets.push({
-        start: hit.start,
-        html: `<button type="button" class="energy-chart-hit" tabindex="-1" aria-label="${time}, ${hit.detail}" data-time="${time}" data-detail="${hit.detail}" style="left:${hit.left}%;width:${hit.width}%;height:${hit.height}%"></button>`,
-      });
-    }
+  for (const { hit } of bars) {
+    const time = hourClock.format(hit.start);
+    targets.push({
+      start: hit.start,
+      html: `<button type="button" class="energy-chart-hit" tabindex="-1" aria-label="${time}, ${hit.detail}" data-time="${time}" data-detail="${hit.detail}" style="left:${hit.left}%;width:${hit.width}%;height:${hit.height}%"></button>`,
+    });
   }
   const buttons = targets
     .sort((a, b) => a.start - b.start)
@@ -330,6 +319,7 @@ function renderChart({
         ${paths}
       </svg>
       ${buttons}
+      ${priceExtrema}
       <div class="price-chart-tooltip" aria-hidden="true" hidden>
         <span></span><strong></strong><span></span><span></span>
       </div>
@@ -351,10 +341,27 @@ function renderChart({
   </p>`;
 }
 
-function pricesInDay(points, start, end) {
-  return points
-    .filter((point) => point.start >= start && point.start < end)
-    .map((point) => point.price);
+function renderPriceExtrema(points, start, end, x, y) {
+  let low;
+  let high;
+  for (const point of points) {
+    if (point.start < start || point.start >= end) continue;
+    if (!low || point.price < low.price) low = point;
+    if (!high || point.price > high.price) high = point;
+  }
+  if (!low) return "";
+  const bounds = `--day-start:${x(start)}%;--day-end:${x(end)}%`;
+  const label = (point, kind, value) => {
+    const middle = point.start + (point.end - point.start) / 2;
+    return `<div class="price-extreme price-extreme-${kind}" style="--point-x:${x(middle)}%;--point-y:${y(point.price)}%;${bounds}">
+      <span class="price-extreme-dot" aria-hidden="true"></span>
+      <span class="price-extreme-value" aria-label="${point.label}, ${value} EUR/kWh">${value}</span>
+    </div>`;
+  };
+  return low.price === high.price
+    ? label(low, "high", `Low / high ${money(low.price)}`)
+    : label(high, "high", `High ${money(high.price)}`) +
+        label(low, "low", `Low ${money(low.price)}`);
 }
 
 const energyLabels = {
@@ -386,45 +393,38 @@ function chartHours(energy, start, end) {
 }
 
 function hourlyBars(hour, x, maxEnergy) {
-  const left = x(hour.start);
-  const available = x(hour.end) - left;
-  const hasMeasured = hour.used != null || hour.actual != null;
-  const measuredWidth = available * (hour.solar != null ? 0.56 : 0.9);
-  const forecastLeft = hasMeasured ? left + available * 0.62 : left;
-  const forecastWidth = available * (hasMeasured ? 0.28 : 0.9);
+  const available = x(hour.end) - x(hour.start);
+  const left = x(hour.start) + available * 0.05;
+  const width = available * 0.9;
   const barHeight = (value) => (value / maxEnergy) * 90;
-  const shape = (key, color, xStart, width) => {
-    if (hour[key] == null) return "";
-    const height = barHeight(hour[key]);
-    return `<rect class="${color}" x="${xStart}" y="${95 - height}" width="${width}" height="${height}"></rect>`;
-  };
-  const hits = [];
-  if (hasMeasured)
-    hits.push({
-      start: hour.start,
-      left,
-      width: measuredWidth,
-      height: barHeight(Math.max(hour.actual ?? 0, hour.used ?? 0)),
-      detail: energyDetails(hour, ["used", "actual"]),
-    });
-  if (hour.solar != null)
-    hits.push({
-      start: hour.start,
-      left: forecastLeft,
-      width: forecastWidth,
-      height: barHeight(hour.solar),
-      detail: energyDetails(hour, ["solar"]),
-    });
+  const shapes = [
+    ["used", "energy-usage"],
+    ["actual", "energy-solar-actual"],
+    ["solar", "energy-solar-forecast"],
+  ]
+    .map(([key, color]) => {
+      if (hour[key] == null) return "";
+      const height = barHeight(hour[key]);
+      return `<rect class="${color}" x="${left}" y="${95 - height}" width="${width}" height="${height}"></rect>`;
+    })
+    .join("");
+  const usageTop = 95 - barHeight(hour.used ?? 0);
+  const usageCovered =
+    hour.used > 0 && (hour.used <= hour.actual || hour.used <= hour.solar);
   return {
     shapes:
-      shape("used", "energy-usage", left, measuredWidth) +
-      shape(
-        "actual",
-        "energy-solar-actual",
-        left + measuredWidth * 0.2,
-        measuredWidth * 0.6,
-      ) +
-      shape("solar", "energy-solar-forecast", forecastLeft, forecastWidth),
-    hits,
+      shapes +
+      (usageCovered
+        ? `<path class="energy-usage-edge" d="M${left},${usageTop}h${width}" vector-effect="non-scaling-stroke" />`
+        : ""),
+    hit: {
+      start: hour.start,
+      left,
+      width,
+      height: barHeight(
+        Math.max(hour.actual ?? 0, hour.used ?? 0, hour.solar ?? 0),
+      ),
+      detail: energyDetails(hour, ["used", "actual", "solar"]),
+    },
   };
 }
