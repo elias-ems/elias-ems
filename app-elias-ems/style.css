@@ -326,24 +326,59 @@ h2 {
 
 .price-chart-grid {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 0.25rem 0.5rem;
 }
 
-.price-chart-scale {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding-top: 1.5rem;
-  height: calc(clamp(10rem, 28vw, 16rem) + 1.5rem);
-  box-sizing: border-box;
+.price-chart-axis-price,
+.price-chart-scale-price {
+  grid-column: 1;
   text-align: right;
 }
 
+.price-chart-axis-energy,
+.price-chart-scale-energy {
+  grid-column: 3;
+  text-align: left;
+}
+
+.price-chart-axis {
+  grid-row: 2;
+}
+
+.price-chart-plot {
+  grid-area: 3 / 2;
+}
+
+.price-chart-scale {
+  position: relative;
+  grid-row: 3;
+}
+
+.price-chart-scale span {
+  position: absolute;
+  inset-inline: 0;
+  top: 5%;
+  transform: translateY(-50%);
+}
+
+.price-chart-scale span + span {
+  top: 95%;
+}
+
 .price-chart-days {
+  grid-column: 2;
+  grid-row: 1 / 3;
   display: grid;
-  margin-bottom: 0.25rem;
+  gap: 0.25rem;
   text-align: center;
+}
+
+.price-day-range {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.5rem;
 }
 
 .price-chart-plot {
@@ -372,20 +407,8 @@ h2 {
   background: color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 
-.energy-hourly p {
-  margin: 0.5rem 0 0.25rem;
-}
-
-.energy-hourly svg {
-  display: block;
-  width: 100%;
-  height: 5rem;
-  background: var(--color-bg);
-  border-bottom: 1px solid var(--color-border-strong);
-}
-
-.energy-hourly line {
-  stroke: var(--color-border-strong);
+.price-chart-plot .price-zero {
+  stroke-dasharray: 3 3;
 }
 
 .energy-solar {
@@ -401,10 +424,6 @@ h2 {
   width: 0.65rem;
   height: 0.65rem;
   vertical-align: -0.02rem;
-}
-
-.price-key-published {
-  background: var(--color-link);
 }
 
 .price-key-published,
@@ -455,7 +474,8 @@ h2 {
   display: grid;
   gap: 0.125rem;
   padding: 0.3rem 0.5rem;
-  white-space: nowrap;
+  box-sizing: border-box;
+  width: min(12rem, 100%);
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border-strong);
@@ -465,7 +485,8 @@ h2 {
   text-align: center;
 }
 
-.price-chart-tooltip[hidden] {
+.price-chart-tooltip[hidden],
+.price-chart-tooltip span:empty {
   display: none;
 }
 

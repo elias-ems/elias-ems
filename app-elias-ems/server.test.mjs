@@ -413,7 +413,21 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const base = await startMockSupervisor(handler, t);
   const page = await fetch(base);
   const html = await page.text();
-  assert.match(html, /Energy prices/);
+  assert.match(html, /id="energy-prices-heading">Energy<\/h2>/);
+  assert.match(html, /price-chart-axis-price">EUR\/kWh/);
+  assert.match(html, /price-chart-axis-energy">kWh/);
+  assert.match(
+    html,
+    /Low <strong>-0\.02<\/strong>.*High <strong>0\.12<\/strong>/,
+  );
+  assert.match(
+    html,
+    /Low <strong>0\.19<\/strong>.*High <strong>0\.19<\/strong>/,
+  );
+  assert.match(
+    html,
+    /<svg[^>]+aria-label="Energy for[^"]+"[^>]*>[^]*?<rect class="energy-solar"[^]*?<rect class="energy-usage"[^]*?<path class="price-line"[^]*?<\/svg>/,
+  );
   assert.match(html, /-0\.02 EUR\/kWh, Published/);
   assert.match(html, /0\.12 EUR\/kWh, Forecast/);
   assert.match(

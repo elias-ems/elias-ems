@@ -16,14 +16,15 @@ function bindPlot(chart) {
     previous.classList.add("price-chart-active");
     const middle =
       parseFloat(slot.style.left) + parseFloat(slot.style.width) / 2;
-    tooltip.style.left = `clamp(4.75rem, ${middle}%, calc(100% - 4.75rem))`;
+    tooltip.style.left = `clamp(min(6rem, 50%), ${middle}%, max(calc(100% - 6rem), 50%))`;
     const labels = slot.getAttribute("aria-label").split(", ");
     const status = labels.pop();
     const price = labels.pop();
-    const [timeLabel, amountLabel, statusLabel] = tooltip.children;
+    const [timeLabel, amountLabel, statusLabel, energyLabel] = tooltip.children;
     timeLabel.textContent = labels.join(", ");
     amountLabel.textContent = price;
     statusLabel.textContent = status;
+    energyLabel.textContent = slot.getAttribute("aria-description") ?? "";
   }
 
   for (const [index, slot] of slots.entries()) {
