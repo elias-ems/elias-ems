@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { checkDependencies } from "./doctor.mjs";
 import { readEnergyHistory } from "./energy-history.mjs";
 import {
+  addRecordedPrices,
   epexForecast,
   priceSources,
   renderEnergyPrices,
@@ -285,34 +286,47 @@ export function createRequestHandler(options = {}) {
         path === "/" || path === "/settings" ? await settings.read() : "";
       const now = options.now?.() ?? Date.now();
       let forecast;
+      let priceHistory;
       let candidates = [];
       let configuredAvailable = false;
       const doctorReport =
         path === "/"
-          ? await getDoctorReport((sensors, zone, configured) => {
+          ? await getDoctorReport((sensors, zone, configured, readHistory) => {
               candidates = priceSources(sensors);
               configuredAvailable = Boolean(
                 configured && priceSources([configured]).length,
               );
+              const source = entityId
+                ? priceSources(configured ? [configured] : [])[0]
+                : candidates[0];
               forecast = epexForecast(
-                entityId ? (configured ? [configured] : []) : candidates,
+                source ? [source] : [],
                 zone,
                 now,
                 new URLSearchParams(query).get("forecast"),
               );
+              if (source && readHistory && forecast.start < now) {
+                priceHistory = readHistory(
+                  source.entity_id,
+                  forecast.start,
+                  now,
+                );
+              }
             }, entityId)
           : null;
       if (forecast) {
-        try {
-          forecast.energy = await readEnergyHistory(
+        const [energy, recorded] = await Promise.allSettled([
+          readEnergyHistory(
             options.doctor ?? {},
             forecast,
             now,
             options.energyCommand,
-          );
-        } catch {
-          // Keep the price chart available when Home Assistant energy data fails.
-        }
+          ),
+          priceHistory,
+        ]);
+        if (energy.status === "fulfilled") forecast.energy = energy.value;
+        if (recorded.status === "fulfilled" && recorded.value)
+          addRecordedPrices(forecast, recorded.value, now);
       }
       const html = renderPage({
         path,

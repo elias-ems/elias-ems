@@ -334,6 +334,32 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   t.after(() => rm(dataDir, { recursive: true, force: true }));
   const startsAt = (time) => `2026-03-${time}+02:00`;
   const supervisorUrl = await startMockSupervisor((request, response) => {
+    const url = new URL(request.url, "http://supervisor");
+    if (url.pathname.startsWith("/core/api/history/period/")) {
+      assert.equal(
+        url.searchParams.get("filter_entity_id"),
+        "sensor.electricity_prices",
+      );
+      assert.equal(url.searchParams.get("significant_changes_only"), "0");
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify([
+          [
+            {
+              state: "0.07",
+              last_updated: startsAt("29T06:00:00"),
+              attributes: { knownUntil: startsAt("29T08:00:00") },
+            },
+            {
+              state: "4.99",
+              last_updated: startsAt("29T06:15:00"),
+              attributes: { knownUntil: startsAt("29T05:00:00") },
+            },
+          ],
+        ]),
+      );
+      return;
+    }
     const payload = {
       "/core/api/config": {
         components: ["epexpredictor"],
@@ -426,7 +452,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   );
   assert.match(
     html,
-    /<svg[^>]+aria-label="Energy for[^"]+"[^>]*>[^]*?<rect class="energy-solar"[^]*?<rect class="energy-usage"[^]*?<path class="price-line"[^]*?<\/svg>/,
+    /<svg[^>]+aria-label="Energy for[^"]+"[^>]*>[^]*?<rect class="energy-usage"[^]*?<rect class="energy-solar-actual"[^]*?<rect class="energy-solar-forecast"[^]*?<path class="price-line"[^]*?<\/svg>/,
   );
   assert.match(html, /-0\.02 EUR\/kWh, Published/);
   assert.match(html, /0\.12 EUR\/kWh, Forecast/);
@@ -435,12 +461,23 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
     /class="price-line" d="M[^"]+" data-forecast stroke-dasharray="5 4"/,
   );
   assert.match(html, /class="price-line" d="M[^"]+" vector-effect=/);
-  assert.match(html, /Solar forecast: 1\.80 kWh/);
+  assert.match(html, /06:00 GMT\+2, 0\.07 EUR\/kWh, Published/);
+  assert.doesNotMatch(html, /4\.99/);
+  assert.match(html, /id="solar-forecast-hatch"/);
+  assert.match(
+    html,
+    /energy-chart-hit[^>]+aria-label="[^"]+Solar forecast: 1\.80 kWh"/,
+  );
+  assert.match(
+    html,
+    /energy-chart-hit[^>]+aria-label="[^"]+Household usage: 1\.30 kWh · Recorded solar: 1\.20 kWh"/,
+  );
+
   assert.match(html, /Household usage: 1\.30 kWh/);
   assert.match(html, /0\.19 EUR\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
-  assert.equal((html.match(/<rect /g) ?? []).length, 2);
+  assert.equal((html.match(/<rect /g) ?? []).length, 3);
 
   const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
   assert(script);

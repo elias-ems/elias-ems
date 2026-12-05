@@ -204,7 +204,23 @@ async function checkEpexPredictor({
     const configured = states.body.find(
       (entity) => entity?.entity_id === configuredSensor,
     );
-    onEnergyPrices?.(sensors, config.body.time_zone, configured);
+    const readHistory = async (id, from, to) => {
+      const query = new URLSearchParams({
+        filter_entity_id: id,
+        end_time: new Date(to).toISOString(),
+        significant_changes_only: "0",
+        skip_initial_state: "1",
+      });
+      const result = await fetchJson(
+        fetchImpl,
+        `${supervisorUrl}/core/api/history/period/${new Date(from).toISOString()}?${query}`,
+        token,
+        timeoutMs,
+        "Home Assistant price history",
+      );
+      return result.ok && Array.isArray(result.body?.[0]) ? result.body[0] : [];
+    };
+    onEnergyPrices?.(sensors, config.body.time_zone, configured, readHistory);
     if (sensors.length === 1) {
       detail = `Integration loaded (${sensors[0].entity_id})`;
     } else if (sensors.length > 1) {
