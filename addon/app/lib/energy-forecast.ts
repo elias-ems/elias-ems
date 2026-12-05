@@ -67,6 +67,7 @@ export function combineSolar(
 /** Signed energy counters needed to reconstruct household demand. Supports HA's older grid shape. */
 export function consumptionCounters(
   prefs: EnergyPreferences,
+  requireBattery = true,
 ): Map<string, number> {
   const counters = new Map<string, number>();
   let hasImport = false;
@@ -81,7 +82,7 @@ export function consumptionCounters(
   };
   if (
     !prefs.energy_sources.some((s) => s.type === "grid") ||
-    !prefs.energy_sources.some((s) => s.type === "battery")
+    (requireBattery && !prefs.energy_sources.some((s) => s.type === "battery"))
   ) {
     throw new Error(
       "Configure grid and battery energy counters in the Energy dashboard to learn household consumption.",
@@ -138,15 +139,38 @@ export function buildLoadProfile(
   stats: EnergyStatistics,
   timeZone: string,
 ): LoadProfile {
+  const watts = new Array<number>(24).fill(0);
+  const samples = new Array<number>(24).fill(0);
+  let hours = 0;
+  for (const { start, wh } of householdEnergyHours(counters, stats)) {
+    const hour = localHour(start, timeZone);
+    watts[hour] += wh;
+    samples[hour]++;
+    hours++;
+  }
+  if (samples.some((n) => n < 3))
+    throw new Error(
+      "At least three complete days of hourly household energy history are needed. Missing history is not treated as zero load.",
+    );
+  return {
+    watts: watts.map((w, i) => w / samples[i]),
+    samples,
+    hours,
+    timeZone,
+  };
+}
+
+export function householdEnergyHours(
+  counters: Map<string, number>,
+  stats: EnergyStatistics,
+): SolarHour[] {
   if (!counters.size)
     throw new Error("No household consumption counters configured.");
   const rows = [...counters].map(([id, sign]) => ({
     sign,
     rows: new Map((stats[id] || []).map((s) => [s.start, s])),
   }));
-  const watts = new Array<number>(24).fill(0);
-  const samples = new Array<number>(24).fill(0);
-  let hours = 0;
+  const result: SolarHour[] = [];
   for (const t of rows[0].rows.keys()) {
     let kwh = 0;
     let valid = true;
@@ -167,20 +191,8 @@ export function buildLoadProfile(
       }
       kwh += sample.change * row.sign;
     }
-    if (!valid || kwh < -0.05) continue;
-    const hour = localHour(t, timeZone);
-    watts[hour] += Math.max(0, kwh) * 1000;
-    samples[hour]++;
-    hours++;
+    if (valid && kwh >= -0.05)
+      result.push({ start: t, wh: Math.max(0, kwh) * 1000 });
   }
-  if (samples.some((n) => n < 3))
-    throw new Error(
-      "At least three complete days of hourly household energy history are needed. Missing history is not treated as zero load.",
-    );
-  return {
-    watts: watts.map((w, i) => w / samples[i]),
-    samples,
-    hours,
-    timeZone,
-  };
+  return result;
 }

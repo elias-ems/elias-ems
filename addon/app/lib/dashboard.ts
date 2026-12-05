@@ -125,3 +125,15 @@ export type DashboardPrices = {
   nowMinutes: number | null;
   error: string | null;
 };
+
+export type DashboardEnergyBar = {
+  startMinutes: number;
+  endMinutes: number;
+  kwh: number;
+};
+
+export type DashboardEnergy = {
+  solarToday: DashboardEnergyBar[];
+  solarTomorrow: DashboardEnergyBar[];
+  usedToday: DashboardEnergyBar[];
+};

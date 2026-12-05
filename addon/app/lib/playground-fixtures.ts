@@ -29,6 +29,7 @@ import { CHARGER_POWER_ERROR, DEFAULT_CURTAILMENT_CONFIG } from "./curtailment";
 import type {
   DashboardArray,
   DashboardBattery,
+  DashboardEnergy,
   DashboardGrid,
   DashboardPrices,
   PriceCurvePoint,
@@ -217,6 +218,21 @@ export function playgroundFixtures(now: number) {
     error: null,
   };
 
+  const solar = Array.from({ length: 10 }, (_, i) => ({
+    startMinutes: (7 + i) * 60,
+    endMinutes: (8 + i) * 60,
+    kwh: Math.sin(((i + 1) / 11) * Math.PI) * 3.2,
+  }));
+  const energy: DashboardEnergy = {
+    solarToday: solar,
+    solarTomorrow: solar.map((bar) => ({ ...bar, kwh: bar.kwh * 0.8 })),
+    usedToday: Array.from({ length: NOW_MINUTES / 60 }, (_, i) => ({
+      startMinutes: i * 60,
+      endMinutes: (i + 1) * 60,
+      kwh: i < 6 ? 0.35 : 0.6 + (i % 3) * 0.5,
+    })),
+  };
+
   const health: LiveHealth = {
     connected: true,
     lastEventAt: new Date(now - 3 * SECOND).toISOString(),
@@ -357,6 +373,7 @@ export function playgroundFixtures(now: number) {
       unconfigured: { configured: false, power: null, powerW: null },
     } satisfies Record<string, DashboardGrid>,
 
+    energy,
     priceStates: {
       negative: prices,
       positive: {

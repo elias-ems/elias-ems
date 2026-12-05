@@ -1001,6 +1001,7 @@ export default function Playground({
           >
             <PriceCard
               prices={fixtures.priceStates.negative}
+              energy={fixtures.energy}
               thresholdPerKwh={0}
               thresholdDisplay="0.0000 EUR/kWh"
               strategyLabel="Graded export"
