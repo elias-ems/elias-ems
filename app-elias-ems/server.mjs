@@ -27,7 +27,12 @@ const chartScript = readFileSync(
   new URL("./energy-prices.client.mjs", import.meta.url),
 );
 const chartScriptPath = `/energy-prices-${createHash("sha256").update(chartScript).digest("hex").slice(0, 12)}.mjs`;
+const settingsScript = readFileSync(
+  new URL("./price-settings.client.mjs", import.meta.url),
+);
+const settingsScriptPath = `/price-settings-${createHash("sha256").update(settingsScript).digest("hex").slice(0, 12)}.mjs`;
 const assets = new Map([
+  [settingsScriptPath, ["text/javascript", settingsScript]],
   [chartScriptPath, ["text/javascript", chartScript]],
   ...["Regular", "Medium", "Bold"].map((weight) => {
     const path = `/fonts/Roboto-${weight}.woff2`;
@@ -158,7 +163,8 @@ function renderPriceSettings(entityId, formToken) {
           autocomplete="off" aria-describedby="price-entity-help">
         <p id="price-entity-help" class="doctor-item-detail">Leave blank to discover the sensor automatically.</p>
         <input type="hidden" name="token" value="${formToken}">
-        <button type="submit">Save</button>
+        <button type="submit" hidden>Save</button>
+        <p class="doctor-item-detail" role="status"></p>
       </form>
     </section>`;
 }
@@ -199,6 +205,7 @@ function renderPage({
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href=".${stylesheetPath}">
   ${forecast ? `<script type="module" src=".${chartScriptPath}"></script>` : ""}
+  ${path === "/settings" ? `<script type="module" src=".${settingsScriptPath}"></script>` : ""}
 </head>
 <body>
   <header class="app-header">

@@ -56,6 +56,11 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
       assert.match(html, /Elias-ems PV Curtailment/);
     }
 
+    if (path === "settings") {
+      assert.match(html, /<button type="submit" hidden>Save<\/button>/);
+      assert.match(html, /src="\.\/price-settings-[a-f0-9]{12}\.mjs"/);
+    }
+
     for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (href.startsWith("https://")) continue;
       const linked = new URL(href, url);
