@@ -330,14 +330,14 @@ h2 {
   gap: 0.25rem 0.5rem;
 }
 
-.price-chart-axis-price,
-.price-chart-scale-price {
+.price-chart-axis-energy,
+.price-chart-scale-energy {
   grid-column: 1;
   text-align: right;
 }
 
-.price-chart-axis-energy,
-.price-chart-scale-energy {
+.price-chart-axis-price,
+.price-chart-scale-price {
   grid-column: 3;
   text-align: left;
 }
@@ -358,11 +358,15 @@ h2 {
 .price-chart-scale span {
   position: absolute;
   inset-inline: 0;
-  top: 5%;
+  top: 50%;
   transform: translateY(-50%);
 }
 
-.price-chart-scale span + span {
+.price-chart-scale span:first-child {
+  top: 5%;
+}
+
+.price-chart-scale span:last-child {
   top: 95%;
 }
 
@@ -374,11 +378,11 @@ h2 {
   text-align: center;
 }
 
-.price-chart-scale-price span {
+.price-chart-scale-price span:first-child {
   top: 16%;
 }
 
-.price-chart-scale-price span + span {
+.price-chart-scale-price span:last-child {
   top: 84%;
 }
 
@@ -437,6 +441,10 @@ h2 {
 
 .price-chart-plot line {
   stroke: var(--color-border-strong);
+}
+
+.price-chart-midpoint {
+  opacity: 0.35;
 }
 
 .price-line {

@@ -449,28 +449,37 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /price-chart-axis-energy">kWh/);
   assert.match(
     html,
-    /price-extreme-high"[^>]+style="--point-x:[^"]+">[^]*?aria-label="[^"]+08:30 GMT\+2, High 0\.12 EUR\/kWh"/,
+    /price-chart-scale-energy"[^>]*>\s*<span>2<\/span><span>1<\/span><span>0<\/span>/,
   );
   assert.match(
     html,
-    /price-extreme-low"[^>]+style="--point-x:[^"]+">[^]*?aria-label="[^"]+08:00 GMT\+2, Low -0\.02 EUR\/kWh"/,
+    /price-chart-scale-price"[^>]*>\s*<span>€0\.19<\/span><span>€0\.09<\/span><span>-€0\.02<\/span>/,
+  );
+
+  assert.match(
+    html,
+    /price-extreme-high"[^>]+style="--point-x:[^"]+">[^]*?aria-label="[^"]+08:30 GMT\+2, High €0\.12 per kWh"/,
   );
   assert.match(
     html,
-    /aria-label="[^"]+23:45 GMT\+2, Low \/ high 0\.19 EUR\/kWh"/,
+    /price-extreme-low"[^>]+style="--point-x:[^"]+">[^]*?aria-label="[^"]+08:00 GMT\+2, Low -€0\.02 per kWh"/,
+  );
+  assert.match(
+    html,
+    /aria-label="[^"]+23:45 GMT\+2, Low \/ high €0\.19 per kWh"/,
   );
   assert.match(
     html,
     /<svg[^>]+aria-label="Energy for[^"]+"[^>]*>[^]*?<rect class="energy-usage"[^]*?<rect class="energy-solar-actual"[^]*?<rect class="energy-solar-forecast"[^]*?<path class="price-line"[^]*?<\/svg>/,
   );
-  assert.match(html, /-0\.02 EUR\/kWh, Published/);
-  assert.match(html, /0\.12 EUR\/kWh, Forecast/);
+  assert.match(html, /-€0\.02\/kWh, Published/);
+  assert.match(html, /€0\.12\/kWh, Forecast/);
   assert.match(
     html,
     /class="price-line" d="M[^"]+" data-forecast stroke-dasharray="5 4"/,
   );
   assert.match(html, /class="price-line" d="M[^"]+" vector-effect=/);
-  assert.match(html, /06:00 GMT\+2, 0\.07 EUR\/kWh, Published/);
+  assert.match(html, /06:00 GMT\+2, €0\.07\/kWh, Published/);
   assert.doesNotMatch(html, /4\.99/);
   assert.match(html, /id="solar-forecast-hatch"/);
   const barBounds = [
@@ -491,7 +500,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   );
 
   assert.match(html, /Household usage: 1\.30 kWh/);
-  assert.match(html, /0\.19 EUR\/kWh, Forecast/);
+  assert.match(html, /€0\.19\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
   assert.equal((html.match(/<rect /g) ?? []).length, 3);
@@ -507,14 +516,14 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(later, /aria-label="Previous day" href="\.\/"/);
   assert.match(later, /aria-label="Next day" aria-disabled="true"/);
   assert.match(later, /data-window-label="Tomorrow and Tue 31 Mar"/);
-  assert.match(later, /9\.99 EUR\/kWh, Forecast/);
-  assert.match(later, /0\.19 EUR\/kWh, Forecast/);
+  assert.match(later, /€9\.99\/kWh, Forecast/);
+  assert.match(later, /€0\.19\/kWh, Forecast/);
   assert.doesNotMatch(later, /0\.12 EUR\/kWh/);
   assert.doesNotMatch(later, /<rect /);
   const expired = await (
     await fetch(new URL("?forecast=2000-01-01", base))
   ).text();
-  assert.match(expired, /0\.19 EUR\/kWh, Forecast/);
+  assert.match(expired, /€0\.19\/kWh, Forecast/);
   assert.doesNotMatch(expired, /9\.99 EUR\/kWh/);
 
   assert.match(html, /name="entityId" value="sensor.electricity_prices"/);
@@ -534,17 +543,14 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const restarted = await startMockSupervisor(createRequestHandler(options), t);
   const saved = await (await fetch(new URL("settings", restarted))).text();
   assert.match(saved, /name="entityId" value="sensor.electricity_prices"/);
-  assert.match(
-    await (await fetch(restarted)).text(),
-    /0\.12 EUR\/kWh, Forecast/,
-  );
+  assert.match(await (await fetch(restarted)).text(), /€0\.12\/kWh, Forecast/);
   assert.equal((await save("sensor.unavailable_source")).status, 303);
   assert.doesNotMatch(
     await (await fetch(base)).text(),
-    /0\.12 EUR\/kWh, Forecast/,
+    /€0\.12\/kWh, Forecast/,
   );
   assert.equal((await save("")).status, 303);
-  assert.match(await (await fetch(base)).text(), /0\.12 EUR\/kWh, Forecast/);
+  assert.match(await (await fetch(base)).text(), /€0\.12\/kWh, Forecast/);
 
   const doctor = await (await fetch(new URL("api/doctor", base))).text();
   assert.match(doctor, /2 sensors/);

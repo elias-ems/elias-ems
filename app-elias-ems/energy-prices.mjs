@@ -159,8 +159,8 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
   };
 }
 
-function money(value) {
-  return value.toFixed(2);
+function money(value, digits = 2) {
+  return `${value < 0 ? "-" : ""}€${Math.abs(value).toFixed(digits)}`;
 }
 
 function marker(published) {
@@ -230,6 +230,10 @@ function renderChart({
   const low = Math.min(0, ...prices);
   const high = Math.max(0, ...prices) || (low === 0 ? 0.01 : 0);
   const range = high - low;
+  const priceTickDigits = Math.min(
+    6,
+    Math.max(2, Math.ceil(-Math.log10(range / 2))),
+  );
   const x = (time) => (100 * (time - start)) / (end - start);
   const y = (price) => 16 + (68 * (high - price)) / range;
   const zero = y(0);
@@ -269,7 +273,7 @@ function renderChart({
     renderPriceExtrema(points, start, tomorrow, x, y) +
     renderPriceExtrema(points, tomorrow, end, x, y);
   const targets = points.map((point) => {
-    const price = `${money(point.price)} EUR/kWh`;
+    const price = `${money(point.price)}/kWh`;
     const status = marker(point.published);
     const label = `${point.label}, ${price}, ${status}`;
     const hourly = hours.find(
@@ -303,13 +307,14 @@ function renderChart({
     <div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
       ${dayHeadings}
     </div>
-    <div class="price-note price-chart-axis price-chart-axis-price">${points.length ? "EUR/kWh" : ""}</div>
     <div class="price-note price-chart-axis price-chart-axis-energy">${hasEnergy ? "kWh" : ""}</div>
-    <div class="price-note price-chart-scale price-chart-scale-price" aria-hidden="true">
-      ${points.length ? `<span>${money(high)}</span><span>${money(low)}</span>` : ""}
+    <div class="price-note price-chart-axis price-chart-axis-price">${points.length ? "EUR/kWh" : ""}</div>
+    <div class="price-note price-chart-scale price-chart-scale-energy" aria-hidden="true">
+      ${hasEnergy ? `<span>${maxEnergy}</span><span>${maxEnergy / 2}</span><span>0</span>` : ""}
     </div>
     <div class="price-chart-plot">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy for ${title}: electricity prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh">
+        <line class="price-chart-midpoint" x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke" />
         <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
         ${points.length && low < 0 && high > 0 ? `<line class="price-zero" x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />` : ""}
         <defs><pattern id="solar-forecast-hatch" width="1" height="3" patternUnits="userSpaceOnUse" viewBox="0 0 8 8" preserveAspectRatio="none">
@@ -324,8 +329,8 @@ function renderChart({
         <span></span><strong></strong><span></span><span></span>
       </div>
     </div>
-    <div class="price-note price-chart-scale price-chart-scale-energy" aria-hidden="true">
-      ${hasEnergy ? `<span>${maxEnergy}</span><span>0</span>` : ""}
+    <div class="price-note price-chart-scale price-chart-scale-price" aria-hidden="true">
+      ${points.length ? [high, (high + low) / 2, low].map((value) => `<span>${money(value, priceTickDigits)}</span>`).join("") : ""}
     </div>
   </div>
   <p class="price-note price-chart-legend">
@@ -355,7 +360,7 @@ function renderPriceExtrema(points, start, end, x, y) {
     const middle = point.start + (point.end - point.start) / 2;
     return `<div class="price-extreme price-extreme-${kind}" style="--point-x:${x(middle)}%;--point-y:${y(point.price)}%;${bounds}">
       <span class="price-extreme-dot" aria-hidden="true"></span>
-      <span class="price-extreme-value" aria-label="${point.label}, ${value} EUR/kWh">${value}</span>
+      <span class="price-extreme-value" aria-label="${point.label}, ${value} per kWh">${value}</span>
     </div>`;
   };
   return low.price === high.price
