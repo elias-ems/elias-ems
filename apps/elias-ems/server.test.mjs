@@ -102,7 +102,7 @@ test("checkDependencies reports unavailable outside Home Assistant", async () =>
 
   assert.equal(report.supervisorAvailable, false);
   assert.equal(report.checkedAt, "2026-12-04T12:00:00.000Z");
-  assert.equal(report.checks.length, 3);
+  assert.equal(report.checks.length, 4);
   for (const check of report.checks) {
     assert.equal(check.status, "unknown");
     assert.equal(check.label, "Unavailable");
@@ -181,6 +181,17 @@ test("checkDependencies detects installed evcc, EpexPredictor, and PV helper", a
     token: "test-token",
     supervisorUrl,
     registryIds: async () => null,
+    blueprintCommand: async (options, command) => {
+      assert.equal(options.supervisorUrl, supervisorUrl);
+      assert.deepEqual(command, { type: "blueprint/list", domain: "automation" });
+      return {
+        "renamed/fallback.yaml": {
+          metadata: {
+            source_url: "https://github.com/elias-ems/elias-ems/blob/main/blueprints/automation/evcc-afternoon-fallback.yaml",
+          },
+        },
+      };
+    },
   });
 
   assert.equal(report.supervisorAvailable, true);
@@ -209,6 +220,12 @@ test("checkDependencies detects installed evcc, EpexPredictor, and PV helper", a
         status: "warn",
         label: "Stopped",
         detail: "Installed (deadbeef_helper-pv-curtail, v0.1.24)",
+      },
+      {
+        id: "evcc-afternoon-fallback",
+        status: "ok",
+        label: "Imported",
+        detail: "Available for creating EVCC fallback automations.",
       },
     ],
   );
@@ -277,6 +294,20 @@ test("checkDependencies distinguishes store-only or uninstalled apps from API er
   assert.equal(report.checks[2].label, "Not installed");
 });
 
+test("Doctor distinguishes a missing optional blueprint from an unavailable lookup", async () => {
+  for (const [result, status] of [[{}, "missing"], [null, "unknown"]]) {
+    const report = await checkDependencies({
+      token: "test-token",
+      fetchImpl: async () => new Response(null, { status: 404 }),
+      blueprintCommand: async () => result,
+    });
+    const check = report.checks.find(({ kind }) => kind === "blueprint");
+    assert.equal(check.status, status);
+    assert.equal(check.optional, true);
+    assert.match(check.href, /blueprint_import/);
+  }
+});
+
 test("Home renders the Doctor card with escaped output and exposes /api/doctor", async (t) => {
   const handler = createRequestHandler({
     checkDependencies: async () => ({
@@ -310,6 +341,15 @@ test("Home renders the Doctor card with escaped output and exposes /api/doctor",
           detail: "Installed (e1046b12_helper-pv-curtail, v0.1.24)",
           href: "https://github.com/elias-ems/elias-ems",
         },
+        {
+          id: "evcc-afternoon-fallback",
+          name: "EVCC afternoon fallback",
+          kind: "blueprint",
+          optional: true,
+          status: "missing",
+          label: "Not imported",
+          detail: "Import this optional blueprint to set up an EVCC fallback automation.",
+        },
       ],
     }),
   });
@@ -323,6 +363,8 @@ test("Home renders the Doctor card with escaped output and exposes /api/doctor",
   assert.match(homeHtml, /2 of 3 ready \(1 not installed\)\./);
   assert.match(homeHtml, /status-pill--ok">Running</);
   assert.match(homeHtml, /status-pill--missing">Not installed</);
+  assert.match(homeHtml, /status-pill--missing">Not imported</);
+  assert.match(homeHtml, /doctor-item-kind">Blueprint</);
   assert(!homeHtml.includes("<script>alert(1)</script>"));
   assert(homeHtml.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
 
@@ -330,7 +372,7 @@ test("Home renders the Doctor card with escaped output and exposes /api/doctor",
   assert.equal(apiResponse.status, 200);
   assert.match(apiResponse.headers.get("content-type"), /application\/json/);
   const json = await apiResponse.json();
-  assert.equal(json.checks.length, 3);
+  assert.equal(json.checks.length, 4);
   assert.equal(json.checks[0].label, "Running");
 });
 
