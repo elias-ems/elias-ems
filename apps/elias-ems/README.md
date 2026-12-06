@@ -18,7 +18,8 @@ using Home Assistant's time zone. Use the **Previous day** and **Next day** arro
 window one day at a time without refreshing Home. Gaps stay blank, including the hours
 outside a partial forecast day.
 
-Doctor discovers EPEX Predictor sensors through Home Assistant's entity
+Open **Diagnostics → Doctor** to review dependency checks and discover EPEX
+Predictor sensors through Home Assistant's entity
 registry, including sensors with renamed entity IDs. Select **Apply** beside
 a discovered price sensor to save it. You can also enter its entity ID in
 **Settings → Energy prices**. Clear the setting to return to automatic

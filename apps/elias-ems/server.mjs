@@ -82,7 +82,7 @@ function summarizeReport(report) {
   const missingCount = requiredChecks.filter(
     (check) => check.status === "missing",
   ).length;
-  const stoppedCount = requiredChecks.filter(
+  const attentionCount = requiredChecks.filter(
     (check) => check.status === "warn",
   ).length;
   const unknownCount = requiredChecks.filter(
@@ -91,27 +91,38 @@ function summarizeReport(report) {
 
   const parts = [];
   if (missingCount > 0) parts.push(`${missingCount} not installed`);
-  if (stoppedCount > 0) parts.push(`${stoppedCount} stopped`);
+  if (attentionCount > 0) parts.push(`${attentionCount} need attention`);
   if (unknownCount > 0) parts.push(`${unknownCount} unavailable`);
   return `${readyCount} of ${totalCount} ready (${parts.join(", ")}).`;
 }
+
+const checkKinds = {
+  app: "App",
+  integration: "Integration",
+  blueprint: "Blueprint",
+  sensor: "Sensor",
+};
 
 function renderDoctorCard(
   report,
   candidates,
   entityId,
   formToken,
-  configuredAvailable,
+  path,
 ) {
-  const rows = report.checks
+  const checks = path === "/settings"
+    ? report.checks.filter((check) => !check.optional && isActionable(check))
+    : report.checks;
+  const sensorCheck = checks.some((check) => check.kind === "sensor");
+  const suggestionCheckId = sensorCheck ? "price-sensor" : "epexpredictor";
+  const rows = checks
     .map((check) => {
-      const kindLabels = { app: "App", integration: "Integration", blueprint: "Blueprint" };
-      const kindLabel = kindLabels[check.kind];
+      const kindLabel = checkKinds[check.kind];
       const nameMarkup = check.href
         ? `<a href="${escapeHtml(check.href)}" target="_blank" rel="noreferrer"><strong>${escapeHtml(check.name)}</strong></a>`
         : `<strong>${escapeHtml(check.name)}</strong>`;
       const suggestions =
-        check.id !== "epexpredictor"
+        check.id !== suggestionCheckId
           ? ""
           : candidates
               .map(({ entity_id }) =>
@@ -121,12 +132,10 @@ function renderDoctorCard(
             <code>${escapeHtml(entity_id)}</code>
             <input type="hidden" name="token" value="${formToken}">
             <input type="hidden" name="entityId" value="${escapeHtml(entity_id)}">
-            <button type="submit" name="from" value="doctor">Apply</button>
+            <button type="submit" name="from" value="${path === "/diagnostics" ? "diagnostics" : "doctor"}">Apply</button>
           </form>`,
               )
               .join("");
-      const missing =
-        check.id === "epexpredictor" && entityId && !configuredAvailable;
       return `<li>
         <div class="doctor-item-info">
           <div class="doctor-item-title">
@@ -134,7 +143,8 @@ function renderDoctorCard(
             <span class="doctor-item-kind">${escapeHtml(kindLabel)}</span>
           </div>
           <p class="doctor-item-detail">${escapeHtml(check.detail)}</p>
-          ${missing ? `<p class="doctor-item-detail">Saved sensor <code>${escapeHtml(entityId)}</code> is unavailable or is not in the discovered list. <a href="./settings">Review settings</a></p>` : ""}
+          ${check.status === "warn" && check.kind === "app" ? `<p class="doctor-item-detail">Start ${escapeHtml(check.name)} from the Home Assistant Apps page.</p>` : ""}
+          ${check.actionHref ? `<p class="doctor-item-detail"><a href="${escapeHtml(check.actionHref)}"${check.kind === "app" ? ' target="_blank" rel="noreferrer"' : ""}>${escapeHtml(check.actionLabel)}</a></p>` : ""}
           ${suggestions}
         </div>
         <span class="status-pill status-pill--${escapeHtml(check.status)}">${escapeHtml(check.label)}</span>
@@ -145,7 +155,7 @@ function renderDoctorCard(
   return `<section class="card-section" aria-labelledby="doctor-heading">
     <div class="card-header">
       <h2 id="doctor-heading">Doctor</h2>
-      <a class="refresh-link" href="./">Re-check</a>
+      <a class="refresh-link" href=".${path}#doctor-heading">Re-check</a>
     </div>
     <div class="card">
       <p class="doctor-summary" role="status">${escapeHtml(summarizeReport(report))}</p>
@@ -155,8 +165,7 @@ function renderDoctorCard(
 }
 
 function renderPriceSettings(entityId, formToken) {
-  return `<h1 class="page-title">Settings</h1>
-    <section class="card-section" aria-labelledby="price-settings-heading">
+  return `<section class="card-section" aria-labelledby="price-settings-heading">
       <div class="card-header"><h2 id="price-settings-heading">Energy prices</h2></div>
       <form class="card price-settings-form price-settings-editor" method="post" action="./settings">
         <label for="price-entity-id">EPEX Predictor price sensor</label>
@@ -171,6 +180,10 @@ function renderPriceSettings(entityId, formToken) {
     </section>`;
 }
 
+function isActionable(check) {
+  return check.status === "missing" || check.status === "warn";
+}
+
 function renderPage({
   path,
   page,
@@ -179,22 +192,43 @@ function renderPage({
   candidates,
   entityId,
   formToken,
-  configuredAvailable,
+  setupComplete,
 }) {
   const links = Array.from(pages, ([href, label]) => {
     const current = href === path ? ' aria-current="page"' : "";
     return `<a href=".${href}"${current}>${label}</a>`;
   }).join("");
 
-  let body;
-  if (!page) {
-    body = "<h1>Page not found</h1>";
-  } else if (path === "/") {
-    body = `<h1 class="page-title">Home</h1>${forecast ? renderEnergyPrices(forecast) : ""}${renderDoctorCard(doctorReport, candidates, entityId, formToken, configuredAvailable)}`;
-  } else if (path === "/settings") {
-    body = renderPriceSettings(entityId, formToken);
-  } else {
-    body = "<h1>Hello world</h1>";
+  const required = doctorReport?.checks.filter((check) => !check.optional) ?? [];
+  const actionable = required.find(isActionable);
+  let body = page ? `<h1 class="page-title">${page}</h1>` : "<h1>Page not found</h1>";
+  if (path === "/") {
+    if (!setupComplete && actionable) {
+      const ready = required.filter((check) => check.status === "ok").length;
+      const progress = required.length - ready > 1
+        ? `<p>${ready} of ${required.length} steps complete</p>`
+        : "";
+      const sensorSettings = actionable.kind === "sensor";
+      const href = sensorSettings ? actionable.actionHref : "./settings#doctor-heading";
+      const actionLabel = sensorSettings ? actionable.actionLabel : "Open setup in Settings";
+      const detail = actionable.status === "warn" && actionable.kind === "app"
+        ? `Start ${actionable.name} from the Home Assistant Apps page.`
+        : actionable.detail;
+      body += `<section class="card-section" aria-labelledby="setup-heading">
+        <div class="card-header"><h2 id="setup-heading">Finish setup</h2></div>
+        <div class="card">
+          <p>${escapeHtml(detail)}</p>
+          ${progress}
+          <a href="${escapeHtml(href)}">${escapeHtml(actionLabel)}</a>
+        </div>
+      </section>`;
+    }
+    if (forecast) body += renderEnergyPrices(forecast);
+  } else if (path === "/diagnostics" || path === "/settings") {
+    if (path === "/diagnostics" || actionable) {
+      body += renderDoctorCard(doctorReport, candidates, entityId, formToken, path);
+    }
+    if (path === "/settings") body += renderPriceSettings(entityId, formToken);
   }
 
   return `<!doctype html>
@@ -258,8 +292,8 @@ export function createRequestHandler(options = {}) {
           response
             .writeHead(303, {
               Location:
-                form.get("from") === "doctor"
-                  ? "./#doctor-heading"
+                form.get("from") === "diagnostics"
+                  ? "./diagnostics#doctor-heading"
                   : "./settings",
             })
             .end();
@@ -292,22 +326,20 @@ export function createRequestHandler(options = {}) {
 
       const page = pages.get(path);
       const entityId =
-        path === "/" || path === "/settings" ? await settings.read() : "";
+        page ? await settings.read() : "";
       const now = options.now?.() ?? Date.now();
       let forecast;
       let priceHistory;
       let candidates = [];
-      let configuredAvailable = false;
-      const doctorReport =
-        path === "/"
-          ? await getDoctorReport((sensors, zone, configured, readHistory) => {
+      let sensorNeedsAttention = false;
+      let doctorReport = page
+        ? await getDoctorReport(
+            (sensors, zone, configured, readHistory, statesAvailable = true) => {
               candidates = priceSources(sensors);
-              configuredAvailable = Boolean(
-                configured && priceSources([configured]).length,
-              );
-              const source = entityId
-                ? priceSources(configured ? [configured] : [])[0]
-                : candidates[0];
+              const configuredSource = configured && priceSources([configured])[0];
+              sensorNeedsAttention = Boolean(statesAvailable && entityId && !configuredSource);
+              if (path !== "/") return;
+              const source = entityId ? configuredSource : candidates[0];
               forecast = epexForecast(
                 source ? [source] : [],
                 zone,
@@ -321,8 +353,32 @@ export function createRequestHandler(options = {}) {
                   now,
                 );
               }
-            }, entityId)
-          : null;
+            },
+            entityId,
+          )
+        : null;
+      if (sensorNeedsAttention) {
+        const sensorCheck = {
+          id: "price-sensor",
+          name: "Energy price sensor",
+          kind: "sensor",
+          status: "warn",
+          label: "Unavailable",
+          detail: `Saved sensor ${entityId} is unavailable. Choose another price sensor or clear the setting to use automatic discovery.`,
+          actionHref: "./settings#price-entity-id",
+          actionLabel: "Review energy price settings",
+        };
+        doctorReport = { ...doctorReport, checks: [...doctorReport.checks, sensorCheck] };
+      }
+      const required = doctorReport?.checks.filter((check) => !check.optional) ?? [];
+      let setupComplete = false;
+      if (doctorReport) {
+        setupComplete = await settings.setupComplete();
+        if (!setupComplete && required.length && required.every((check) => check.status === "ok")) {
+          await settings.completeSetup();
+          setupComplete = true;
+        }
+      }
       if (forecast) {
         const [energy, recorded] = await Promise.allSettled([
           readEnergyHistory(
@@ -345,7 +401,7 @@ export function createRequestHandler(options = {}) {
         candidates,
         entityId,
         formToken,
-        configuredAvailable,
+        setupComplete,
       });
 
       response.writeHead(page ? 200 : 404, {
