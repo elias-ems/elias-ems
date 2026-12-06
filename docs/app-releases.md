@@ -14,14 +14,10 @@ Leave the manifest version alone in feature commits.
 For example, after checking CI for the exact release commit:
 
 ```bash
-git log --format='- %s' v1.0.0-alpha.67..HEAD -- app-elias-ems
+git log --format='- %s' v1.0.0-alpha.67..HEAD -- apps/elias-ems
 gh release create v1.0.0-alpha.68 --target "$(git rev-parse HEAD)" \
   --title "Elias EMS 1.0.0-alpha.68" --notes-file /path/to/notes.md --prerelease
 ```
-
-Include the change from the full controller to the Hello World preview in the
-first preview release notes. The preview leaves app data in place and has no
-battery or PV control loop.
 
 ## PV helper
 
@@ -32,14 +28,12 @@ For later releases, verify the helper and increment its manifest version in a
 dedicated release commit. Publish the release from that same commit:
 
 ```bash
-git log --format='- %s' helper-pv-curtail-v0.1.20..HEAD -- app-helper-pv-curtail
+git log --format='- %s' helper-pv-curtail-v0.1.20..HEAD -- apps/helper-pv-curtail
 gh release create helper-pv-curtail-v0.1.21 --target "$(git rev-parse HEAD)" \
   --title "PV Curtailment 0.1.21" --notes-file /path/to/notes.md --latest=false
 ```
 
-For the first consolidated helper release, use
-`helper-pv-curtail-v0.1.20` and describe the new catalog and settings
-migration. The helper tag does not trigger an Elias EMS image build.
+The helper tag does not trigger an Elias EMS image build.
 
 ## Release notes
 
@@ -49,3 +43,6 @@ bullets. Include breaking changes, configuration changes, and migration
 steps where applicable. Skip version-only commits and include shared changes
 only when they affect that app. Repository-wide generated notes can mix both
 apps because they use the same release list.
+
+For a release range spanning the directory move, include the former folder
+path as an additional pathspec when collecting commits.

@@ -4,7 +4,7 @@ name: Add-on image
 #
 # A GitHub release is the only release gesture: publishing one builds both
 # architectures, pushes the multi-arch manifest, and only then commits the new
-# `version` into app-elias-ems/config.yaml on main. That order matters — Supervisor
+# `version` into apps/elias-ems/config.yaml on main. That order matters — Supervisor
 # reads `version` from config.yaml on the default branch to decide whether an
 # update exists, so main must never advertise a version before its image is
 # pullable. Ordinary feature PRs never touch `version`.
@@ -16,7 +16,7 @@ on:
     types: [published]
   pull_request:
     paths:
-      - "app-elias-ems/**"
+      - "apps/elias-ems/**"
       - ".github/workflows/image.yml"
   workflow_dispatch:
     inputs:
@@ -74,7 +74,7 @@ jobs:
               ;;
             *)
               # PR builds don't push, so the version only labels the image.
-              version=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' app-elias-ems/config.yaml)
+              version=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}/\1/p' apps/elias-ems/config.yaml)
               publish=false
               ;;
           esac
@@ -123,8 +123,8 @@ jobs:
         uses: home-assistant/builder/actions/build-image@2026.06.0
         with:
           arch: ${{ matrix.arch }}
-          context: app-elias-ems
-          file: app-elias-ems/Dockerfile
+          context: apps/elias-ems
+          file: apps/elias-ems/Dockerfile
           image: ${{ matrix.image }}
           image-tags: |
             ${{ needs.init.outputs.version }}
@@ -133,7 +133,7 @@ jobs:
             io.hass.type=addon
             io.hass.name=Elias ems
             io.hass.description=Elias EMS preview
-            io.hass.url=https://elias-ems.github.io/elias-ems/
+            io.hass.url=https://github.com/elias-ems/elias-ems
           push: ${{ needs.init.outputs.publish }}
           version: ${{ needs.init.outputs.version }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
@@ -176,15 +176,15 @@ jobs:
         env:
           VERSION: ${{ needs.init.outputs.version }}
         run: |
-          sed -i "s/^version: .*/version: \"${VERSION}\"/" app-elias-ems/config.yaml
+          sed -i "s/^version: .*/version: \"${VERSION}\"/" apps/elias-ems/config.yaml
 
-          if git diff --quiet -- app-elias-ems/config.yaml; then
-            echo "app-elias-ems/config.yaml already at ${VERSION}, nothing to commit."
+          if git diff --quiet -- apps/elias-ems/config.yaml; then
+            echo "apps/elias-ems/config.yaml already at ${VERSION}, nothing to commit."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add app-elias-ems/config.yaml
+          git add apps/elias-ems/config.yaml
           git commit -m "chore(release): ${VERSION} [skip ci]"
           git push origin main

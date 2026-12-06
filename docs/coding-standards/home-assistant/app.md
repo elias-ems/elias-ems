@@ -14,5 +14,6 @@ During review, exercise the initial, edited, reverted, saving, saved, and failed
 states for any new or materially changed settings form.
 
 See the settings forms in the
-[PV curtailment helper](../../../app-helper-pv-curtail/app/components/settings/CurtailmentSection.tsx)
-and the [Elias EMS preview](../../../app-elias-ems/server.mjs).
+[PV curtailment helper](../../../apps/helper-pv-curtail/app/components/settings/CurtailmentSection.tsx)
+and the [Elias EMS preview](../../../apps/elias-ems/server.mjs).
+and the [Elias EMS energy prices form](../../../apps/elias-ems/server.mjs) implement this behavior.

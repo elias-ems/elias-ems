@@ -79,24 +79,9 @@ x86/
 # Publish Web Output
 *.[Pp]ublish.xml
 
-### Node / addon
+### Node and app data
 node_modules/
 build/
-addon/data/
-app-helper-pv-curtail/data/
-app-helper-pv-curtail/test/.tmp/
-
-# React Router generated route types
 .react-router/
-
-# Test scratch and reports
-addon/test/.tmp/
-addon/test-results/
-addon/playwright-report/
-
-### Docs site
-site/.vitepress/dist/
-site/.vitepress/cache/
-
-# Generated from docs/ by site/scripts/sync-docs.mjs
-site/internals/
+/apps/helper-pv-curtail/data/
+/apps/helper-pv-curtail/test/.tmp/
