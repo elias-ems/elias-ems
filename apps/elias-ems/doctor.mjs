@@ -149,6 +149,10 @@ async function probeSupervisorApp({
       status: running ? "ok" : "warn",
       label: running ? "Running" : "Stopped",
       detail: `Installed (${resolvedSlug}, ${formatVersion(data.version)})`,
+      ...(!running && {
+        actionHref: `https://my.home-assistant.io/redirect/supervisor_addon/?addon=${encodeURIComponent(resolvedSlug)}`,
+        actionLabel: `Open ${meta.name} in Home Assistant`,
+      }),
     };
   }
 
@@ -267,7 +271,7 @@ async function checkEpexPredictor({
       detail = `Integration loaded (${sensors.length} sensors)`;
     }
   } else {
-    onEnergyPrices?.([], config.body.time_zone);
+    onEnergyPrices?.([], config.body.time_zone, undefined, undefined, false);
   }
 
   return {

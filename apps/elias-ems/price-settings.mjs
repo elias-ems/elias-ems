@@ -14,6 +14,7 @@ export function priceSettings(
   dataDir = process.env.ELIAS_EMS_DATA_DIR ?? "/data/elias-ems",
 ) {
   const file = join(dataDir, "price-settings.json");
+  const setupMarker = join(dataDir, "setup-complete");
   return {
     async read() {
       try {
@@ -22,6 +23,23 @@ export function priceSettings(
       } catch (error) {
         if (error.code === "ENOENT") return "";
         throw error;
+      }
+    },
+    async setupComplete() {
+      try {
+        await readFile(setupMarker);
+        return true;
+      } catch (error) {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      }
+    },
+    async completeSetup() {
+      await mkdir(dataDir, { recursive: true });
+      try {
+        await writeFile(setupMarker, "", { flag: "wx" });
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
       }
     },
     async save(entityId) {
