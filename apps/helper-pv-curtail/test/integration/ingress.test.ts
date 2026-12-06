@@ -65,10 +65,21 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       const home = await fetch(stack.baseUrl);
       expect(home.status).toBe(200);
       const html = await home.text();
-      expect(html).toContain("PV curtailment Doctor");
-      expect(html).toContain("Check live readings");
-      expect(html).toContain("Choose a grid power sensor.");
-      expect(html).toContain("Find a power sensor for the grid");
+      const page = async (path: string) =>
+        (await fetch(new URL(path, stack.baseUrl))).text();
+      expect(html).toContain("Finish setup");
+      expect(html).not.toContain("Check live readings");
+      const initialDiagnostics = await page("diagnostics");
+      expect(initialDiagnostics).toContain(">Doctor</h2>");
+      expect(initialDiagnostics).toContain("Activity log");
+      expect(initialDiagnostics).toContain("Check live readings");
+      expect(initialDiagnostics).toContain("Choose a grid power sensor.");
+      expect(initialDiagnostics).toContain("Find a power sensor for the grid");
+      const initialSettings = await page("settings");
+      expect(initialSettings.indexOf(">Doctor</h2>")).toBeGreaterThan(-1);
+      expect(initialSettings.indexOf(">Doctor</h2>")).toBeLessThan(
+        initialSettings.indexOf('id="curtailment-settings"'),
+      );
       const sensorResponse = await fetch(
         new URL("api/power-sensors", stack.baseUrl),
       );
@@ -87,7 +98,7 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
         previous: string,
         entityId: string,
       ) =>
-        fetch(new URL("?index", stack.baseUrl), {
+        fetch(new URL("diagnostics", stack.baseUrl), {
           method: "POST",
           headers: { Origin: stack.origin },
           body: new URLSearchParams({
@@ -97,17 +108,17 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
             entityId,
           }),
         });
-      expect(html).toContain(
+      expect(initialDiagnostics).toContain(
         "Select EPEX Predictor and a bidding zone in Settings.",
       );
-      expect(html).not.toContain(
+      expect(html).toContain(
         "Choose a grid power sensor before enabling PV curtailment.",
       );
-      expect(html).toContain("Set up Home Assistant automations");
-      expect(html).toContain("No curtailable arrays configured.");
-      expect(html).toContain("🟡");
-      expect(html).toContain("Settings needed");
-      const setupLink = html.match(/<a [^>]+>Grid settings<\/a>/)?.[0];
+      expect(initialDiagnostics).toContain("Set up Home Assistant automations");
+      expect(initialDiagnostics).toContain("No curtailable arrays configured.");
+      expect(initialDiagnostics).toContain("🟡");
+      expect(initialDiagnostics).toContain("Settings needed");
+      const setupLink = html.match(/<a [^>]+>Configure grid power<\/a>/)?.[0];
       expect(setupLink).toContain(
         `href="${new URL("settings", stack.baseUrl).pathname}#grid-settings"`,
       );
@@ -286,13 +297,6 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
           curtailment[bandFieldName(index, field)] = String(band[field]);
         }
       });
-      const activateFromHome = () =>
-        fetch(new URL("?index", stack.baseUrl), {
-          method: "POST",
-          headers: { Origin: stack.origin },
-          body: new URLSearchParams(),
-        });
-      expect((await activateFromHome()).status).toBe(400);
       expect(
         await save({ ...curtailment, enabled: "on" }, false, 400),
       ).toContain("Choose a grid power sensor before enabling PV curtailment.");
@@ -305,21 +309,23 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       expect(await gridApplied.text()).toContain("Power sensor saved.");
       expect(stack.ha.events).toHaveLength(0);
       const eventType = "elias_ems_pv_curtail_south_roof_pv_limit";
-      expect(persisted).toContain("PV curtailment setup checklist");
-      const readyToEnable = await (await fetch(stack.baseUrl)).text();
-      expect(readyToEnable).toContain("PV curtailment Doctor");
-      expect(readyToEnable).toContain("South roof automation YAML");
-      expect(readyToEnable).toContain("✅");
-      expect(readyToEnable).not.toContain("Review and verify");
-      expect(readyToEnable).not.toContain("pvReview");
-      expect(readyToEnable).toContain(eventType);
-      expect(readyToEnable).not.toContain("No curtailable arrays configured.");
-      expect(persisted).toContain("trigger.event.data.released");
-      expect(persisted).toContain("trigger.event.data.limit_percent");
-      await save(curtailment);
-      expect((await activateFromHome()).status).toBe(200);
-      const setupComplete = await (await fetch(stack.baseUrl)).text();
-      expect(setupComplete).not.toContain("PV curtailment Doctor");
+      expect(persisted).toContain("Review automation templates");
+      const readyToEnable = await page("./");
+      expect(readyToEnable).toContain("Finish setup");
+      expect(readyToEnable).toContain("#curtailment-settings");
+      const readyDiagnostics = await page("diagnostics");
+      expect(readyDiagnostics).toContain("South roof automation YAML");
+      expect(readyDiagnostics).toContain("✅");
+      expect(readyDiagnostics).toContain(eventType);
+      expect(readyDiagnostics).not.toContain(
+        "No curtailable arrays configured.",
+      );
+      expect(readyDiagnostics).toContain("trigger.event.data.released");
+      expect(readyDiagnostics).toContain("trigger.event.data.limit_percent");
+      await save({ ...curtailment, enabled: "on" });
+      expect(await page("./")).not.toContain("Finish setup");
+      expect(await page("settings")).not.toContain(">Doctor</h2>");
+      expect(await page("diagnostics")).toContain(">Doctor</h2>");
       expect(
         (
           await applySensor(
@@ -403,6 +409,13 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
           data: expect.objectContaining({ limit_percent: 100, released: true }),
         }),
       );
+      expect(await page("./")).not.toContain("Finish setup");
+      expect(await page("settings")).not.toContain(">Doctor</h2>");
+      await save({ ...belgianPrices, source: "none" });
+      expect(await page("settings")).toContain(">Doctor</h2>");
+      expect(await page("./")).not.toContain("Finish setup");
+      await save(belgianPrices);
+      expect(await page("settings")).not.toContain(">Doctor</h2>");
       stack.ha.events.length = 0;
       await save({ ...curtailment, enabled: "on" });
       await expect.poll(() => stack.ha.events.length).toBe(1);

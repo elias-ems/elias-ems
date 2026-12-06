@@ -5,7 +5,9 @@ import BatteriesSection from "../components/settings/BatteriesSection";
 import CurtailmentSection from "../components/settings/CurtailmentSection";
 import GridSection from "../components/settings/GridSection";
 import PricesSection from "../components/settings/PricesSection";
+import PvDoctorChecks from "../components/settings/PvDoctorChecks";
 import PvSection from "../components/settings/PvSection";
+import TitledCard from "../components/TitledCard";
 import { parseBattery } from "../lib/batteries";
 import {
   addBattery,
@@ -40,7 +42,7 @@ import {
   removePvEntity,
   updatePvEntity,
 } from "../lib/pv-entities.server";
-import { missingPvSetup } from "../lib/pv-onboarding";
+import { missingPvSetup, pvDoctorChecks } from "../lib/pv-onboarding";
 import type { SettingsActionData } from "../lib/settings-form";
 import { titleSlugClashes } from "../lib/slug";
 import { useCardFlash } from "../lib/use-card-flash";
@@ -272,6 +274,10 @@ export default function Settings({
 }: Route.ComponentProps) {
   const { pvEntities, grid, batteries, curtailment, prices, priceSummary } =
     loaderData;
+  const actionableChecks = pvDoctorChecks(
+    { pvEntities, grid, prices },
+    Boolean(curtailment.setupComplete),
+  ).filter((check) => check.actionable);
   const page = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -304,6 +310,11 @@ export default function Settings({
   return (
     <main ref={page} className="page settings-page">
       <h1 style={pageTitleStyle}>Settings</h1>
+      {actionableChecks.length > 0 && (
+        <TitledCard title="Doctor">
+          <PvDoctorChecks checks={actionableChecks} />
+        </TitledCard>
+      )}
       <p>
         <Link to="/settings/backup">Back up or restore settings</Link>
       </p>
@@ -322,7 +333,6 @@ export default function Settings({
         <CurtailmentSection
           key={String(curtailment.enabled)}
           config={curtailment}
-          pvEntities={pvEntities}
           requirements={missingPvSetup(
             { pvEntities, prices, grid },
             !curtailment.enabled,
