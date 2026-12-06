@@ -70,21 +70,22 @@ function summarizeReport(report) {
     );
   }
 
-  const readyCount = report.checks.filter(
+  const requiredChecks = report.checks.filter((check) => !check.optional);
+  const readyCount = requiredChecks.filter(
     (check) => check.status === "ok",
   ).length;
-  const totalCount = report.checks.length;
+  const totalCount = requiredChecks.length;
   if (readyCount === totalCount) {
     return `All ${totalCount} dependencies are installed and active.`;
   }
 
-  const missingCount = report.checks.filter(
+  const missingCount = requiredChecks.filter(
     (check) => check.status === "missing",
   ).length;
-  const stoppedCount = report.checks.filter(
+  const stoppedCount = requiredChecks.filter(
     (check) => check.status === "warn",
   ).length;
-  const unknownCount = report.checks.filter(
+  const unknownCount = requiredChecks.filter(
     (check) => check.status === "unknown",
   ).length;
 
@@ -104,7 +105,8 @@ function renderDoctorCard(
 ) {
   const rows = report.checks
     .map((check) => {
-      const kindLabel = check.kind === "app" ? "App" : "Integration";
+      const kindLabels = { app: "App", integration: "Integration", blueprint: "Blueprint" };
+      const kindLabel = kindLabels[check.kind];
       const nameMarkup = check.href
         ? `<a href="${escapeHtml(check.href)}" target="_blank" rel="noreferrer"><strong>${escapeHtml(check.name)}</strong></a>`
         : `<strong>${escapeHtml(check.name)}</strong>`;
