@@ -19,5 +19,10 @@ export async function readCurtailmentConfig(): Promise<CurtailmentConfig> {
 export async function saveCurtailmentConfig(
   config: CurtailmentConfig,
 ): Promise<void> {
-  await writeJson(FILE_NAME, config);
+  const previous = await readCurtailmentConfig();
+  const setupComplete = config.enabled || previous.setupComplete;
+  await writeJson(
+    FILE_NAME,
+    setupComplete ? { ...config, setupComplete: true } : config,
+  );
 }

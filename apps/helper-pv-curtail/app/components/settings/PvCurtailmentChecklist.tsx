@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { formatMoney, formatWatts } from "../../lib/formatters";
 import type { HomeStatus } from "../../lib/home-status";
 import { usePolledJson } from "../../lib/json-fetch";
@@ -11,7 +10,7 @@ import {
 } from "../../lib/pv-entities";
 import { pvAutomationYaml } from "../../lib/pv-onboarding";
 import AppPageLink from "../AppPageLink";
-import { hintStyle, inputStyle, labelStyle } from "../form";
+import { hintStyle, inputStyle } from "../form";
 
 import PowerSensorPicker from "./PowerSensorPicker";
 
@@ -35,54 +34,45 @@ function StepHeading({
 export default function PvCurtailmentChecklist({
   arrays,
   enabled,
-  homeReadings,
   gridEntityId,
+  initialStatus,
+  initialPrices,
 }: {
   arrays: PvEntity[];
   enabled: boolean;
-  gridEntityId?: string;
-  homeReadings?: {
-    status: HomeStatus;
-    prices: HomePriceForecast;
-    failing: boolean;
-  };
+  gridEntityId: string;
+  initialStatus: HomeStatus;
+  initialPrices: HomePriceForecast;
 }) {
-  const [open, setOpen] = useState(false);
   const options = {
-    enabled: open && !homeReadings,
     intervalMs: 5_000,
     hiddenIntervalMs: 30_000,
+    leading: false,
   };
   const polledStatus = usePolledJson<HomeStatus>("/api/home-status", options);
-  const polledPrices = usePolledJson<HomePriceForecast>(
-    "/api/price-forecast",
-    options,
+  const polledPrices = usePolledJson<HomePriceForecast>("/api/price-forecast", {
+    ...options,
+    intervalMs: 60_000,
+  });
+  const status = polledStatus.data ?? initialStatus;
+  const prices = polledPrices.data ?? initialPrices;
+  const grid = status.devices.find(
+    (device) => device.kind === "Grid" && device.entityId === gridEntityId,
   );
-  const status = homeReadings
-    ? { data: homeReadings.status, failing: homeReadings.failing }
-    : polledStatus;
-  const prices = homeReadings
-    ? { data: homeReadings.prices, failing: homeReadings.failing }
-    : polledPrices;
-  const grid = status.data?.devices.find(
-    (device) =>
-      device.kind === "Grid" &&
-      (gridEntityId === undefined || device.entityId === gridEntityId),
-  );
-  const canApply = homeReadings && !enabled && gridEntityId !== undefined;
+  const canApply = !enabled;
   const assigned = [
-    gridEntityId ?? "",
+    gridEntityId,
     ...arrays.map((array) => array.powerEntityId),
   ];
   const gridW = typeof grid?.reading === "number" ? grid.reading : null;
   const now = Date.now();
   const price =
-    prices.data?.points.find(
+    prices.points.find(
       (point) => point.verified && point.start <= now && now < point.end,
     )?.export ?? null;
   const gridDirection =
     gridW === null
-      ? status.data && !grid && !gridEntityId
+      ? !gridEntityId
         ? "Choose a grid power sensor."
         : "Unavailable"
       : gridW > 0
@@ -100,7 +90,7 @@ export default function PvCurtailmentChecklist({
   const invertersReady =
     curtailable.length > 0 && incompleteInverters.length === 0;
   const pvReading = (array: PvEntity) =>
-    status.data?.devices.find(
+    status.devices.find(
       (device) =>
         device.key === `pv-${array.id}` &&
         device.entityId === array.powerEntityId,
@@ -108,13 +98,13 @@ export default function PvCurtailmentChecklist({
   const readingsReady =
     gridW !== null &&
     price !== null &&
-    !status.failing &&
-    !prices.failing &&
-    !status.data?.connectionError &&
+    !polledStatus.failing &&
+    !polledPrices.failing &&
+    !status.connectionError &&
     curtailable.length > 0 &&
     curtailable.every((array) => typeof pvReading(array) === "number");
 
-  const checklist = (
+  return (
     <ol style={{ paddingInlineStart: "1.4rem" }}>
       <li>
         <StepHeading
@@ -123,9 +113,10 @@ export default function PvCurtailmentChecklist({
           pending="Readings needed"
         />
         <p style={hintStyle} role="status">
-          {status.failing || prices.failing || status.data?.connectionError
-            ? "Live readings are not updating."
-            : (!status.data || !prices.data) && "Loading live readings…"}
+          {(polledStatus.failing ||
+            polledPrices.failing ||
+            status.connectionError) &&
+            "Live readings are not updating."}
         </p>
         <ul>
           <li>
@@ -148,7 +139,7 @@ export default function PvCurtailmentChecklist({
           <li>
             Verified export price:{" "}
             {price === null
-              ? (prices.data?.issue ??
+              ? (prices.issue ??
                 "No verified export price for the current interval.")
               : formatMoney(price, "EUR/kWh")}
             {" · "}
@@ -282,15 +273,5 @@ export default function PvCurtailmentChecklist({
         ))}
       </li>
     </ol>
-  );
-  if (homeReadings) return checklist;
-  return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary style={labelStyle}>PV curtailment setup checklist</summary>
-      {checklist}
-    </details>
   );
 }

@@ -92,6 +92,7 @@ export function isCurtailmentStrategyId(
 
 export type CurtailmentConfig = {
   enabled: boolean;
+  setupComplete?: true;
   /** Which rule applies above the threshold. See `CurtailmentStrategyId`. */
   strategy: CurtailmentStrategyId;
   /**
@@ -338,6 +339,9 @@ export function normalizeCurtailmentConfig(
 
   return {
     enabled: stored?.enabled === true,
+    ...(stored?.enabled === true || stored?.setupComplete === true
+      ? { setupComplete: true }
+      : {}),
     // An unknown id means a downgrade or a hand-edited file. Falling back to
     // the rule the feature shipped with beats leaving the plan with no branch
     // to take.

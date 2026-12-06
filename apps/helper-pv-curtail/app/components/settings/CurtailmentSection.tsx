@@ -11,9 +11,9 @@ import {
   MIN_DEADBAND_W,
   MIN_SETTLE_SECONDS,
 } from "../../lib/curtailment";
-import type { PvEntity } from "../../lib/pv-entities";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
+import AppPageLink from "../AppPageLink";
 import EntityAutocomplete from "../EntityAutocomplete";
 import Field from "../Field";
 import {
@@ -23,7 +23,6 @@ import {
   inputStyle,
   labelStyle,
 } from "../form";
-import PvCurtailmentChecklist from "./PvCurtailmentChecklist";
 import Section from "./Section";
 import TrackedSettingsForm from "./TrackedSettingsForm";
 
@@ -31,12 +30,10 @@ export default function CurtailmentSection({
   config,
   requirements,
   actionData,
-  pvEntities,
 }: {
   config: CurtailmentConfig;
   requirements: string[];
   actionData?: SettingsActionData;
-  pvEntities?: PvEntity[];
 }) {
   const navigation = useNavigation();
   const errors = failureFor(actionData, "curtailment")?.errors ?? {};
@@ -77,9 +74,7 @@ export default function CurtailmentSection({
       title="PV curtailment"
       description="When enabled, the arrays are held back to roughly what the house and its battery can absorb while a kWh put on the grid earns less than the threshold below. Everything else generates freely."
     >
-      {pvEntities && (
-        <PvCurtailmentChecklist arrays={pvEntities} enabled={config.enabled} />
-      )}
+      <AppPageLink to="/diagnostics">Review automation templates</AppPageLink>
       <TrackedSettingsForm
         method="post"
         style={{ ...formStyle, marginTop: "1rem" }}

@@ -76,6 +76,7 @@ const bandShape: Shape<CurtailmentBand> = {
 
 const curtailmentShape: Shape<CurtailmentConfig> = {
   enabled: boolean,
+  setupComplete: (value) => value === undefined || value === true,
   strategy: isCurtailmentStrategyId,
   bands: (value) =>
     Array.isArray(value) && value.length === CURTAILMENT_BAND_COUNT,
@@ -342,7 +343,10 @@ export async function restoreSettings(incoming: Settings, revision: string) {
             "pv-entities.json": incoming.pvEntities,
             "grid.json": incoming.grid,
             "prices.json": incoming.prices,
-            "curtailment.json": incoming.curtailment,
+            "curtailment.json":
+              current.curtailment.setupComplete || incoming.curtailment.enabled
+                ? { ...incoming.curtailment, setupComplete: true }
+                : incoming.curtailment,
           });
           restored = true;
         },
