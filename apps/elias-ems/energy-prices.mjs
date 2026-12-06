@@ -130,10 +130,10 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
   const requested = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay ?? "")
     ? Date.parse(`${selectedDay}T00:00:00Z`)
     : NaN;
-  const windowDay =
-    requested >= day && requested <= lastDay
-      ? Math.min(requested, lastWindow)
-      : day;
+  const lastMobileDay = Math.max(lastDay, day + dayMs);
+  const mobileDay =
+    requested >= day && requested <= lastMobileDay ? requested : day;
+  const windowDay = Math.min(mobileDay, lastWindow);
   const dayTitle = (date) => {
     if (date === day) return "Today";
     if (date === day + dayMs) return "Tomorrow";
@@ -151,6 +151,14 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
     tomorrow,
     end,
     days: [dayTitle(windowDay), dayTitle(windowDay + dayMs)],
+    mobile: {
+      start: midnight(mobileDay, timeZone),
+      end: midnight(mobileDay + dayMs, timeZone),
+      days: [dayTitle(mobileDay)],
+      previous: mobileDay > day ? windowHref(mobileDay - dayMs) : null,
+      next: mobileDay < lastDay ? windowHref(mobileDay + dayMs) : null,
+      solarNext: mobileDay === day ? windowHref(day + dayMs) : null,
+    },
     previous: windowDay > day ? windowHref(windowDay - dayMs) : null,
     next: windowDay < lastWindow ? windowHref(windowDay + dayMs) : null,
     points: orderedSlots.filter(
@@ -175,23 +183,46 @@ function arrowLink(direction, href) {
   </a>`;
 }
 
-export function renderEnergyPrices({
-  start,
-  tomorrow,
-  end,
-  points,
-  days,
-  previous,
-  next,
-  energy,
-  timeZone,
-}) {
+export function renderEnergyPrices(forecast) {
+  const { mobile, points, energy, timeZone } = forecast;
+  return `<section class="energy-prices" aria-labelledby="energy-prices-heading">
+    <div class="card-header"><h2 id="energy-prices-heading">Energy</h2></div>
+    <div class="card">
+      <p class="visually-hidden" data-price-announcement role="status"></p>
+      <p class="price-note" data-price-error role="status" hidden>Could not load this energy forecast window. Try again.</p>
+      <div data-price-views>
+        ${renderPriceView(forecast, "wide")}
+        ${renderPriceView(
+          {
+            ...mobile,
+            points: points.filter(
+              (point) => point.start >= mobile.start && point.end <= mobile.end,
+            ),
+            energy,
+            timeZone,
+            next:
+              mobile.next ??
+              (energy?.solar.some(
+                (hour) => hour.start < forecast.end && hour.end > mobile.end,
+              )
+                ? mobile.solarNext
+                : null),
+          },
+          "mobile",
+        )}
+      </div>
+    </div>
+  </section>`;
+}
+
+function renderPriceView(
+  { start, tomorrow, end, points, days, previous, next, energy, timeZone },
+  view,
+) {
   const title = days.join(" and ");
+  const hours = chartHours(energy, start, end);
   const contents =
-    points.length ||
-    energy?.solar.length ||
-    energy?.used.length ||
-    energy?.actual.length
+    points.length || hours.length
       ? renderChart({
           start,
           tomorrow,
@@ -199,21 +230,17 @@ export function renderEnergyPrices({
           points,
           title,
           days,
-          energy,
+          hours,
           timeZone,
+          view,
         })
       : `<p class="price-note" role="status">No energy data is available for this window.</p>`;
-  return `<section class="energy-prices" aria-labelledby="energy-prices-heading">
-    <div class="card-header"><h2 id="energy-prices-heading">Energy</h2></div>
-    <div class="card">
+  return `<div class="price-view price-view-${view}" data-price-view="${view}" data-window-label="${title}">
       <nav class="price-window" aria-label="Forecast window">
         ${arrowLink("previous", previous)}${arrowLink("next", next)}
       </nav>
-      <p class="visually-hidden" data-price-announcement role="status"></p>
-      <p class="price-note" data-price-error role="status" hidden>Could not load this energy forecast window. Try again.</p>
-      <div data-price-chart data-window-label="${title}">${contents}</div>
-    </div>
-  </section>`;
+      ${contents}
+    </div>`;
 }
 
 function renderChart({
@@ -223,8 +250,9 @@ function renderChart({
   points,
   title,
   days,
-  energy,
+  hours,
   timeZone,
+  view,
 }) {
   const prices = points.map(({ price }) => price);
   const low = Math.min(0, ...prices);
@@ -237,7 +265,7 @@ function renderChart({
   const x = (time) => (100 * (time - start)) / (end - start);
   const y = (price) => 16 + (68 * (high - price)) / range;
   const zero = y(0);
-  const divider = x(tomorrow);
+  const divider = tomorrow == null ? null : x(tomorrow);
   const paths = [true, false]
     .map((published) => {
       let path = "";
@@ -254,7 +282,6 @@ function renderChart({
         : "";
     })
     .join("");
-  const hours = chartHours(energy, start, end);
   const maxEnergy =
     Math.ceil(
       Math.max(
@@ -266,12 +293,12 @@ function renderChart({
         ]),
       ),
     ) || 1;
-  const bars = hours.map((hour) => hourlyBars(hour, x, maxEnergy));
+  const bars = hours.map((hour) => hourlyBars(hour, x, maxEnergy, view));
   const hasEnergy = hours.length > 0;
   const dayHeadings = days.map((day) => `<strong>${day}</strong>`).join("");
   const priceExtrema =
-    renderPriceExtrema(points, start, tomorrow, x, y) +
-    renderPriceExtrema(points, tomorrow, end, x, y);
+    renderPriceExtrema(points, start, tomorrow ?? end, x, y) +
+    (tomorrow == null ? "" : renderPriceExtrema(points, tomorrow, end, x, y));
   const targets = points.map((point) => {
     const price = `${money(point.price)}/kWh`;
     const status = marker(point.published);
@@ -304,7 +331,7 @@ function renderChart({
     )
     .join("");
   return `<div class="price-chart-grid">
-    <div class="price-chart-days" style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)">
+    <div class="price-chart-days" ${divider == null ? "" : `style="grid-template-columns:minmax(0,${divider}fr) minmax(0,${100 - divider}fr)"`}>
       ${dayHeadings}
     </div>
     <div class="price-note price-chart-axis price-chart-axis-energy">${hasEnergy ? "kWh" : ""}</div>
@@ -315,9 +342,9 @@ function renderChart({
     <div class="price-chart-plot">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Energy for ${title}: electricity prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh">
         <line class="price-chart-midpoint" x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke" />
-        <line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />
+        ${divider == null ? "" : `<line x1="${divider}" x2="${divider}" y1="0" y2="100" vector-effect="non-scaling-stroke" />`}
         ${points.length && low < 0 && high > 0 ? `<line class="price-zero" x1="0" x2="100" y1="${zero}" y2="${zero}" vector-effect="non-scaling-stroke" />` : ""}
-        <defs><pattern id="solar-forecast-hatch" width="1" height="3" patternUnits="userSpaceOnUse" viewBox="0 0 8 8" preserveAspectRatio="none">
+        <defs><pattern id="solar-forecast-hatch-${view}" width="1" height="3" patternUnits="userSpaceOnUse" viewBox="0 0 8 8" preserveAspectRatio="none">
           <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" />
         </pattern></defs>
         ${bars.map(({ shapes }) => shapes).join("")}
@@ -337,12 +364,12 @@ function renderChart({
     ${
       points.length
         ? `<span><span aria-hidden="true" class="price-key price-key-published"></span> Published price</span>
-    <span><span aria-hidden="true" class="price-key price-key-forecast"></span> Forecast price</span>`
+    <span><svg aria-hidden="true" class="price-key-forecast" viewBox="0 0 24 6"><path d="M0 3H24" stroke-dasharray="5 4" /></svg> Forecast price</span>`
         : ""
     }
-    ${energy?.solar.length ? '<span><span class="price-key price-key-solar-forecast" aria-hidden="true"></span> Solar forecast</span>' : "<span>Solar forecast unavailable</span>"}
-    ${energy?.actual.length ? '<span><span class="price-key price-key-solar" aria-hidden="true"></span> Recorded solar</span>' : ""}
-    ${energy?.used.length ? '<span><span class="price-key price-key-usage" aria-hidden="true"></span> Household usage</span>' : "<span>No recorded usage in this window</span>"}
+    ${hours.some((hour) => hour.solar != null) ? '<span><span class="price-key price-key-solar-forecast" aria-hidden="true"></span> Solar forecast</span>' : "<span>Solar forecast unavailable</span>"}
+    ${hours.some((hour) => hour.actual != null) ? '<span><span class="price-key price-key-solar" aria-hidden="true"></span> Recorded solar</span>' : ""}
+    ${hours.some((hour) => hour.used != null) ? '<span><span class="price-key price-key-usage" aria-hidden="true"></span> Household usage</span>' : "<span>No recorded usage in this window</span>"}
   </p>`;
 }
 
@@ -397,11 +424,11 @@ function chartHours(energy, start, end) {
   return [...hours.values()];
 }
 
-function hourlyBars(hour, x, maxEnergy) {
+function hourlyBars(hour, x, maxEnergy, view) {
   const available = x(hour.end) - x(hour.start);
   const left = x(hour.start) + available * 0.05;
   const width = available * 0.9;
-  const barHeight = (value) => (value / maxEnergy) * 90;
+  const barHeight = (value) => (value / maxEnergy) * 100;
   const shapes = [
     ["used", "energy-usage"],
     ["actual", "energy-solar-actual"],
@@ -410,10 +437,12 @@ function hourlyBars(hour, x, maxEnergy) {
     .map(([key, color]) => {
       if (hour[key] == null) return "";
       const height = barHeight(hour[key]);
-      return `<rect class="${color}" x="${left}" y="${95 - height}" width="${width}" height="${height}"></rect>`;
+      const fill =
+        key === "solar" ? ` fill="url(#solar-forecast-hatch-${view})"` : "";
+      return `<rect class="${color}" x="${left}" y="${100 - height}" width="${width}" height="${height}"${fill}></rect>`;
     })
     .join("");
-  const usageTop = 95 - barHeight(hour.used ?? 0);
+  const usageTop = 100 - barHeight(hour.used ?? 0);
   const usageCovered =
     hour.used > 0 && (hour.used <= hour.actual || hour.used <= hour.solar);
   return {

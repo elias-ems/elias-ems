@@ -309,7 +309,8 @@ h2 {
 
 .energy-prices {
   margin-bottom: 1.25rem;
-  --color-chart-solar: light-dark(#68740b, #b9d651);
+  --color-chart-solar: light-dark(#08704e, #43c996);
+  --color-chart-forecast-solar: light-dark(#68740b, #c0dc50);
   --color-chart-bar: light-dark(#6b8299, #9aa5b1);
   --color-chart-now: light-dark(#334155, #e2e8f0);
   --shadow-popover: light-dark(
@@ -322,6 +323,20 @@ h2 {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.75rem;
+}
+
+.price-view-mobile {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .price-view-wide {
+    display: none;
+  }
+
+  .price-view-mobile {
+    display: block;
+  }
 }
 
 .price-chart-grid {
@@ -363,11 +378,13 @@ h2 {
 }
 
 .price-chart-scale span:first-child {
-  top: 5%;
+  top: 0;
+  transform: none;
 }
 
 .price-chart-scale span:last-child {
-  top: 95%;
+  top: 100%;
+  transform: translateY(-100%);
 }
 
 .price-chart-days {
@@ -380,10 +397,12 @@ h2 {
 
 .price-chart-scale-price span:first-child {
   top: 16%;
+  transform: translateY(-50%);
 }
 
 .price-chart-scale-price span:last-child {
   top: 84%;
+  transform: translateY(-50%);
 }
 
 .price-extreme {
@@ -468,14 +487,13 @@ h2 {
 }
 
 .energy-solar-forecast {
-  fill: url("#solar-forecast-hatch");
-  stroke: var(--color-chart-solar);
+  stroke: var(--color-chart-forecast-solar);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
-#solar-forecast-hatch path {
-  stroke: var(--color-chart-solar);
+[id^="solar-forecast-hatch-"] path {
+  stroke: var(--color-chart-forecast-solar);
   stroke-width: 2;
 }
 
@@ -495,8 +513,7 @@ h2 {
   vertical-align: -0.02rem;
 }
 
-.price-key-published,
-.price-key-forecast {
+.price-key-published {
   height: 0;
   background: transparent;
   border-top: 2px solid var(--color-link);
@@ -504,7 +521,12 @@ h2 {
 }
 
 .price-key-forecast {
-  border-top-style: dashed;
+  width: 1.5rem;
+  height: 0.375rem;
+  vertical-align: 0.08rem;
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: 2;
 }
 
 .price-key-solar {
@@ -512,11 +534,11 @@ h2 {
 }
 
 .price-key-solar-forecast {
-  outline: 1px solid var(--color-chart-solar);
+  outline: 1px solid var(--color-chart-forecast-solar);
   background: repeating-linear-gradient(
     -45deg,
     transparent 0 2px,
-    var(--color-chart-solar) 2px 3px
+    var(--color-chart-forecast-solar) 2px 3px
   );
 }
 
@@ -541,7 +563,7 @@ h2 {
 
 .energy-chart-hit {
   position: absolute;
-  bottom: 5%;
+  bottom: 0;
   z-index: 1;
   min-height: 3px;
   padding: 0;

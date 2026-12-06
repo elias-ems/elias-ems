@@ -2,7 +2,7 @@ function bindPlot(chart) {
   const plot = chart.querySelector(".price-chart-plot");
   if (!plot) return () => {};
   const svg = plot.querySelector("svg");
-  const hatch = svg.querySelector("#solar-forecast-hatch");
+  const hatch = svg.querySelector("pattern");
   const observer = new ResizeObserver(
     ([
       {
@@ -70,14 +70,21 @@ function bindPlot(chart) {
 }
 
 const card = document.querySelector(".energy-prices");
-const chart = card.querySelector("[data-price-chart]");
-const nav = card.querySelector(".price-window");
+const chart = card.querySelector("[data-price-views]");
 const announcement = card.querySelector("[data-price-announcement]");
 const error = card.querySelector("[data-price-error]");
-let cleanupPlot = bindPlot(chart);
+function bindViews() {
+  const cleanups = Array.from(
+    chart.querySelectorAll("[data-price-view]"),
+    bindPlot,
+  );
+  return () => cleanups.forEach((cleanup) => cleanup());
+}
+
+let cleanupPlot = bindViews();
 let changing = false;
 
-nav.addEventListener("click", async (event) => {
+chart.addEventListener("click", async (event) => {
   const arrow = event.target.closest("a[data-direction]");
   if (
     !arrow?.hasAttribute("href") ||
@@ -101,29 +108,25 @@ nav.addEventListener("click", async (event) => {
       await response.text(),
       "text/html",
     );
-    const nextChart = page.querySelector(".energy-prices [data-price-chart]");
-    const nextArrows = page.querySelectorAll(".price-window a[data-direction]");
-    if (!nextChart || nextArrows.length !== 2)
-      throw new Error("Forecast unavailable.");
+    const nextChart = page.querySelector(".energy-prices [data-price-views]");
+    const view = arrow.closest("[data-price-view]").dataset.priceView;
+    const nextView = nextChart?.querySelector(`[data-price-view="${view}"]`);
+    if (!nextView) throw new Error("Forecast unavailable.");
 
+    const restoreFocus = document.activeElement === arrow;
     cleanupPlot();
     chart.replaceChildren(...nextChart.childNodes);
-    chart.dataset.windowLabel = nextChart.dataset.windowLabel;
-    cleanupPlot = bindPlot(chart);
-    for (const next of nextArrows) {
-      const current = nav.querySelector(
-        `[data-direction="${next.dataset.direction}"]`,
-      );
-      for (const attr of ["href", "aria-disabled", "role"]) {
-        const value = next.getAttribute(attr);
-        if (value === null) current.removeAttribute(attr);
-        else current.setAttribute(attr, value);
-      }
+    cleanupPlot = bindViews();
+    const activeView = chart.querySelector(`[data-price-view="${view}"]`);
+    if (restoreFocus) {
+      const nav = activeView.querySelector(".price-window");
+      const nextArrow =
+        nav.querySelector(
+          `[data-direction="${arrow.dataset.direction}"][href]`,
+        ) ?? nav.querySelector("a[href]");
+      nextArrow?.focus({ preventScroll: true });
     }
-    if (!arrow.hasAttribute("href") && document.activeElement === arrow) {
-      nav.querySelector("a[href]")?.focus({ preventScroll: true });
-    }
-    announcement.textContent = nextChart.dataset.windowLabel;
+    announcement.textContent = activeView.dataset.windowLabel;
     history.replaceState(history.state, "", url);
   } catch {
     error.hidden = false;

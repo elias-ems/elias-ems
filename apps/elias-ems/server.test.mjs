@@ -481,19 +481,35 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /class="price-line" d="M[^"]+" vector-effect=/);
   assert.match(html, /06:00 GMT\+2, €0\.07\/kWh, Published/);
   assert.doesNotMatch(html, /4\.99/);
-  assert.match(html, /id="solar-forecast-hatch"/);
+  assert.match(html, /id="solar-forecast-hatch-wide"/);
+  const [wide, mobile] = html.split(
+    '<div class="price-view price-view-mobile"',
+  );
+  assert.match(mobile, /data-price-view="mobile" data-window-label="Today"/);
+  assert.match(mobile, /aria-label="Next day" href="\?forecast=2026-03-30"/);
+  assert.doesNotMatch(mobile, /€0\.19\/kWh, Forecast/);
+  assert.match(mobile, /fill="url\(#solar-forecast-hatch-mobile\)"/);
+  assert.match(
+    wide,
+    /class="price-key-forecast"[^>]+><path[^>]+stroke-dasharray="5 4"/,
+  );
   const barBounds = [
-    ...html.matchAll(
-      /<rect class="energy-[^"]+" x="([^"]+)" y="[^"]+" width="([^"]+)"/g,
+    ...wide.matchAll(
+      /<rect class="energy-[^"]+" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g,
     ),
   ];
   assert.equal(barBounds.length, 3);
   assert.equal(
-    new Set(barBounds.map(([, x, width]) => `${x}:${width}`)).size,
+    new Set(barBounds.map(([, x, , width]) => `${x}:${width}`)).size,
     1,
   );
+  assert(
+    barBounds.every(
+      ([, , y, , height]) => Math.abs(Number(y) + Number(height) - 100) < 1e-8,
+    ),
+  );
   assert.match(html, /energy-usage-edge/);
-  assert.equal((html.match(/class="energy-chart-hit"/g) ?? []).length, 1);
+  assert.equal((wide.match(/class="energy-chart-hit"/g) ?? []).length, 1);
   assert.match(
     html,
     /energy-chart-hit[^>]+aria-label="[^"]+Household usage: 1\.30 kWh · Recorded solar: 1\.20 kWh · Solar forecast: 1\.80 kWh"/,
@@ -503,7 +519,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /€0\.19\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
-  assert.equal((html.match(/<rect /g) ?? []).length, 3);
+  assert.equal((wide.match(/<rect /g) ?? []).length, 3);
 
   const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
   assert(script);
@@ -520,6 +536,16 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(later, /€0\.19\/kWh, Forecast/);
   assert.doesNotMatch(later, /0\.12 EUR\/kWh/);
   assert.doesNotMatch(later, /<rect /);
+  const finalDay = await (
+    await fetch(new URL("?forecast=2026-03-31", base))
+  ).text();
+  const finalMobile = finalDay.split(
+    '<div class="price-view price-view-mobile"',
+  )[1];
+  assert.match(finalMobile, /data-window-label="Tue 31 Mar"/);
+  assert.match(finalMobile, /aria-label="Next day" aria-disabled="true"/);
+  assert.match(finalMobile, /€9\.99\/kWh, Forecast/);
+  assert.doesNotMatch(finalMobile, /€0\.19\/kWh, Forecast/);
   const expired = await (
     await fetch(new URL("?forecast=2000-01-01", base))
   ).text();

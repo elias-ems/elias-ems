@@ -13,9 +13,9 @@ household usage in kWh. The right axis shows prices in EUR/kWh. The lowest and h
 when EPEX Predictor has rolled them out of its current price list. Usage, measured
 solar, and the hatched solar forecast overlap in the same hourly bar so their
 heights can be compared from zero. Hover over
-or focus a bar to see its readings in kWh. The default chart covers today and tomorrow in Home
-Assistant's time zone. Use the **Previous day** and **Next day** arrows to move the
-two-day window without refreshing Home. Gaps stay blank, including the hours
+or focus a bar to see its readings in kWh. The chart starts with today and tomorrow on wide screens and today on phones,
+using Home Assistant's time zone. Use the **Previous day** and **Next day** arrows to move the
+window one day at a time without refreshing Home. Gaps stay blank, including the hours
 outside a partial forecast day.
 
 Doctor discovers EPEX Predictor sensors through Home Assistant's entity
