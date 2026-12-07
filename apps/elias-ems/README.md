@@ -9,11 +9,11 @@ install Elias-ems PV Curtailment from the same app store repository.
 When Home Assistant has EPEX Predictor configured, Home displays the
 integration's EUR/kWh price series with solid lines for published slots and
 dashed lines for predictions. The left axis shows solar forecast and recorded
-household usage in kWh. The right axis shows prices in EUR/kWh. The lowest and highest available price for each day are labeled on the line. Earlier published prices can come from Recorder
+household usage in kWh. The right axis shows prices in €/kWh. The lowest and highest available price for each day are labeled on the line. Earlier published prices can come from Recorder
 when EPEX Predictor has rolled them out of its current price list. Usage, measured
 solar, and the hatched solar forecast overlap in the same hourly bar so their
-heights can be compared from zero. Hover over
-or focus a bar to see its readings in kWh. The chart starts with today and tomorrow on wide screens and today on phones,
+heights can be compared from zero. Hover, tap, or focus a price slot or bar to
+see its readings nearby. The chart starts with today and tomorrow on wide screens and today on phones,
 using Home Assistant's time zone. Use the **Previous day** and **Next day** arrows to move the
 window one day at a time without refreshing Home. Gaps stay blank, including the hours
 outside a partial forecast day.

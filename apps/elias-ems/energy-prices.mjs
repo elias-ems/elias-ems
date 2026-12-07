@@ -335,7 +335,7 @@ function renderChart({
       ${dayHeadings}
     </div>
     <div class="price-note price-chart-axis price-chart-axis-energy">${hasEnergy ? "kWh" : ""}</div>
-    <div class="price-note price-chart-axis price-chart-axis-price">${points.length ? "EUR/kWh" : ""}</div>
+    <div class="price-note price-chart-axis price-chart-axis-price">${points.length ? "€/kWh" : ""}</div>
     <div class="price-note price-chart-scale price-chart-scale-energy" aria-hidden="true">
       ${hasEnergy ? `<span>${maxEnergy}</span><span>${maxEnergy / 2}</span><span>0</span>` : ""}
     </div>

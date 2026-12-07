@@ -508,7 +508,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const page = await fetch(base);
   const html = await page.text();
   assert.match(html, /id="energy-prices-heading">Energy<\/h2>/);
-  assert.match(html, /price-chart-axis-price">EUR\/kWh/);
+  assert.match(html, /price-chart-axis-price">€\/kWh/);
   assert.match(html, /price-chart-axis-energy">kWh/);
   assert.match(
     html,

@@ -12,6 +12,8 @@ function bindPlot(chart) {
       if (!width || !height) return;
       hatch.setAttribute("width", (800 / width).toString());
       hatch.setAttribute("height", (800 / height).toString());
+      const active = hovered ?? focused;
+      if (active) positionTooltip(active);
     },
   );
   observer.observe(svg);
@@ -23,31 +25,49 @@ function bindPlot(chart) {
   let focused;
   let previous;
 
-  function updateTooltip() {
-    previous?.classList.remove("price-chart-active");
+  function positionTooltip(slot, pointer) {
+    const bounds = plot.getBoundingClientRect();
+    const anchor = slot.getBoundingClientRect();
+    const x = (pointer?.clientX ?? anchor.left + anchor.width / 2) - bounds.left;
+    const y = (pointer?.clientY ?? anchor.top + anchor.height / 2) - bounds.top;
+    const { offsetWidth: width, offsetHeight: height } = tooltip;
+    const gap = 10;
+    const left = x + gap + width <= bounds.width ? x + gap : x - gap - width;
+    const top = y - gap >= height ? y - gap - height : y + gap;
+    tooltip.style.left = `${Math.max(0, Math.min(left, bounds.width - width))}px`;
+    tooltip.style.top = `${Math.max(0, Math.min(top, bounds.height - height))}px`;
+  }
+
+  function updateTooltip(pointer) {
     const slot = hovered ?? focused;
+    if (slot === previous) {
+      if (slot && pointer) positionTooltip(slot, pointer);
+      return;
+    }
+    previous?.classList.remove("price-chart-active");
+    previous = slot;
     tooltip.hidden = !slot;
     if (!slot) return;
-    previous = slot;
-    previous.classList.add("price-chart-active");
-    const middle =
-      parseFloat(slot.style.left) + parseFloat(slot.style.width) / 2;
-    tooltip.style.left = `clamp(min(6rem, 50%), ${middle}%, max(calc(100% - 6rem), 50%))`;
+    slot.classList.add("price-chart-active");
     const [timeLabel, amountLabel, statusLabel, energyLabel] = tooltip.children;
     timeLabel.textContent = slot.dataset.time;
     amountLabel.textContent = slot.dataset.value ?? "";
     statusLabel.textContent = slot.dataset.detail;
     energyLabel.textContent = slot.getAttribute("aria-description") ?? "";
+    positionTooltip(slot, pointer);
   }
 
   for (const [index, slot] of slots.entries()) {
-    slot.addEventListener("pointerenter", () => {
+    const followPointer = (event) => {
       hovered = slot;
-      updateTooltip();
-    });
+      updateTooltip(event);
+    };
+    slot.addEventListener("pointerenter", followPointer);
+    slot.addEventListener("pointermove", followPointer);
     slot.addEventListener("pointerleave", () => {
       hovered = undefined;
       updateTooltip();
+      if (focused === slot) positionTooltip(slot);
     });
     slot.addEventListener("click", () => slot.focus());
     slot.addEventListener("focus", () => {
@@ -63,6 +83,7 @@ function bindPlot(chart) {
       const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (!direction) return;
       event.preventDefault();
+      hovered = undefined;
       slots[index + direction]?.focus();
     });
   }
