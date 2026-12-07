@@ -1,4 +1,4 @@
-name: Elias-ems PV Curtailment
+name: Elias ems PV curtailment
 description: Adjust PV generation limits when grid export prices are low. The linked guide covers setup with an HA-MCP agent.
 version: "0.1.29"
 slug: helper-pv-curtail
@@ -10,6 +10,7 @@ init: true
 ingress: true
 ingress_port: 3000
 homeassistant_api: true
+panel_title: Ems PV curtailment
 panel_icon: mdi:lightning-bolt
 startup: application
 boot: auto
