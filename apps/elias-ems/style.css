@@ -413,7 +413,30 @@ h2 {
   }
 
   .price-chart-grid {
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
     column-gap: 0.25rem;
+    align-items: center;
+  }
+
+  .price-chart-days,
+  .price-chart-axis {
+    grid-row: 1;
+  }
+
+  .price-chart-axis-energy {
+    text-align: left;
+  }
+
+  .price-chart-axis-price {
+    text-align: right;
+  }
+
+  .price-chart-scale {
+    display: none;
+  }
+
+  .price-chart-plot {
+    grid-area: 2 / 1 / auto / -1;
   }
 }
 
