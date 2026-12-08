@@ -1,4 +1,4 @@
-name: Add-on image
+name: Elias EMS image
 
 # Builds and publishes the add-on's container image to GHCR.
 #
@@ -18,7 +18,7 @@ on:
     paths:
       - "apps/elias-ems/**"
       - "libs/ui/**"
-      - ".github/workflows/image.yml"
+      - ".github/workflows/elias-ems-image.yml"
   workflow_dispatch:
     inputs:
       version:
