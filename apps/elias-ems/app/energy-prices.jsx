@@ -150,7 +150,6 @@ export function EnergyPrices({ forecast: initialForecast }) {
     <section className="energy-prices" aria-labelledby="energy-prices-heading">
       <div className="card-header">
         <h2 id="energy-prices-heading">Energy</h2>
-        <PriceModeSelector mode={mode} onChange={changePriceMode} />
       </div>
       <div className="card">
         <p className="visually-hidden" data-price-announcement role="status">
@@ -171,10 +170,12 @@ export function EnergyPrices({ forecast: initialForecast }) {
             mode={mode}
             view="wide"
             onNavigate={changeWindow}
+            onModeChange={changePriceMode}
           />
           <PriceView
             key={`mobile-${key}`}
             onNavigate={changeWindow}
+            onModeChange={changePriceMode}
             forecast={{
               ...mobile,
               points: points
@@ -207,7 +208,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
   );
 }
 
-function PriceView({ forecast, view, onNavigate, mode }) {
+function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
   const title = forecast.days.join(" and ");
   const hours = chartHours(forecast.energy, forecast.start, forecast.end);
   return (
@@ -216,18 +217,21 @@ function PriceView({ forecast, view, onNavigate, mode }) {
       data-price-view={view}
       data-window-label={title}
     >
-      <nav className="price-window" aria-label="Forecast window">
-        <ForecastArrow
-          direction="previous"
-          href={forecast.previous}
-          onClick={onNavigate}
-        />
-        <ForecastArrow
-          direction="next"
-          href={forecast.next}
-          onClick={onNavigate}
-        />
-      </nav>
+      <div className="price-controls">
+        <PriceModeSelector mode={mode} onChange={onModeChange} />
+        <nav className="price-window" aria-label="Forecast window">
+          <ForecastArrow
+            direction="previous"
+            href={forecast.previous}
+            onClick={onNavigate}
+          />
+          <ForecastArrow
+            direction="next"
+            href={forecast.next}
+            onClick={onNavigate}
+          />
+        </nav>
+      </div>
       {!forecast.points.length && (
         <p className="price-note" role="status">
           No {priceModes[mode].toLowerCase()} prices are available for this window.
