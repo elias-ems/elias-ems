@@ -1,0 +1,145 @@
+name: PV helper image release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: helper-pv-curtail
+  REGISTRY_PREFIX: ghcr.io/elias-ems
+
+jobs:
+  init:
+    if: startsWith(github.event.release.tag_name, 'helper-pv-curtail-v')
+    name: Resolve helper version and architectures
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Resolve helper version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${RELEASE_TAG#helper-pv-curtail-v}"
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'${RELEASE_TAG}' is not a valid PV helper release tag"
+            exit 1
+          fi
+          image="${REGISTRY_PREFIX}/${IMAGE_NAME}:${version}"
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            echo "::error::${image} is already published"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build matrix
+        id: matrix
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.06.0
+        with:
+          architectures: '["amd64", "aarch64"]'
+          image-name: ${{ env.IMAGE_NAME }}
+          registry-prefix: ${{ env.REGISTRY_PREFIX }}
+
+  build:
+    name: Publish helper image (${{ matrix.arch }})
+    needs: init
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.init.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Build and push helper image
+        uses: home-assistant/builder/actions/build-image@2026.06.0
+        with:
+          arch: ${{ matrix.arch }}
+          context: .
+          file: apps/helper-pv-curtail/Dockerfile.image
+          image: ${{ matrix.image }}
+          image-tags: ${{ needs.init.outputs.version }}
+          labels: |
+            io.hass.type=addon
+            io.hass.name=Elias ems PV curtailment
+            io.hass.description=PV curtailment helper
+            io.hass.url=https://github.com/elias-ems/elias-ems
+          push: true
+          version: ${{ needs.init.outputs.version }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+  manifest:
+    name: Publish helper multi-architecture manifest
+    needs: [init, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.06.0
+        with:
+          architectures: '["amd64", "aarch64"]'
+          image-name: ${{ env.IMAGE_NAME }}
+          registry-prefix: ${{ env.REGISTRY_PREFIX }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          image-tags: ${{ needs.init.outputs.version }}
+
+  catalog:
+    name: Verify the helper image and update the catalog
+    needs: [init, manifest]
+    concurrency:
+      group: helper-image-catalog
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.init.outputs.version }}
+    steps:
+      - name: Verify both platforms are publicly pullable
+        run: |
+          image="${REGISTRY_PREFIX}/${IMAGE_NAME}:${VERSION}"
+          for platform in linux/amd64 linux/arm64; do
+            docker pull --platform "$platform" "$image"
+            test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "$platform"
+            docker image rm "$image"
+          done
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Advertise the verified image
+        run: |
+          config=apps/helper-pv-curtail/config.yaml
+          current=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$config")
+          ruby -rrubygems -e 'abort "Catalog already has a newer version" if Gem::Version.new(ARGV[0]) > Gem::Version.new(ARGV[1])' "$current" "$VERSION"
+          sed -i "s|^version: .*|version: \"${VERSION}\"|" "$config"
+          image_line="image: \"${REGISTRY_PREFIX}/${IMAGE_NAME}\""
+          if grep -q '^image:' "$config"; then
+            sed -i "s|^image: .*|${image_line}|" "$config"
+          else
+            sed -i "/^version:/a ${image_line}" "$config"
+          fi
+          if git diff --quiet -- "$config"; then
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$config"
+          git commit -m "chore(release): PV Curtailment ${VERSION} [skip ci]"
+          git push origin main

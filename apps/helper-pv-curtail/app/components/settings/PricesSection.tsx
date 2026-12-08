@@ -1,6 +1,6 @@
+import { SaveButton } from "@ui/SaveButton";
 import { useId, useState } from "react";
 import { useNavigation } from "react-router";
-import { SaveButton } from "../../../vendor/ui/SaveButton";
 import { formatMoney } from "../../lib/formatters";
 import { applyFormula } from "../../lib/price-formula";
 import {

@@ -1,0 +1,12 @@
+**
+!apps/
+!apps/helper-pv-curtail/
+!apps/helper-pv-curtail/**
+apps/helper-pv-curtail/node_modules
+apps/helper-pv-curtail/.react-router
+apps/helper-pv-curtail/build
+apps/helper-pv-curtail/data
+apps/helper-pv-curtail/test
+!libs/
+!libs/ui/
+!libs/ui/**
