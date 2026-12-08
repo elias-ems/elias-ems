@@ -2,6 +2,7 @@ import { useNavigation } from "react-router";
 import type { Grid } from "../../lib/grid";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
+import { SaveButton } from "../../shared/SaveButton";
 import EntityAutocomplete from "../EntityAutocomplete";
 import { formStyle } from "../form";
 import Section from "./Section";
@@ -33,13 +34,11 @@ export default function GridSection({
         actions={(changed) =>
           (changed || isSaving) && (
             <div>
-              <button
+              <SaveButton
                 className="primary-button"
-                type="submit"
-                disabled={isSaving}
-              >
-                {isSaving ? "Saving…" : "Save grid"}
-              </button>
+                saving={isSaving}
+                label="Save grid"
+              />
             </div>
           )
         }

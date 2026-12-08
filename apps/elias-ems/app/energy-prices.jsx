@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { priceClock } from "../energy-prices.mjs";
-import { bindPlot } from "./chart-tooltip.js";
+import { ChartSvg, PricePlot, timeScale } from "../../helper-pv-curtail/app/shared/PricePlot";
 
 const priceModes = { market: "Market", export: "Export", import: "Import" };
 const priceModeKey = "elias-ems.energy-price-mode";
@@ -275,7 +275,7 @@ function Chart({
     6,
     Math.max(2, Math.ceil(-Math.log10(range / 2))),
   );
-  const x = (time) => (100 * (time - start)) / (end - start);
+  const x = timeScale(start, end);
   const y = (price) => 16 + (68 * (high - price)) / range;
   const divider = tomorrow == null ? null : x(tomorrow);
   const paths = [true, false].map((published) => {
@@ -325,13 +325,14 @@ function Chart({
       ? energyDetails(hourly, ["solar", "actual", "used"])
       : "";
     return {
+      id: `price-${point.start}`,
       start: point.start,
       className: "price-chart-slot",
-      "aria-label": `${point.label}, ${price}, ${status}`,
-      "aria-description": details || undefined,
-      "data-time": point.label,
-      "data-value": price,
-      "data-detail": status,
+      label: `${point.label}, ${price}, ${status}`,
+      description: details || undefined,
+      time: point.label,
+      value: price,
+      detail: status,
       style: {
         left: `${x(point.start)}%`,
         width: `${x(point.end) - x(point.start)}%`,
@@ -342,11 +343,12 @@ function Chart({
   for (const { hit } of bars) {
     const time = hourClock.format(hit.start);
     targets.push({
+      id: `energy-${hit.start}`,
       start: hit.start,
       className: "energy-chart-hit",
-      "aria-label": `${time}, ${hit.detail}`,
-      "data-time": time,
-      "data-detail": hit.detail,
+      label: `${time}, ${hit.detail}`,
+      time,
+      detail: hit.detail,
       style: {
         left: `${hit.left}%`,
         width: `${hit.width}%`,
@@ -355,12 +357,21 @@ function Chart({
     });
   }
   targets.sort((a, b) => a.start - b.start);
-  const grid = useRef(null);
-  useEffect(() => bindPlot(grid.current), []);
+  const hatch = useRef(null);
+  useEffect(() => {
+    const pattern = hatch.current;
+    const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      if (!width || !height) return;
+      pattern.setAttribute("width", (800 / width).toString());
+      pattern.setAttribute("height", (800 / height).toString());
+    });
+    observer.observe(pattern.ownerSVGElement);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <>
-      <div className="price-chart-grid" ref={grid}>
+      <div className="price-chart-grid">
         <div
           className="price-chart-days"
           style={
@@ -393,74 +404,62 @@ function Chart({
             </>
           )}
         </div>
-        <div className="price-chart-plot">
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            role="img"
-            aria-label={`Energy for ${title}: ${priceModes[mode].toLowerCase()} prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh`}
-          >
-            <line
-              className="price-chart-midpoint"
-              x1="0"
-              x2="100"
-              y1="50"
-              y2="50"
-              vectorEffect="non-scaling-stroke"
-            />
-            {divider != null && (
+        <PricePlot
+          slots={targets}
+          renderGraph={() => (
+            <ChartSvg
+              label={`Energy for ${title}: ${priceModes[mode].toLowerCase()} prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh`}
+            >
               <line
-                x1={divider}
-                x2={divider}
-                y1="0"
-                y2="100"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            {points.length > 0 && low < 0 && high > 0 && (
-              <line
-                className="price-zero"
+                className="price-chart-midpoint"
                 x1="0"
                 x2="100"
-                y1={y(0)}
-                y2={y(0)}
+                y1="50"
+                y2="50"
                 vectorEffect="non-scaling-stroke"
               />
-            )}
-            <defs>
-              <pattern
-                id={`solar-forecast-hatch-${view}`}
-                width="1"
-                height="3"
-                patternUnits="userSpaceOnUse"
-                viewBox="0 0 8 8"
-                preserveAspectRatio="none"
-              >
-                <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" />
-              </pattern>
-            </defs>
-            {bars.map(({ shapes }) => shapes)}
-            {paths}
-          </svg>
-          {targets.map(({ start, ...props }, index) => (
-            <button
-              key={`${props.className}-${start}`}
-              type="button"
-              tabIndex={index === 0 ? 0 : -1}
-              {...props}
-            />
-          ))}
+              {divider != null && (
+                <line
+                  x1={divider}
+                  x2={divider}
+                  y1="0"
+                  y2="100"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              {points.length > 0 && low < 0 && high > 0 && (
+                <line
+                  className="price-zero"
+                  x1="0"
+                  x2="100"
+                  y1={y(0)}
+                  y2={y(0)}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              <defs>
+                <pattern
+                  ref={hatch}
+                  id={`solar-forecast-hatch-${view}`}
+                  width="1"
+                  height="3"
+                  patternUnits="userSpaceOnUse"
+                  viewBox="0 0 8 8"
+                  preserveAspectRatio="none"
+                >
+                  <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" />
+                </pattern>
+              </defs>
+              {bars.map(({ shapes }) => shapes)}
+              {paths}
+            </ChartSvg>
+          )}
+        >
           <PriceExtrema {...{ points, start, end: tomorrow ?? end, x, y }} />
           {tomorrow != null && (
             <PriceExtrema {...{ points, start: tomorrow, end, x, y }} />
           )}
-          <div className="price-chart-tooltip" aria-hidden="true" hidden>
-            <span />
-            <strong />
-            <span />
-            <span />
-          </div>
-        </div>
+        </PricePlot>
         <div
           className="price-note price-chart-scale price-chart-scale-price"
           aria-hidden="true"
