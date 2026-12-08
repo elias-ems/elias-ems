@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatMoney } from "../lib/formatters";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import { hintStyle } from "./form";
@@ -13,6 +13,22 @@ type PriceType = keyof typeof priceTypes;
 
 function isPriceType(value: string | null): value is PriceType {
   return value !== null && Object.hasOwn(priceTypes, value);
+}
+
+type PointerPosition = { clientX: number; clientY: number };
+
+function positionTooltip(tooltip: HTMLDivElement, anchor: PointerPosition) {
+  const plot = tooltip.parentElement;
+  if (!plot) return;
+  const bounds = plot.getBoundingClientRect();
+  const x = anchor.clientX - bounds.left;
+  const y = anchor.clientY - bounds.top;
+  const { offsetWidth: width, offsetHeight: height } = tooltip;
+  const gap = 10;
+  const left = x + gap + width <= bounds.width ? x + gap : x - gap - width;
+  const top = y - gap >= height ? y - gap - height : y + gap;
+  tooltip.style.left = `${Math.max(0, Math.min(left, bounds.width - width))}px`;
+  tooltip.style.top = `${Math.max(0, Math.min(top, bounds.height - height))}px`;
 }
 
 export default function ForecastChart({
@@ -30,6 +46,8 @@ export default function ForecastChart({
   const [hovered, setHovered] = useState<number>();
   const [focused, setFocused] = useState<number>();
   const [keyboardSlot, setKeyboardSlot] = useState<number>();
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef<PointerPosition>(undefined);
 
   useEffect(() => {
     if (!storageKey) return;
@@ -43,7 +61,7 @@ export default function ForecastChart({
 
   function choosePriceType(value: PriceType) {
     setPriceType(value);
-    setHovered(undefined);
+    clearHover();
     if (!storageKey) return;
     try {
       localStorage.setItem(storageKey, value);
@@ -58,6 +76,37 @@ export default function ForecastChart({
     return price === null ? [] : [{ ...point, price }];
   });
   const active = bars.find((bar) => bar.start === (hovered ?? focused));
+  const activeStart = active?.start;
+
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current;
+    const plot = tooltip?.parentElement;
+    if (!tooltip || !plot || activeStart === undefined) return;
+    const slot = document.getElementById(`${chartId}-${activeStart}`);
+    if (!slot) return;
+
+    const position = () => {
+      const anchor = slot.getBoundingClientRect();
+      positionTooltip(
+        tooltip,
+        (hovered === undefined ? undefined : pointer.current) ?? {
+          clientX: anchor.left + anchor.width / 2,
+          clientY: anchor.top + anchor.height / 2,
+        },
+      );
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(plot);
+    observer.observe(tooltip);
+    return () => observer.disconnect();
+  }, [activeStart, chartId, hovered]);
+
+  function clearHover() {
+    pointer.current = undefined;
+    setHovered(undefined);
+  }
+
   const tabStop = bars.find((bar) => bar.start === keyboardSlot) ?? bars[0];
   const prices = bars.map(({ price }) => price);
   const low = Math.min(0, ...prices);
@@ -126,10 +175,7 @@ export default function ForecastChart({
                 <strong>Today</strong>
                 <strong>Tomorrow</strong>
               </div>
-              <div
-                style={{ position: "relative" }}
-                onPointerLeave={() => setHovered(undefined)}
-              >
+              <div style={{ position: "relative" }} onPointerLeave={clearHover}>
                 <svg
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
@@ -193,8 +239,22 @@ export default function ForecastChart({
                       left: `${x(bar.start)}%`,
                       width: `${x(bar.end) - x(bar.start)}%`,
                     }}
-                    onPointerEnter={() => setHovered(bar.start)}
-                    onPointerLeave={() => setHovered(undefined)}
+                    onPointerEnter={(event) => {
+                      pointer.current = {
+                        clientX: event.clientX,
+                        clientY: event.clientY,
+                      };
+                      setHovered(bar.start);
+                    }}
+                    onPointerMove={(event) => {
+                      pointer.current = {
+                        clientX: event.clientX,
+                        clientY: event.clientY,
+                      };
+                      if (hovered === bar.start && tooltipRef.current)
+                        positionTooltip(tooltipRef.current, pointer.current);
+                    }}
+                    onPointerLeave={clearHover}
                     onClick={(event) => event.currentTarget.focus()}
                     onFocus={() => {
                       setKeyboardSlot(bar.start);
@@ -210,10 +270,12 @@ export default function ForecastChart({
                       event.preventDefault();
                       const next =
                         bars[index + (event.key === "ArrowLeft" ? -1 : 1)];
-                      if (next)
+                      if (next) {
+                        clearHover();
                         document
                           .getElementById(`${chartId}-${next.start}`)
                           ?.focus();
+                      }
                     }}
                   />
                 ))}
@@ -221,9 +283,7 @@ export default function ForecastChart({
                   <div
                     aria-hidden="true"
                     className="price-chart-tooltip"
-                    style={{
-                      left: `clamp(4.75rem, ${x((active.start + active.end) / 2)}%, calc(100% - 4.75rem))`,
-                    }}
+                    ref={tooltipRef}
                   >
                     <span>{active.label}</span>
                     <strong>{formatMoney(active.price, "EUR/kWh")}</strong>
