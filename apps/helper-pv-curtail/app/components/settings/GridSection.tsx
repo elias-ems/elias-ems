@@ -1,8 +1,8 @@
 import { useNavigation } from "react-router";
+import { SaveButton } from "../../../vendor/ui/SaveButton";
 import type { Grid } from "../../lib/grid";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
-import { SaveButton } from "../../shared/SaveButton";
 import EntityAutocomplete from "../EntityAutocomplete";
 import { formStyle } from "../form";
 import Section from "./Section";

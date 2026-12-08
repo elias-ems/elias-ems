@@ -21,9 +21,16 @@ npm --prefix apps/elias-ems test
 docker build -f apps/elias-ems/Dockerfile .
 ```
 
-Shared UI lives in `apps/helper-pv-curtail/app/shared/` so Supervisor can build
-the helper from its own directory. The preview image uses the repository root
-as its build context to include that source.
+Edit shared UI in `libs/ui/`. The preview image uses the repository root as its
+build context to include that source. Supervisor builds the helper from its app
+directory, so it uses the checked-in copy under `apps/helper-pv-curtail/vendor/ui/`.
+After editing the shared source, run this from the repository root and commit both:
+
+```sh
+rsync -a --delete libs/ui/ apps/helper-pv-curtail/vendor/ui/
+```
+
+CI checks that the two directories match.
 
 Run the helper checks from `apps/helper-pv-curtail/`:
 

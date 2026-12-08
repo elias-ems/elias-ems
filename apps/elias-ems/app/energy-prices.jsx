@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { priceClock } from "../energy-prices.mjs";
-import { ChartSvg, PricePlot, timeScale } from "../../helper-pv-curtail/app/shared/PricePlot";
+import { ChartSvg, PricePlot, timeScale } from "../../../libs/ui/PricePlot";
 
 const priceModes = { market: "Market", export: "Export", import: "Import" };
 const priceModeKey = "elias-ems.energy-price-mode";

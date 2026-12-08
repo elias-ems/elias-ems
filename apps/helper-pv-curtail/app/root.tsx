@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { isRouteErrorResponse, Meta, Outlet } from "react-router";
 import "./app.css";
+import { AppDocument, AppHeader } from "../vendor/ui/AppShell";
 import type { Route } from "./+types/root";
 import brandLogo from "./assets/elias-ems-dark.svg?inline";
 import brandIcon from "./assets/elias-ems-icon.svg?inline";
 import AppPageLink, { IngressNavigation } from "./components/AppPageLink";
 import { hintStyle } from "./components/form";
-import { AppDocument, AppHeader } from "./shared/AppShell";
 
 /**
  * The document every page is rendered into — including the error page below.

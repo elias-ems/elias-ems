@@ -3,7 +3,7 @@ WORKDIR /src/apps/elias-ems
 COPY apps/elias-ems/package*.json ./
 RUN npm ci
 COPY apps/elias-ems/ ./
-COPY apps/helper-pv-curtail/app/shared/ ../helper-pv-curtail/app/shared/
+COPY libs/ui/ /src/libs/ui/
 RUN npm run build
 
 FROM node:24-alpine

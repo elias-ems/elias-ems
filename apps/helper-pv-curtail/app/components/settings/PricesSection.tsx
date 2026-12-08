@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useNavigation } from "react-router";
+import { SaveButton } from "../../../vendor/ui/SaveButton";
 import { formatMoney } from "../../lib/formatters";
 import { applyFormula } from "../../lib/price-formula";
 import {
@@ -10,7 +11,6 @@ import {
 } from "../../lib/prices";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
-import { SaveButton } from "../../shared/SaveButton";
 import {
   errorStyle,
   fieldStyle,

@@ -5,7 +5,7 @@ import {
   useHref,
   useRouteError,
 } from "react-router";
-import { AppDocument, AppHeader } from "../../helper-pv-curtail/app/shared/AppShell";
+import { AppDocument, AppHeader } from "../../../libs/ui/AppShell";
 import "../style.css";
 
 export const headers = () => ({ "Cache-Control": "no-cache" });

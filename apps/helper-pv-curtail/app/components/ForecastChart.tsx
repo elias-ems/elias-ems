@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
+import { ChartSvg, PricePlot, timeScale } from "../../vendor/ui/PricePlot";
 import { formatMoney } from "../lib/formatters";
 import type { HomePriceForecast } from "../lib/price-forecast";
-import { ChartSvg, PricePlot, timeScale } from "../shared/PricePlot";
 import { hintStyle } from "./form";
 import TitledCard from "./TitledCard";
 
