@@ -1,0 +1,30 @@
+{
+  "name": "elias-ems",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "dev": "react-router dev",
+    "build": "react-router build",
+    "start": "node server.js",
+    "test": "npm run build && node --test server.test.mjs"
+  },
+  "dependencies": {
+    "@react-router/express": "^8.3.0",
+    "express": "^5.2.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router": "^8.3.0",
+    "isbot": "^5",
+    "@react-router/node": "^8.3.0"
+  },
+  "devDependencies": {
+    "@react-router/dev": "^8.3.0",
+    "vite": "^8.2.1"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
