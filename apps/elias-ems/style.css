@@ -721,3 +721,51 @@ h2 {
   display: grid;
   justify-items: start;
 }
+
+.price-settings-form textarea {
+  box-sizing: border-box;
+  width: min(100%, 38rem);
+  padding: 0.625rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.375rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-family: monospace;
+  resize: vertical;
+}
+
+.tariff-summary {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tariff-summary dt {
+  font-weight: 600;
+}
+
+.tariff-summary dd {
+  margin-inline-start: 0;
+}
+
+.tariff-actions,
+.energy-price-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.energy-price-modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.energy-price-modes label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: pointer;
+}

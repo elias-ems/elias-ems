@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createContext } from "react-router";
 import { checkDependencies } from "../doctor.mjs";
+import { importEvccTariffs, tariffCalculators } from "../evcc-tariffs.mjs";
 import { readEnergyHistory } from "../energy-history.mjs";
 import {
   addRecordedPrices,
@@ -22,7 +23,7 @@ export function createPreview(options = {}) {
       }));
 
   async function load(request, path) {
-    const entityId = await settings.read();
+    const [entityId, tariffs] = await Promise.all([settings.read(), settings.readTariffs()]);
     const now = options.now?.() ?? Date.now();
     let forecast;
     let priceHistory;
@@ -88,6 +89,15 @@ export function createPreview(options = {}) {
       if (energy.status === "fulfilled") forecast.energy = energy.value;
       if (recorded.status === "fulfilled" && recorded.value)
         addRecordedPrices(forecast, recorded.value, now);
+      if (tariffs) {
+        const calculate = tariffCalculators(tariffs);
+        forecast.tariffs = true;
+        forecast.points = forecast.points.map((point) => ({
+          ...point,
+          importPrice: calculate.import(point.price),
+          exportPrice: calculate.export(point.price),
+        }));
+      }
     }
     if (path === "/") {
       return { doctorReport: { checks: required }, forecast, setupComplete };
@@ -97,6 +107,7 @@ export function createPreview(options = {}) {
       candidates: candidates.map(({ entity_id }) => entity_id),
       entityId,
       formToken,
+      tariffs,
     };
   }
 
@@ -110,18 +121,47 @@ export function createPreview(options = {}) {
           new TextDecoderStream(),
         )) {
           body += chunk;
-          if (body.length > 4096) return { status: 413 };
+          if (body.length > 80_000) {
+            return { editor: true, status: 413, message: "The settings submission is too large." };
+          }
         }
       }
       const form = new URLSearchParams(body);
       const entityId = form.get("entityId")?.trim() ?? "";
-      const editor = form.get("from") === "editor";
+      const tariffAction = form.get("tariffAction");
+      const editor = form.get("from") === "editor" || Boolean(tariffAction);
       if (form.get("token") !== formToken) {
         return {
           editor,
           status: 403,
           message: "Reload the app and try again.",
         };
+      }
+      if (tariffAction) {
+        if (!["preview", "save", "remove"].includes(tariffAction)) {
+          return { editor, status: 400, message: "Invalid tariff action." };
+        }
+        let tariffs;
+        try {
+          tariffs = tariffAction === "remove"
+            ? null
+            : importEvccTariffs(form.get("tariffYaml") ?? "");
+        } catch (error) {
+          return { editor, status: 400, message: error.message };
+        }
+        const calculate = tariffs && tariffCalculators(tariffs);
+        const sample = calculate && { import: calculate.import(0.1), export: calculate.export(0.1) };
+        if (tariffAction === "preview") return { editor, status: 200, tariffs, sample };
+        try {
+          await settings.saveTariffs(tariffs);
+          return { editor, status: 200, saved: true };
+        } catch (error) {
+          console.error("Could not save tariff settings:", error);
+          return {
+            editor, status: 500, tariffs, sample,
+            message: "Could not save tariffs. Try again.",
+          };
+        }
       }
       if (entityId && !isSensorId(entityId)) {
         return {

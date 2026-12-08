@@ -16,9 +16,9 @@ export async function action({ request, context }) {
   }
   const result = await context.get(previewContext).save(request);
   if (result.editor) {
-    const { message, entityId, status } = result;
+    const { editor, status, ...payload } = result;
     return data(
-      { message, entityId },
+      payload,
       { status: status === 303 ? 200 : status },
     );
   }
@@ -92,6 +92,90 @@ function PriceSettings({ entityId, formToken }) {
   );
 }
 
+function TariffSummary({ tariffs, sample }) {
+  return (
+    <dl className="tariff-summary">
+      {Object.entries(tariffs).map(([mode, tariff]) => (
+        <div key={mode}>
+          <dt>{mode === "import" ? "Grid import" : "Grid export"}</dt>
+          <dd><code>{tariff.formula}</code></dd>
+          <dd className="doctor-item-detail">
+            {tariff.fixedPrice !== null && `Fixed base €${tariff.fixedPrice}/kWh · `}
+            Charges €{tariff.charges}/kWh · Tax {Number((tariff.tax * 100).toFixed(6))}%
+          </dd>
+          {sample && <dd>€{sample[mode]}/kWh at a market price of €0.10/kWh</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function EvccTariffs({ tariffs, formToken }) {
+  const fetcher = useFetcher();
+  const [yaml, setYaml] = useState("");
+  const [showResult, setShowResult] = useState(false);
+  const busy = fetcher.state !== "idle";
+  const result = showResult && fetcher.data;
+  const saved = !busy && result?.saved;
+  const preview = !saved && result?.tariffs;
+  const source = saved ? "" : yaml;
+
+  return (
+    <section className="card-section" aria-labelledby="evcc-tariffs">
+      <div className="card-header">
+        <h2 id="evcc-tariffs">Grid tariffs</h2>
+      </div>
+      <fetcher.Form
+        className="card price-settings-form price-settings-editor"
+        method="post"
+        onSubmit={() => setShowResult(true)}
+      >
+        {tariffs && <TariffSummary tariffs={tariffs} />}
+        <label htmlFor="evcc-tariff-yaml">evcc tariff YAML</label>
+        <p id="evcc-tariff-help" className="doctor-item-detail">
+          Paste the grid and feed-in tariff definitions from evcc as <code>grid</code> and{" "}
+          <code>feedin</code> under <code>tariffs</code>. Use formulas in EUR/kWh.
+        </p>
+        <textarea
+          id="evcc-tariff-yaml"
+          name="tariffYaml"
+          value={source}
+          rows={6}
+          maxLength={8192}
+          onChange={(event) => {
+            setYaml(event.target.value);
+            setShowResult(false);
+          }}
+          aria-describedby="evcc-tariff-help"
+          spellCheck={false}
+          autoComplete="off"
+          readOnly={busy}
+        />
+        <input type="hidden" name="token" value={formToken} />
+        {preview && <TariffSummary tariffs={preview} sample={result.sample} />}
+        <div className="tariff-actions">
+          <button type="submit" name="tariffAction" value="preview" disabled={busy || !source.trim()}>
+            Preview import
+          </button>
+          {preview && (
+            <button type="submit" name="tariffAction" value="save" disabled={busy}>
+              {busy && fetcher.formData?.get("tariffAction") === "save" ? "Saving…" : "Save tariffs"}
+            </button>
+          )}
+          {tariffs && !source.trim() && (
+            <button type="submit" name="tariffAction" value="remove" disabled={busy}>
+              Remove tariffs
+            </button>
+          )}
+        </div>
+        <p className="doctor-item-detail" role="status">
+          {!busy && (result?.message ?? (saved ? (tariffs ? "Tariffs saved." : "Tariffs removed.") : ""))}
+        </p>
+      </fetcher.Form>
+    </section>
+  );
+}
+
 export default function Settings({ loaderData }) {
   return (
     <>
@@ -102,6 +186,7 @@ export default function Settings({ loaderData }) {
         entityId={loaderData.entityId}
         formToken={loaderData.formToken}
       />
+      <EvccTariffs tariffs={loaderData.tariffs} formToken={loaderData.formToken} />
     </>
   );
 }
