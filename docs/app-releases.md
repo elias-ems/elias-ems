@@ -16,7 +16,7 @@ For example, after checking CI for the exact release commit:
 ```bash
 git log --format='- %s' v1.0.0-alpha.67..HEAD -- apps/elias-ems
 gh release create v1.0.0-alpha.68 --target "$(git rev-parse HEAD)" \
-  --title "Elias EMS 1.0.0-alpha.68" --notes-file /path/to/notes.md --prerelease
+  --title "Elias ems 1.0.0-alpha.68" --notes-file /path/to/notes.md --prerelease
 ```
 
 ## PV helper
