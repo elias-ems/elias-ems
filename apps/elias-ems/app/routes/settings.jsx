@@ -54,7 +54,7 @@ function PriceSettings({ savedValue, formToken, evcc = false }) {
   return (
     <section className="card-section" aria-labelledby={heading}>
       <div className="card-header">
-        <h2 id={heading}>{evcc ? "evcc tariffs" : "Energy prices"}</h2>
+        <h2 id={heading}>{evcc ? "Tarrifs" : "Energy prices"}</h2>
       </div>
       <fetcher.Form
         className="card price-settings-form price-settings-editor"
