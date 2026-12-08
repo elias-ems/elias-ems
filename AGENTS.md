@@ -16,7 +16,8 @@ The app images run on Node 24. Keep the helper's `@types/node` on that major.
 Run the Elias EMS route tests from the root:
 
 ```sh
-node --test apps/elias-ems/server.test.mjs
+npm --prefix apps/elias-ems ci
+npm --prefix apps/elias-ems test
 docker build apps/elias-ems
 ```
 

@@ -1,7 +1,17 @@
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
 FROM node:24-alpine
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 WORKDIR /app
 RUN apk add --no-cache su-exec
-COPY server.mjs price-settings.mjs price-settings.client.mjs start.sh doctor.mjs energy-history.mjs energy-prices.mjs energy-prices.client.mjs style.css icon.svg logo.svg ./
-COPY fonts/ ./fonts/
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY server.js start.sh ./
+COPY --from=build /app/build ./build
 EXPOSE 3000
 CMD ["sh", "start.sh"]

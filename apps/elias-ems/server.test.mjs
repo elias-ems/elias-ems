@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +7,8 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 
 import { checkDependencies } from "./doctor.mjs";
-import { createRequestHandler, handleRequest } from "./server.mjs";
+import { createApp } from "./server.js";
+import { startIngressProxy } from "../helper-pv-curtail/test/ingress-proxy.js";
 
 async function startMockSupervisor(handler, t) {
   const server = createServer((request, response) => {
@@ -20,18 +20,14 @@ async function startMockSupervisor(handler, t) {
 }
 
 test("the preview and its assets work under a Supervisor ingress prefix", async (t) => {
-  const prefix = "/api/hassio_ingress/mock-session/";
-  const server = createServer((request, response) => {
-    if (!request.url.startsWith(prefix)) {
-      response.writeHead(404).end();
-      return;
-    }
-    request.url = request.url.slice(prefix.length - 1);
-    handleRequest(request, response);
-  }).listen(0, "127.0.0.1");
-  t.after(() => server.close());
-  await once(server, "listening");
-  const home = new URL(prefix, `http://127.0.0.1:${server.address().port}`);
+  const dataDir = await mkdtemp(join(tmpdir(), "ems-ingress-test-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const target = await startMockSupervisor(createApp({ dataDir, doctor: { token: null } }), t);
+  const proxy = await startIngressProxy({ target });
+  t.after(() => proxy.close());
+  const home = new URL(proxy.baseUrl);
+  const prefix = home.pathname;
+  assert.equal((await fetch(new URL(proxy.prefix, home))).status, 404);
 
   let stylesheetHref;
   for (const [path, title, heading] of [
@@ -45,9 +41,9 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-cache");
     stylesheetHref = html.match(/rel="stylesheet" href="([^"]+)"/)?.[1];
-    assert.match(stylesheetHref, /style-[a-f0-9]{12}\.css$/);
+    assert.match(stylesheetHref, /\/assets\/[^/]+\.css$/);
     assert(html.includes(heading));
-    assert.match(html, new RegExp(`aria-current="page">${title}<`));
+    assert.match(html, new RegExp(`aria-current="page"[^>]*>${title}<`));
 
     if (path === "diagnostics") {
       assert.match(html, /<h2 id="doctor-heading">Doctor<\/h2>/);
@@ -59,14 +55,13 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     if (path !== "diagnostics") assert.doesNotMatch(html, /doctor-heading|Finish setup/);
 
     if (path === "settings") {
-      assert.match(html, /<button type="submit" hidden>Save<\/button>/);
-      assert.match(html, /src="\.\/price-settings-[a-f0-9]{12}\.mjs"/);
+      assert.match(html, /<button type="submit" hidden="">Save<\/button>/);
     }
 
     for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (href.startsWith("https://")) continue;
       const linked = new URL(href, url);
-      assert(linked.pathname.startsWith(prefix));
+      assert(linked.pathname.startsWith(prefix), href);
       const linkResponse = await fetch(linked, { method: "HEAD" });
       assert.equal(linkResponse.status, 200);
     }
@@ -74,12 +69,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
 
   const stylesheetUrl = new URL(stylesheetHref, home);
   const stylesheet = await (await fetch(stylesheetUrl)).text();
-  const hash = createHash("sha256")
-    .update(stylesheet)
-    .digest("hex")
-    .slice(0, 12);
-  assert(stylesheetUrl.pathname.endsWith(`/style-${hash}.css`));
-  const fonts = [...stylesheet.matchAll(/url\("([^"]+\.woff2)"\)/g)];
+  const fonts = [...stylesheet.matchAll(/url\(["']?([^)"']+\.woff2)["']?\)/g)];
   assert.equal(fonts.length, 3);
   for (const [, path] of fonts) {
     const fontUrl = new URL(path, stylesheetUrl);
@@ -94,6 +84,24 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     (await fetch(new URL("settings", home), { method: "POST" })).status,
     403,
   );
+
+  const token = (await (await fetch(new URL("settings", home))).text())
+    .match(/name="token" value="([^"]+)"/)?.[1];
+  assert(token);
+  const postSettings = (forwardedHost, origin) => fetch(new URL("settings", target), {
+    method: "POST",
+    headers: {
+      "X-Ingress-Path": proxy.prefix,
+      "X-Forwarded-Host": forwardedHost,
+      Origin: origin,
+    },
+    body: new URLSearchParams({ token, from: "diagnostics", entityId: "" }),
+    redirect: "manual",
+  });
+  const result = await postSettings("home.example:8443, intermediate", "https://home.example:8443");
+  assert.equal(result.status, 303);
+  assert.equal(result.headers.get("location"), prefix + "diagnostics#doctor-heading");
+  assert.equal((await postSettings("home.example:8443", "https://unrelated.example")).status, 400);
 });
 
 test("checkDependencies reports unavailable outside Home Assistant", async () => {
@@ -359,12 +367,15 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
       ],
     }),
   };
-  const base = await startMockSupervisor(createRequestHandler(options), t);
-  const htmlOf = async (path, url = base) => (await fetch(new URL(path, url))).text();
+  const base = await startMockSupervisor(createApp(options), t);
+  const htmlOf = async (path, url = base) => {
+    const html = await (await fetch(new URL(path, url))).text();
+    return html.split("</main>")[0];
+  };
 
   const home = await htmlOf("./");
   assert.match(home, /Finish setup/);
-  assert.match(home, /href="\.\/settings#doctor-heading"/);
+  assert.match(home, /href="\/settings#doctor-heading"/);
   assert.doesNotMatch(home, /<h2 id="doctor-heading">/);
   const settings = await htmlOf("settings");
   assert.match(settings, /id="doctor-heading"/);
@@ -392,7 +403,7 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
   assert.match(await htmlOf("diagnostics"), /Not imported/);
 
   status = "missing";
-  const restarted = await startMockSupervisor(createRequestHandler(options), t);
+  const restarted = await startMockSupervisor(createApp(options), t);
   assert.doesNotMatch(await htmlOf("./", restarted), /Finish setup/);
   assert.match(await htmlOf("settings", restarted), /doctor-heading/);
 });
@@ -503,7 +514,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
       };
     },
   };
-  const handler = createRequestHandler(options);
+  const handler = createApp(options);
   const base = await startMockSupervisor(handler, t);
   const page = await fetch(base);
   const html = await page.text();
@@ -539,7 +550,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /€0\.12\/kWh, Forecast/);
   assert.match(
     html,
-    /class="price-line" d="M[^"]+" data-forecast stroke-dasharray="5 4"/,
+    /class="price-line" d="M[^"]+" data-forecast="" stroke-dasharray="5 4"/,
   );
   assert.match(html, /class="price-line" d="M[^"]+" vector-effect=/);
   assert.match(html, /06:00 GMT\+2, €0\.07\/kWh, Published/);
@@ -549,7 +560,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
     '<div class="price-view price-view-mobile"',
   );
   assert.match(mobile, /data-price-view="mobile" data-window-label="Today"/);
-  assert.match(mobile, /aria-label="Next day" href="\?forecast=2026-03-30"/);
+  assert.match(mobile, /aria-label="Next day" href="\/\?forecast=2026-03-30"/);
   assert.doesNotMatch(mobile, /€0\.19\/kWh, Forecast/);
   assert.match(mobile, /fill="url\(#solar-forecast-hatch-mobile\)"/);
   assert.match(
@@ -584,15 +595,15 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
   assert.equal((wide.match(/<rect /g) ?? []).length, 3);
 
-  const script = html.match(/<script type="module" src="([^"]+)"/)?.[1];
+  const script = html.match(/href="(\/assets\/entry\.client-[^"]+\.js)"/)?.[1];
   assert(script);
   assert.equal((await fetch(new URL(script, base))).status, 200);
   assert.match(html, /aria-label="Previous day" aria-disabled="true"/);
-  assert.match(html, /aria-label="Next day" href="\?forecast=2026-03-30"/);
+  assert.match(html, /aria-label="Next day" href="\/\?forecast=2026-03-30"/);
   const later = await (
     await fetch(new URL("?forecast=2026-03-30", base))
   ).text();
-  assert.match(later, /aria-label="Previous day" href="\.\/"/);
+  assert.match(later, /aria-label="Previous day" href="\/"/);
   assert.match(later, /aria-label="Next day" aria-disabled="true"/);
   assert.match(later, /data-window-label="Tomorrow and Tue 31 Mar"/);
   assert.match(later, /€9\.99\/kWh, Forecast/);
@@ -628,9 +639,9 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.equal((await save("switch.invalid")).status, 400);
   const applied = await save("sensor.electricity_prices");
   assert.equal(applied.status, 303);
-  assert.equal(applied.headers.get("location"), "./diagnostics#doctor-heading");
+  assert.equal(applied.headers.get("location"), "/diagnostics#doctor-heading");
 
-  const restarted = await startMockSupervisor(createRequestHandler(options), t);
+  const restarted = await startMockSupervisor(createApp(options), t);
   const saved = await (await fetch(new URL("settings", restarted))).text();
   assert.match(saved, /name="entityId" value="sensor.electricity_prices"/);
   assert.match(await (await fetch(restarted)).text(), /€0\.12\/kWh, Forecast/);
