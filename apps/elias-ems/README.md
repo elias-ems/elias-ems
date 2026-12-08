@@ -26,32 +26,11 @@ a discovered price sensor to save it. You can also enter its entity ID in
 **Settings → Energy prices**. Clear the setting to return to automatic
 discovery. If a saved entity ID changes, apply the newly discovered ID.
 
-## Grid tariffs
+## evcc tariffs
 
-In **Diagnostics → Doctor**, choose **Import grid tariffs from evcc**.
-You can also open **Settings → Grid tariffs** directly. Paste the `grid`
-and `feedin` definitions from evcc's tariff YAML, preview the result at
-€0.10/kWh, and save. For example:
-
-```yaml
-tariffs:
-  grid:
-    type: template
-    charges: 0.05
-    tax: 0.06
-    formula: (price + charges) * (1 + tax)
-  feedin:
-    type: fixed
-    price: 0.035
-```
-
-This imports fixed rates, constant charges and tax, and arithmetic formulas
-using `price`, `charges`, `tax`, `math.Min`, and `math.Max`. Use the same
-spot market and currency as the EPEX Predictor sensor. Time-based tariffs and
-Go formulas with statements or time rules are unsupported.
-
-After saving, switch between **Market**, **Import**, and **Export** on the
-Energy chart. Import and Export apply your saved tariff to each available
-EPEX Predictor price slot, including recorded market prices. The chart
-remembers your selection in the browser. Re-import the definitions when
-the evcc tariff changes.
+Under **Settings → evcc tariffs**, enter the evcc URL reachable from Home
+Assistant, such as `http://homeassistant.local:7070` for an installation
+that exposes evcc on that address. The Energy chart's **Export** and **Import**
+views read evcc's configured feed-in and grid tariffs in EUR/kWh. **Market**
+uses the Home Assistant price integration. The browser remembers which view
+you select. Slots missing from a source appear as gaps.

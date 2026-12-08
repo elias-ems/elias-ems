@@ -218,6 +218,7 @@ async function checkEpexPredictor({
   }
 
   if (!config.body.components.includes("epexpredictor")) {
+    onEnergyPrices?.([], config.body.time_zone, undefined, undefined, false);
     return {
       ...meta,
       status: "missing",

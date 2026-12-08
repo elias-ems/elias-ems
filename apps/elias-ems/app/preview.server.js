@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createContext } from "react-router";
 import { checkDependencies } from "../doctor.mjs";
-import { importEvccTariffs, tariffCalculators } from "../evcc-tariffs.mjs";
+import { evccAddress, readEvccTariffs } from "../evcc-tariffs.mjs";
 import { readEnergyHistory } from "../energy-history.mjs";
 import {
   addRecordedPrices,
@@ -23,30 +23,28 @@ export function createPreview(options = {}) {
       }));
 
   async function load(request, path) {
-    const [entityId, tariffs] = await Promise.all([settings.read(), settings.readTariffs()]);
+    const [entityId, address] = await Promise.all([
+      settings.read(),
+      settings.readEvccAddress(),
+    ]);
+    const home = path === "/";
+    const tariffs = home ? readEvccTariffs(evccAddress(address)) : null;
     const now = options.now?.() ?? Date.now();
-    let forecast;
-    let priceHistory;
+    let source;
+    let zone;
+    let readHistory;
     let candidates = [];
     let sensorNeedsAttention = false;
     let doctorReport = await getDoctorReport(
-      (sensors, zone, configured, readHistory, statesAvailable = true) => {
+      (sensors, timeZone, configured, history, statesAvailable = true) => {
         candidates = priceSources(sensors);
         const configuredSource = configured && priceSources([configured])[0];
         sensorNeedsAttention = Boolean(
           statesAvailable && entityId && !configuredSource,
         );
-        if (path !== "/") return;
-        const source = entityId ? configuredSource : candidates[0];
-        forecast = epexForecast(
-          source ? [source] : [],
-          zone,
-          now,
-          new URL(request.url).searchParams.get("forecast"),
-        );
-        if (source && readHistory && forecast.start < now) {
-          priceHistory = readHistory(source.entity_id, forecast.start, now);
-        }
+        source = entityId ? configuredSource : candidates[0];
+        zone = timeZone;
+        readHistory = history;
       },
       entityId,
     );
@@ -76,30 +74,23 @@ export function createPreview(options = {}) {
       await settings.completeSetup();
       setupComplete = true;
     }
-    if (forecast) {
+    if (home) {
+      const forecast = epexForecast(
+        source ? [source] : [],
+        zone,
+        now,
+        new URL(request.url).searchParams.get("forecast"),
+        await tariffs,
+      );
       const [energy, recorded] = await Promise.allSettled([
-        readEnergyHistory(
-          options.doctor ?? {},
-          forecast,
-          now,
-          options.energyCommand,
-        ),
-        priceHistory,
+        readEnergyHistory(options.doctor ?? {}, forecast, now, options.energyCommand),
+        source && readHistory && forecast.start < now
+          ? readHistory(source.entity_id, forecast.start, now)
+          : null,
       ]);
       if (energy.status === "fulfilled") forecast.energy = energy.value;
       if (recorded.status === "fulfilled" && recorded.value)
         addRecordedPrices(forecast, recorded.value, now);
-      if (tariffs) {
-        const calculate = tariffCalculators(tariffs);
-        forecast.tariffs = true;
-        forecast.points = forecast.points.map((point) => ({
-          ...point,
-          importPrice: calculate.import(point.price),
-          exportPrice: calculate.export(point.price),
-        }));
-      }
-    }
-    if (path === "/") {
       return { doctorReport: { checks: required }, forecast, setupComplete };
     }
     return {
@@ -107,7 +98,7 @@ export function createPreview(options = {}) {
       candidates: candidates.map(({ entity_id }) => entity_id),
       entityId,
       formToken,
-      tariffs,
+      evccUrl: address,
     };
   }
 
@@ -121,15 +112,13 @@ export function createPreview(options = {}) {
           new TextDecoderStream(),
         )) {
           body += chunk;
-          if (body.length > 80_000) {
-            return { editor: true, status: 413, message: "The settings submission is too large." };
-          }
+          if (body.length > 4096) return { status: 413 };
         }
       }
       const form = new URLSearchParams(body);
       const entityId = form.get("entityId")?.trim() ?? "";
-      const tariffAction = form.get("tariffAction");
-      const editor = form.get("from") === "editor" || Boolean(tariffAction);
+      const evccEditor = form.get("from") === "evcc";
+      const editor = evccEditor || form.get("from") === "editor";
       if (form.get("token") !== formToken) {
         return {
           editor,
@@ -137,30 +126,17 @@ export function createPreview(options = {}) {
           message: "Reload the app and try again.",
         };
       }
-      if (tariffAction) {
-        if (!["preview", "save", "remove"].includes(tariffAction)) {
-          return { editor, status: 400, message: "Invalid tariff action." };
+      if (evccEditor) {
+        const input = form.get("evccUrl")?.trim() ?? "";
+        const address = input ? evccAddress(input) : "";
+        if (address === null) {
+          return { editor, status: 400, message: "Enter an HTTP or HTTPS address for evcc." };
         }
-        let tariffs;
         try {
-          tariffs = tariffAction === "remove"
-            ? null
-            : importEvccTariffs(form.get("tariffYaml") ?? "");
-        } catch (error) {
-          return { editor, status: 400, message: error.message };
-        }
-        const calculate = tariffs && tariffCalculators(tariffs);
-        const sample = calculate && { import: calculate.import(0.1), export: calculate.export(0.1) };
-        if (tariffAction === "preview") return { editor, status: 200, tariffs, sample };
-        try {
-          await settings.saveTariffs(tariffs);
-          return { editor, status: 200, saved: true };
-        } catch (error) {
-          console.error("Could not save tariff settings:", error);
-          return {
-            editor, status: 500, tariffs, sample,
-            message: "Could not save tariffs. Try again.",
-          };
+          await settings.saveEvccAddress(address);
+          return { editor, status: 200, evccUrl: address };
+        } catch {
+          return { editor, status: 500, message: "Could not save settings. Try again." };
         }
       }
       if (entityId && !isSensorId(entityId)) {

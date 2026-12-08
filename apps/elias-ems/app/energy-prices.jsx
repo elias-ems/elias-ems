@@ -3,7 +3,7 @@ import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { priceClock } from "../energy-prices.mjs";
 import { bindPlot } from "./chart-tooltip.js";
 
-const priceModes = { market: "Market", import: "Import", export: "Export" };
+const priceModes = { market: "Market", export: "Export", import: "Import" };
 const priceModeKey = "elias-ems.energy-price-mode";
 
 function money(value, digits = 2) {
@@ -55,11 +55,8 @@ export function EnergyPrices({ forecast: initialForecast }) {
       ? loadedWindow.forecast
       : initialForecast;
   const { mobile, energy, timeZone } = forecast;
-  const mode = forecast.tariffs ? preferredMode : "market";
-  const points = mode === "market" ? forecast.points : forecast.points.flatMap((point) => {
-    const price = mode === "import" ? point.importPrice : point.exportPrice;
-    return Number.isFinite(price) ? [{ ...point, price }] : [];
-  });
+  const mode = preferredMode;
+  const points = mode === "market" ? forecast.points : (forecast.tariffs[mode] ?? []);
 
   useEffect(() => {
     try {
@@ -153,21 +150,21 @@ export function EnergyPrices({ forecast: initialForecast }) {
     <section className="energy-prices" aria-labelledby="energy-prices-heading">
       <div className="card-header">
         <h2 id="energy-prices-heading">Energy</h2>
-        {forecast.tariffs && (
-          <fieldset className="energy-price-modes" aria-label="Energy price type">
-            {Object.entries(priceModes).map(([value, label]) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="energy-price-mode"
-                  checked={mode === value}
-                  onChange={() => changePriceMode(value)}
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-        )}
+        <fieldset className="energy-price-modes" aria-label="Energy price type">
+          {Object.entries(priceModes).map(([value, label]) => (
+            <label key={value}>
+              <input
+                className="visually-hidden"
+                type="radio"
+                name="energy-price-mode"
+                value={value}
+                checked={mode === value}
+                onChange={() => changePriceMode(value)}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
       </div>
       <div className="card">
         <p className="visually-hidden" data-price-announcement role="status">
@@ -194,10 +191,17 @@ export function EnergyPrices({ forecast: initialForecast }) {
             onNavigate={changeWindow}
             forecast={{
               ...mobile,
-              points: points.filter(
-                (point) =>
-                  point.start >= mobile.start && point.end <= mobile.end,
-              ),
+              points: points
+                .filter((point) => point.start < mobile.end && point.end > mobile.start)
+                .map((point) => {
+                  const start = Math.max(point.start, mobile.start);
+                  return {
+                    ...point,
+                    start,
+                    end: Math.min(point.end, mobile.end),
+                    label: start === point.start ? point.label : priceClock(timeZone).format(start),
+                  };
+                }),
               energy,
               timeZone,
               next:
@@ -238,13 +242,15 @@ function PriceView({ forecast, view, onNavigate, mode }) {
           onClick={onNavigate}
         />
       </nav>
-      {forecast.points.length || hours.length ? (
-        <Chart key={mode} {...forecast} title={title} hours={hours} view={view} mode={mode} />
-      ) : (
+      {!forecast.points.length && (
         <p className="price-note" role="status">
-          No energy data is available for this window.
+          No {priceModes[mode].toLowerCase()} prices are available for this window.
+          {mode !== "market" && <>{" "}<Link to="/settings#evcc-url">Check evcc settings</Link>.</>}
         </p>
       )}
+      {forecast.points.length || hours.length ? (
+        <Chart key={mode} {...forecast} title={title} hours={hours} view={view} mode={mode} />
+      ) : null}
     </div>
   );
 }
