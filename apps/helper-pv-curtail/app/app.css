@@ -259,32 +259,6 @@ select {
   }
 }
 
-.price-types {
-  display: inline-flex;
-  padding: 0.125rem;
-  margin: 0;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-}
-
-.price-types label > span {
-  display: block;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.price-types input:checked + span {
-  background: var(--color-surface-active);
-  font-weight: 600;
-}
-
-.price-types input:focus-visible + span {
-  outline: 2px solid var(--color-focus);
-}
-
 .home-status-list {
   list-style: none;
   padding: 0;

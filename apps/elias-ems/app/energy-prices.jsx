@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { priceClock } from "../energy-prices.mjs";
+import { PriceModeSelector, priceModes } from "../../../libs/ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "../../../libs/ui/PricePlot";
 
-const priceModes = { market: "Market", export: "Export", import: "Import" };
 const priceModeKey = "elias-ems.energy-price-mode";
 
 function money(value, digits = 2) {
@@ -150,21 +150,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
     <section className="energy-prices" aria-labelledby="energy-prices-heading">
       <div className="card-header">
         <h2 id="energy-prices-heading">Energy</h2>
-        <fieldset className="energy-price-modes" aria-label="Energy price type">
-          {Object.entries(priceModes).map(([value, label]) => (
-            <label key={value}>
-              <input
-                className="visually-hidden"
-                type="radio"
-                name="energy-price-mode"
-                value={value}
-                checked={mode === value}
-                onChange={() => changePriceMode(value)}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </fieldset>
+        <PriceModeSelector mode={mode} onChange={changePriceMode} />
       </div>
       <div className="card">
         <p className="visually-hidden" data-price-announcement role="status">

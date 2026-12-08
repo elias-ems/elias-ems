@@ -1,19 +1,17 @@
+import {
+  type PriceMode,
+  PriceModeSelector,
+  priceModes,
+} from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatMoney } from "../lib/formatters";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import { hintStyle } from "./form";
 import TitledCard from "./TitledCard";
 
-const priceTypes = {
-  market: "Market",
-  export: "Export",
-  import: "Import",
-} as const;
-type PriceType = keyof typeof priceTypes;
-
-function isPriceType(value: string | null): value is PriceType {
-  return value !== null && Object.hasOwn(priceTypes, value);
+function isPriceType(value: string | null): value is PriceMode {
+  return value !== null && Object.hasOwn(priceModes, value);
 }
 
 export default function ForecastChart({
@@ -25,8 +23,7 @@ export default function ForecastChart({
   failing?: boolean;
   storageKey?: string;
 }) {
-  const selectorId = useId();
-  const [priceType, setPriceType] = useState<PriceType>("market");
+  const [priceType, setPriceType] = useState<PriceMode>("market");
   useEffect(() => {
     if (!storageKey) return;
     try {
@@ -37,7 +34,7 @@ export default function ForecastChart({
     }
   }, [storageKey]);
 
-  function choosePriceType(value: PriceType) {
+  function choosePriceType(value: PriceMode) {
     setPriceType(value);
     if (!storageKey) return;
     try {
@@ -60,7 +57,7 @@ export default function ForecastChart({
   const y = (price: number) => 5 + (90 * (high - price)) / range;
   const zero = y(0);
   const midnight = x(window.tomorrow);
-  const priceLabel = priceTypes[priceType];
+  const priceLabel = priceModes[priceType];
   const slots = bars.map(({ start, end, label, price, verified }) => {
     const value = formatMoney(price, "EUR/kWh");
     const detail = verified ? "Published" : "Forecast";
@@ -77,22 +74,7 @@ export default function ForecastChart({
   return (
     <TitledCard title="Energy prices">
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <fieldset className="price-types">
-          <legend className="visually-hidden">Price type</legend>
-          {(Object.keys(priceTypes) as PriceType[]).map((type) => (
-            <label key={type}>
-              <input
-                className="visually-hidden"
-                type="radio"
-                name={selectorId}
-                value={type}
-                checked={priceType === type}
-                onChange={() => choosePriceType(type)}
-              />
-              <span>{priceTypes[type]}</span>
-            </label>
-          ))}
-        </fieldset>
+        <PriceModeSelector mode={priceType} onChange={choosePriceType} />
       </div>
       {bars.length > 0 && (
         <>
