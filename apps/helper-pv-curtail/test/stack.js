@@ -6,6 +6,7 @@
  * Used two ways:
  *   - `node test/stack.js` — a local Home Assistant simulation to click through.
  *   - `startStack()` — the fixture behind the integration and end-to-end tests.
+ *   - `HELPER_TEST_IMAGE` runs the same tests against a local Docker image.
  *
  * The app is spawned as a child process rather than imported so that what gets
  * tested is the same entry point the Dockerfile runs.
@@ -72,6 +73,7 @@ function waitForListening(child, { timeout = 30_000 } = {}) {
       stderr += chunk;
       process.stderr.write(chunk);
     });
+    child.once("error", (error) => finish(reject, error));
     child.once("exit", (code) => {
       finish(
         reject,
@@ -119,7 +121,8 @@ export async function startStack({
   haCommandResults,
   priceApiUrl,
 } = {}) {
-  if (!existsSync(SERVER_BUILD)) {
+  const image = process.env.HELPER_TEST_IMAGE;
+  if (!image && !existsSync(SERVER_BUILD)) {
     throw new Error(
       `No production build found at ${SERVER_BUILD}.\n` +
         `Ingress behaviour only exists in the built server, so run \`npm run build\` first.`,
@@ -133,26 +136,41 @@ export async function startStack({
   });
   const port = appPort ?? (await freePort());
 
-  const app = spawn(process.execPath, ["server.js"], {
-    cwd: addonDir,
-    env: {
-      ...process.env,
-      NODE_ENV: "production",
-      HOST: "127.0.0.1",
-      PORT: String(port),
-      SUPERVISOR_API: ha.apiUrl,
-      SUPERVISOR_WS: ha.wsUrl,
-      SUPERVISOR_TOKEN: ha.token,
-      DATA_DIR: dataDir,
-      ...(priceApiUrl
-        ? {
-            EPEX_PREDICTOR_URL: `${priceApiUrl}/predictor`,
-            PUBLISHED_PRICES_URL: `${priceApiUrl}/published`,
-          }
-        : {}),
+  const appEnv = {
+    HOST: "127.0.0.1",
+    PORT: String(port),
+    SUPERVISOR_API: ha.apiUrl,
+    SUPERVISOR_WS: ha.wsUrl,
+    SUPERVISOR_TOKEN: ha.token,
+    DATA_DIR: image ? "/data" : dataDir,
+    ...(priceApiUrl
+      ? {
+          EPEX_PREDICTOR_URL: `${priceApiUrl}/predictor`,
+          PUBLISHED_PRICES_URL: `${priceApiUrl}/published`,
+        }
+      : {}),
+  };
+  const dockerArgs = [
+    "run",
+    "--rm",
+    "--network",
+    "host",
+    "--volume",
+    `${dataDir}:/data`,
+    ...Object.entries(appEnv).flatMap(([key, value]) => [
+      "--env",
+      `${key}=${value}`,
+    ]),
+  ];
+  const app = spawn(
+    image ? "docker" : process.execPath,
+    image ? [...dockerArgs, image] : ["server.js"],
+    {
+      cwd: addonDir,
+      env: { ...process.env, NODE_ENV: "production", ...appEnv },
+      stdio: ["ignore", "pipe", "pipe"],
     },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  );
 
   try {
     await waitForListening(app);

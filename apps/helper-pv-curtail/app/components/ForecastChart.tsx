@@ -1,5 +1,5 @@
+import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
 import { useEffect, useId, useState } from "react";
-import { ChartSvg, PricePlot, timeScale } from "../../vendor/ui/PricePlot";
 import { formatMoney } from "../lib/formatters";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import { hintStyle } from "./form";

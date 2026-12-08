@@ -1,6 +1,6 @@
+import { SaveButton } from "@ui/SaveButton";
 import type { ReactNode } from "react";
 import { Form, useNavigation } from "react-router";
-import { SaveButton } from "../../../vendor/ui/SaveButton";
 import { formStyle, hintStyle, linkButtonStyle, rowStyle } from "../form";
 import TrackedSettingsForm from "./TrackedSettingsForm";
 

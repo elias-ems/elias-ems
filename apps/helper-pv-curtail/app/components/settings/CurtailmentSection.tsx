@@ -1,6 +1,6 @@
+import { SaveButton } from "@ui/SaveButton";
 import { useId, useState } from "react";
 import { useNavigation } from "react-router";
-import { SaveButton } from "../../../vendor/ui/SaveButton";
 import type { CurtailmentConfig } from "../../lib/curtailment";
 import {
   bandFieldName,

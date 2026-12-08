@@ -21,19 +21,32 @@ gh release create v1.0.0-alpha.68 --target "$(git rev-parse HEAD)" \
 
 ## PV helper
 
-The helper carries its own Dockerfile. Supervisor builds it from source on
-the target machine. GitHub Actions also builds it on amd64 and aarch64.
-Importing the helper makes its current version available for a fresh install.
-For later releases, verify the helper and increment its manifest version in a
-dedicated release commit. Publish the release from that same commit:
+CI builds the helper release image on amd64 and aarch64 and runs its ingress
+integration suite against each image. Keep the existing
+`helper-pv-curtail-v<version>` tags. A helper release publishes its own image to
+`ghcr.io/elias-ems/helper-pv-curtail`. The workflow pulls the published tag for
+both platforms before updating the helper's `image` and `version` on main.
+Helper tags skip the Elias EMS preview image workflow.
+
+Leave the catalog manifest alone in feature commits. After checking CI for the
+exact release commit, create the release from that commit:
 
 ```bash
-git log --format='- %s' helper-pv-curtail-v0.1.20..HEAD -- apps/helper-pv-curtail
-gh release create helper-pv-curtail-v0.1.21 --target "$(git rev-parse HEAD)" \
-  --title "PV Curtailment 0.1.21" --notes-file /path/to/notes.md --latest=false
+git log --format='- %s' helper-pv-curtail-v0.1.30..HEAD -- apps/helper-pv-curtail libs/ui
+gh release create helper-pv-curtail-v0.1.31 --target "$(git rev-parse HEAD)" \
+  --title "PV Curtailment 0.1.31" --notes-file /path/to/notes.md --latest=false
 ```
 
-The helper tag does not trigger an Elias EMS image build.
+Before the first public release, confirm a source-to-image update in a disposable
+Home Assistant instance with an existing 0.1.30 installation and settings.
+Use a test catalog and a prebuilt candidate image in a registry reachable from
+that instance. Confirm the app upgrades in place and retains its persisted
+settings and ingress panel. The catalog continues serving pinned 0.1.30 source
+through the helper's `Dockerfile` until the first prebuilt release succeeds.
+
+If GHCR creates the package as private on first publication, make the
+`helper-pv-curtail` package public and rerun the failed catalog job. The
+workflow leaves the catalog unchanged until both anonymous pulls succeed.
 
 ## Release notes
 

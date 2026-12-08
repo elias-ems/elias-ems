@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { isRouteErrorResponse, Meta, Outlet } from "react-router";
 import "./app.css";
-import { AppDocument, AppHeader } from "../vendor/ui/AppShell";
+import { AppDocument, AppHeader } from "@ui/AppShell";
 import type { Route } from "./+types/root";
 import brandLogo from "./assets/elias-ems-dark.svg?inline";
 import brandIcon from "./assets/elias-ems-icon.svg?inline";

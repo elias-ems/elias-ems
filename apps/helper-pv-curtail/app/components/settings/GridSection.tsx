@@ -1,5 +1,5 @@
+import { SaveButton } from "@ui/SaveButton";
 import { useNavigation } from "react-router";
-import { SaveButton } from "../../../vendor/ui/SaveButton";
 import type { Grid } from "../../lib/grid";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
