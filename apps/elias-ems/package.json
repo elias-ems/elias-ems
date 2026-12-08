@@ -13,12 +13,14 @@
   },
   "dependencies": {
     "@react-router/express": "^8.3.0",
+    "@react-router/node": "^8.3.0",
     "express": "^5.2.1",
+    "isbot": "^5",
+    "jsep": "^1.6.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^8.3.0",
-    "isbot": "^5",
-    "@react-router/node": "^8.3.0"
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@react-router/dev": "^8.3.0",

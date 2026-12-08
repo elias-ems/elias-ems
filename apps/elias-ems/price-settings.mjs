@@ -14,6 +14,18 @@ export function priceSettings(
   dataDir = process.env.ELIAS_EMS_DATA_DIR ?? "/data/elias-ems",
 ) {
   const file = join(dataDir, "price-settings.json");
+  const tariffsFile = join(dataDir, "tariff-settings.json");
+  async function writeSettings(destination, settings) {
+    await mkdir(dataDir, { recursive: true });
+    const temporary = `${destination}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, JSON.stringify(settings), { flag: "wx" });
+      await rename(temporary, destination);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  }
+
   const setupMarker = join(dataDir, "setup-complete");
   return {
     async read() {
@@ -42,17 +54,19 @@ export function priceSettings(
         if (error.code !== "EEXIST") throw error;
       }
     },
-    async save(entityId) {
-      await mkdir(dataDir, { recursive: true });
-      const temporary = `${file}.${randomUUID()}.tmp`;
+    save(entityId) {
+      return writeSettings(file, { entityId });
+    },
+    async readTariffs() {
       try {
-        await writeFile(temporary, JSON.stringify({ entityId }), {
-          flag: "wx",
-        });
-        await rename(temporary, file);
-      } finally {
-        await rm(temporary, { force: true });
+        return JSON.parse(await readFile(tariffsFile, "utf8"));
+      } catch (error) {
+        if (error.code === "ENOENT") return null;
+        throw error;
       }
+    },
+    saveTariffs(tariffs) {
+      return writeSettings(tariffsFile, tariffs);
     },
   };
 }

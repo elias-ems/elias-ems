@@ -3,6 +3,9 @@ import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { priceClock } from "../energy-prices.mjs";
 import { bindPlot } from "./chart-tooltip.js";
 
+const priceModes = { market: "Market", import: "Import", export: "Export" };
+const priceModeKey = "elias-ems.energy-price-mode";
+
 function money(value, digits = 2) {
   return `${value < 0 ? "-" : ""}€${Math.abs(value).toFixed(digits)}`;
 }
@@ -46,11 +49,35 @@ export function EnergyPrices({ forecast: initialForecast }) {
   const [loadedWindow, setLoadedWindow] = useState(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [preferredMode, setPreferredMode] = useState("market");
   const forecast =
     state?.energyWindow && loadedWindow?.search === search
       ? loadedWindow.forecast
       : initialForecast;
-  const { mobile, points, energy, timeZone } = forecast;
+  const { mobile, energy, timeZone } = forecast;
+  const mode = forecast.tariffs ? preferredMode : "market";
+  const points = mode === "market" ? forecast.points : forecast.points.flatMap((point) => {
+    const price = mode === "import" ? point.importPrice : point.exportPrice;
+    return Number.isFinite(price) ? [{ ...point, price }] : [];
+  });
+
+  useEffect(() => {
+    try {
+      const mode = localStorage.getItem(priceModeKey);
+      if (Object.hasOwn(priceModes, mode)) setPreferredMode(mode);
+    } catch {
+      // Storage may be disabled inside ingress.
+    }
+  }, []);
+
+  function changePriceMode(mode) {
+    setPreferredMode(mode);
+    try {
+      localStorage.setItem(priceModeKey, mode);
+    } catch {
+      // The selected mode still works for the current page.
+    }
+  }
 
   useEffect(() => () => pendingRequest.current?.abort(), []);
 
@@ -126,6 +153,21 @@ export function EnergyPrices({ forecast: initialForecast }) {
     <section className="energy-prices" aria-labelledby="energy-prices-heading">
       <div className="card-header">
         <h2 id="energy-prices-heading">Energy</h2>
+        {forecast.tariffs && (
+          <fieldset className="energy-price-modes" aria-label="Energy price type">
+            {Object.entries(priceModes).map(([value, label]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="energy-price-mode"
+                  checked={mode === value}
+                  onChange={() => changePriceMode(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        )}
       </div>
       <div className="card">
         <p className="visually-hidden" data-price-announcement role="status">
@@ -142,7 +184,8 @@ export function EnergyPrices({ forecast: initialForecast }) {
         <div data-price-views ref={views} aria-busy={loading || undefined}>
           <PriceView
             key={`wide-${key}`}
-            forecast={forecast}
+            forecast={{ ...forecast, points }}
+            mode={mode}
             view="wide"
             onNavigate={changeWindow}
           />
@@ -166,6 +209,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
                   : null),
             }}
             view="mobile"
+            mode={mode}
           />
         </div>
       </div>
@@ -173,7 +217,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
   );
 }
 
-function PriceView({ forecast, view, onNavigate }) {
+function PriceView({ forecast, view, onNavigate, mode }) {
   const title = forecast.days.join(" and ");
   const hours = chartHours(forecast.energy, forecast.start, forecast.end);
   return (
@@ -195,7 +239,7 @@ function PriceView({ forecast, view, onNavigate }) {
         />
       </nav>
       {forecast.points.length || hours.length ? (
-        <Chart {...forecast} title={title} hours={hours} view={view} />
+        <Chart key={mode} {...forecast} title={title} hours={hours} view={view} mode={mode} />
       ) : (
         <p className="price-note" role="status">
           No energy data is available for this window.
@@ -215,6 +259,7 @@ function Chart({
   hours,
   timeZone,
   view,
+  mode,
 }) {
   const prices = points.map(({ price }) => price);
   const low = Math.min(0, ...prices);
@@ -347,7 +392,7 @@ function Chart({
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             role="img"
-            aria-label={`Energy for ${title}: electricity prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh`}
+            aria-label={`Energy for ${title}: ${priceModes[mode].toLowerCase()} prices in EUR per kWh, solar forecast, recorded solar and household usage in kWh`}
           >
             <line
               className="price-chart-midpoint"
