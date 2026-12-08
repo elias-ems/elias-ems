@@ -599,29 +599,3 @@ h2 {
   display: grid;
   justify-items: start;
 }
-
-.energy-price-modes {
-  display: inline-flex;
-  min-width: 0;
-  margin: 0;
-  padding: 0.125rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-}
-
-.energy-price-modes span {
-  display: block;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.energy-price-modes input:checked + span {
-  background: var(--color-surface-raised);
-  font-weight: 600;
-}
-
-.energy-price-modes input:focus-visible + span {
-  outline: 2px solid var(--color-focus);
-}
