@@ -51,5 +51,7 @@ serve client assets. Keep both apps accessible from the Home Assistant panel.
 
 [CI](.github/workflows/ci.yml) runs both apps' tests on every pull request. The
 helper also builds on amd64 and aarch64. The
-[image workflow](.github/workflows/image.yml) checks EMS image changes and
-publishes EMS releases to GHCR before updating the catalog version.
+[Elias EMS image workflow](.github/workflows/elias-ems-image.yml) checks preview
+image changes. The preview and
+[PV Curtailment image workflow](.github/workflows/elias-ems-helper-pv-curtail-image.yml)
+publish their respective releases to GHCR before updating the catalog version.

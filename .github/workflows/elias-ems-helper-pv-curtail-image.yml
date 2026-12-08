@@ -1,4 +1,4 @@
-name: PV helper image release
+name: Elias EMS PV Curtailment image
 
 on:
   release:
