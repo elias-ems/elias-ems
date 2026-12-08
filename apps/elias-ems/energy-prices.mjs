@@ -94,7 +94,7 @@ export function addRecordedPrices(forecast, history, now) {
   forecast.points = [...recorded.values()].sort((a, b) => a.start - b.start);
 }
 
-export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
+export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tariffs = {}) {
   const source = priceSources(sensors)[0];
   const calendar = calendarFor(zone);
   const timeZone = calendar.resolvedOptions().timeZone;
@@ -121,10 +121,13 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
     month: "short",
   });
   const orderedSlots = [...slots.values()].sort((a, b) => a.start - b.start);
-  const lastSlot = orderedSlots.at(-1);
-  const lastDay = lastSlot
-    ? Date.parse(`${calendar.format(lastSlot.start)}T00:00:00Z`)
-    : day;
+  const lastPrice = Math.max(
+    midnight(day, timeZone),
+    orderedSlots.at(-1)?.start ?? -Infinity,
+    ...(tariffs.import ?? []).map(({ end }) => end - 1),
+    ...(tariffs.export ?? []).map(({ end }) => end - 1),
+  );
+  const lastDay = Date.parse(`${calendar.format(lastPrice)}T00:00:00Z`);
   const lastWindow = Math.max(day, lastDay - dayMs);
   const dayKey = (date) => new Date(date).toISOString().slice(0, 10);
   const requested = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay ?? "")
@@ -161,6 +164,17 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay) {
     },
     previous: windowDay > day ? windowHref(windowDay - dayMs) : null,
     next: windowDay < lastWindow ? windowHref(windowDay + dayMs) : null,
+    tariffs: Object.fromEntries(
+      Object.entries(tariffs).map(([mode, rates]) => [
+        mode,
+        rates.filter((rate) => rate.start < end && rate.end > start).map((rate) => ({
+          ...rate,
+          start: Math.max(rate.start, start),
+          end: Math.min(rate.end, end),
+          label: time.format(Math.max(rate.start, start)),
+        })),
+      ]),
+    ),
     points: orderedSlots.filter(
       (slot) => slot.start >= start && slot.end <= end,
     ),

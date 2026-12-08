@@ -593,7 +593,6 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /€0\.19\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
-  assert.doesNotMatch(html, /Energy price type/);
   assert.equal((wide.match(/<rect /g) ?? []).length, 3);
 
   const script = html.match(/href="(\/assets\/entry\.client-[^"]+\.js)"/)?.[1];
@@ -659,19 +658,33 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.doesNotMatch(doctor, /knownUntil|secret-test-token|0\.12/);
 });
 
-test("evcc tariff preview and save are separate and only persist tariff inputs", async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), "ems-tariffs-test-"));
+test("evcc tariffs are charted independently of the Home Assistant market series", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "ems-live-tariffs-test-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const evcc = await startMockSupervisor((request, response) => {
+    assert.equal(request.headers.authorization, undefined);
+    const payload = {
+      "/api/state?jq=.currency": { result: "EUR" },
+      "/api/tariff/grid": {
+        rates: [{ start: "2026-03-30T12:00:00Z", end: "2026-03-30T13:00:00Z", value: 0.31, estimate: true }],
+      },
+      "/api/history/tariffs": [
+        { start: "2026-03-29T08:00:00Z", grid: 0.21, feedin: -0.02 },
+      ],
+    }[request.url];
+    response.writeHead(payload === undefined ? 404 : 200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(payload ?? {}));
+  }, t);
   const options = {
     dataDir,
     now: () => Date.parse("2026-03-29T10:00:00Z"),
-    checkDependencies: async (onPrices) => {
-      onPrices?.([{
+    checkDependencies: async (loadPrices) => {
+      loadPrices?.([{
         entity_id: "sensor.electricity_prices",
         attributes: {
           unit_of_measurement: "EUR/kWh",
           knownUntil: "2026-03-29T12:00:00Z",
-          prices: [{ startsAt: "2026-03-29T11:00:00Z", total: -0.02 }],
+          prices: [{ startsAt: "2026-03-29T11:00:00Z", total: 0.12 }],
         },
       }], "Europe/Brussels");
       return { supervisorAvailable: true, checks: [{ id: "evcc", name: "evcc", status: "ok" }] };
@@ -680,40 +693,27 @@ test("evcc tariff preview and save are separate and only persist tariff inputs",
   const base = await startMockSupervisor(createApp(options), t);
   const settings = new URL("/settings", base);
   const token = (await (await fetch(settings)).text()).match(/name="token" value="([^"]+)"/)[1];
-  const diagnostics = await (await fetch(new URL("/diagnostics", base))).text();
-  assert.match(diagnostics, /href="\/settings#evcc-tariffs"[^>]*>Import grid tariffs from evcc/);
-  const tariffYaml = `tariffs:
-  grid:
-    type: template
-    template: entsoe
-    token: provider-secret
-    charges: 0.05
-    tax: 0.06
-    formula: math.Max(price + charges, 0) * (1 + tax)
-  feedin:
-    type: fixed
-    price: 0.035
-`;
-  const post = (tariffAction, yaml = tariffYaml, formToken = token) => fetch(settings, {
+  const post = (evccUrl) => fetch(settings, {
     method: "POST",
-    body: new URLSearchParams({ token: formToken, tariffAction, tariffYaml: yaml }),
+    body: new URLSearchParams({ token, from: "evcc", evccUrl }),
   });
-  assert.equal((await post("preview")).status, 200);
-  assert.doesNotMatch(await (await fetch(base)).text(), /Energy price type/);
-  assert.equal((await post("save", tariffYaml, "bad-token")).status, 403);
-  assert.equal((await post("save", tariffYaml.replace("math.Max", "math.Pow"))).status, 400);
-  assert.equal((await post("save", tariffYaml.replace("tax: 0.06", "chargesZones: [{charges: 0.2}]"))).status, 400);
-  assert.equal((await post("save")).status, 200);
+  assert.equal((await post("file:///etc/passwd")).status, 400);
+  assert.equal((await post(evcc)).status, 200);
+
   const restarted = await startMockSupervisor(createApp(options), t);
+  const response = await fetch(new URL("/api/energy-forecast", restarted));
+  const forecast = await response.json();
+  assert.deepEqual(forecast.points.map(({ price }) => price), [0.12]);
+  assert.deepEqual(
+    forecast.tariffs.import.map(({ price, published }) => [price, published]),
+    [[0.21, true], [0.31, false]],
+  );
+  assert.deepEqual(forecast.tariffs.export.map(({ price }) => price), [-0.02]);
+  assert.equal(forecast.mobile.next, "?forecast=2026-03-30");
   const home = await (await fetch(restarted)).text();
   assert.match(home, /Energy price type/);
-  assert.doesNotMatch(home, /provider-secret/);
-  const forecast = await (await fetch(new URL("/api/energy-forecast", restarted))).json();
-  assert.equal(forecast.tariffs, true);
-  assert.deepEqual(
-    forecast.points.map(({ price, importPrice, exportPrice }) => [price, importPrice, exportPrice]),
-    [[-0.02, 0.0318, 0.035]],
-  );
-  assert.equal((await post("remove")).status, 200);
-  assert.doesNotMatch(await (await fetch(base)).text(), /Energy price type/);
+  assert.equal((await post("")).status, 200);
+  const cleared = await (await fetch(new URL("/api/energy-forecast", restarted))).json();
+  assert.deepEqual(cleared.tariffs, {});
+  assert.deepEqual(cleared.points.map(({ price }) => price), [0.12]);
 });

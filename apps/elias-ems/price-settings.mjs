@@ -14,7 +14,7 @@ export function priceSettings(
   dataDir = process.env.ELIAS_EMS_DATA_DIR ?? "/data/elias-ems",
 ) {
   const file = join(dataDir, "price-settings.json");
-  const tariffsFile = join(dataDir, "tariff-settings.json");
+  const evccFile = join(dataDir, "evcc-settings.json");
   async function writeSettings(destination, settings) {
     await mkdir(dataDir, { recursive: true });
     const temporary = `${destination}.${randomUUID()}.tmp`;
@@ -57,16 +57,17 @@ export function priceSettings(
     save(entityId) {
       return writeSettings(file, { entityId });
     },
-    async readTariffs() {
+    async readEvccAddress() {
       try {
-        return JSON.parse(await readFile(tariffsFile, "utf8"));
+        const { address } = JSON.parse(await readFile(evccFile, "utf8"));
+        return typeof address === "string" ? address : "";
       } catch (error) {
-        if (error.code === "ENOENT") return null;
+        if (error.code === "ENOENT") return "";
         throw error;
       }
     },
-    saveTariffs(tariffs) {
-      return writeSettings(tariffsFile, tariffs);
+    saveEvccAddress(address) {
+      return writeSettings(evccFile, { address });
     },
   };
 }

@@ -42,7 +42,6 @@ export function DoctorCard({
   candidates,
   entityId,
   formToken,
-  tariffs,
   diagnostics = false,
 }) {
   const settingsHref = useHref("/settings");
@@ -107,9 +106,7 @@ export function DoctorCard({
                 )}
                 {check.id === "evcc" && check.status === "ok" && (
                   <p className="doctor-item-detail">
-                    <Link to="/settings#evcc-tariffs">
-                      {tariffs ? "Review imported tariffs" : "Import grid tariffs from evcc"}
-                    </Link>
+                    <Link to="/settings#evcc-url">Set up evcc tariff prices</Link>
                   </p>
                 )}
                 {check.id === suggestionCheckId &&
