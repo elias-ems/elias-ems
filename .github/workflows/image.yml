@@ -17,6 +17,7 @@ on:
   pull_request:
     paths:
       - "apps/elias-ems/**"
+      - "apps/helper-pv-curtail/app/shared/**"
       - ".github/workflows/image.yml"
   workflow_dispatch:
     inputs:
@@ -123,7 +124,7 @@ jobs:
         uses: home-assistant/builder/actions/build-image@2026.06.0
         with:
           arch: ${{ matrix.arch }}
-          context: apps/elias-ems
+          context: .
           file: apps/elias-ems/Dockerfile
           image: ${{ matrix.image }}
           image-tags: |

@@ -10,6 +10,7 @@ import {
 } from "../../lib/prices";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
+import { SaveButton } from "../../shared/SaveButton";
 import {
   errorStyle,
   fieldStyle,
@@ -156,13 +157,11 @@ export default function PricesSection({
         actions={(changed) =>
           (changed || isSaving) && (
             <div>
-              <button
+              <SaveButton
                 className="primary-button"
-                type="submit"
-                disabled={isSaving}
-              >
-                {isSaving ? "Saving…" : "Save prices"}
-              </button>
+                saving={isSaving}
+                label="Save prices"
+              />
             </div>
           )
         }

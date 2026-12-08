@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Form, useNavigation } from "react-router";
+import { SaveButton } from "../../shared/SaveButton";
 import { formStyle, hintStyle, linkButtonStyle, rowStyle } from "../form";
 import TrackedSettingsForm from "./TrackedSettingsForm";
 
@@ -72,13 +73,10 @@ export default function EditableList<
                   actions={(changed) => (
                     <div style={{ display: "flex", gap: "0.5rem" }}>
                       {(changed || savingId === record.id) && (
-                        <button
+                        <SaveButton
                           className="primary-button"
-                          type="submit"
-                          disabled={savingId === record.id}
-                        >
-                          {savingId === record.id ? "Saving…" : "Save"}
-                        </button>
+                          saving={savingId === record.id}
+                        />
                       )}
                       <button type="button" onClick={() => onEdit(null)}>
                         Cancel

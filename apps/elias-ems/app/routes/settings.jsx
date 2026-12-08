@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { data, useFetcher } from "react-router";
+import { SaveButton } from "../../../helper-pv-curtail/app/shared/SaveButton";
 import { DoctorCard } from "../doctor-card.jsx";
 import { previewContext } from "../preview.server.js";
 
@@ -87,9 +88,7 @@ function PriceSettings({ savedValue, formToken, evcc = false }) {
         </p>
         <input type="hidden" name="token" value={formToken} />
         <input type="hidden" name="from" value={evcc ? "evcc" : "editor"} />
-        <button type="submit" hidden={!saving && !dirty} disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </button>
+        <SaveButton saving={saving} hidden={!saving && !dirty} />
         <p className="doctor-item-detail" role="status">
           {status && (status.message ?? "Saved")}
         </p>

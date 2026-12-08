@@ -13,6 +13,7 @@ import {
 } from "../../lib/curtailment";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
+import { SaveButton } from "../../shared/SaveButton";
 import AppPageLink from "../AppPageLink";
 import EntityAutocomplete from "../EntityAutocomplete";
 import Field from "../Field";
@@ -83,13 +84,11 @@ export default function CurtailmentSection({
           <>
             {(changed || isSaving) && (
               <div className="settings-save settings-save-dirty">
-                <button
+                <SaveButton
                   className="primary-button"
-                  type="submit"
-                  disabled={isSaving}
-                >
-                  {isSaving ? "Saving…" : "Save PV curtailment"}
-                </button>
+                  saving={isSaving}
+                  label="Save PV curtailment"
+                />
                 {!isSaving && <span style={hintStyle}>Unsaved changes</span>}
               </div>
             )}

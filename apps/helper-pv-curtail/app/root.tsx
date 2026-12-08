@@ -1,18 +1,12 @@
 import type { ReactNode } from "react";
-import {
-  isRouteErrorResponse,
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-} from "react-router";
+import { isRouteErrorResponse, Meta, Outlet } from "react-router";
 import "./app.css";
 import type { Route } from "./+types/root";
+import brandLogo from "./assets/elias-ems-dark.svg?inline";
 import brandIcon from "./assets/elias-ems-icon.svg?inline";
-import AppHeader from "./components/AppHeader";
-import { IngressNavigation } from "./components/AppPageLink";
+import AppPageLink, { IngressNavigation } from "./components/AppPageLink";
 import { hintStyle } from "./components/form";
+import { AppDocument, AppHeader } from "./shared/AppShell";
 
 /**
  * The document every page is rendered into — including the error page below.
@@ -25,28 +19,20 @@ import { hintStyle } from "./components/form";
  */
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* Duplicates the `color-scheme` in app.css on purpose: this one is
-            parsed before the stylesheet loads, so the very first paint of the
-            page canvas already matches the theme instead of flashing white. */}
-        <meta name="color-scheme" content="light dark" />
-        <title>Elias-ems PV Curtailment</title>
-        <link rel="icon" type="image/svg+xml" href={brandIcon} />
-        <Meta />
-        <Links />
-      </head>
-      <body>
-        <IngressNavigation>
-          <AppHeader />
-          {children}
-        </IngressNavigation>
-        <ScrollRestoration />
-        <Scripts />
-      </body>
-    </html>
+    <AppDocument
+      icon={brandIcon}
+      head={
+        <>
+          <title>Elias-ems PV Curtailment</title>
+          <Meta />
+        </>
+      }
+    >
+      <IngressNavigation>
+        <AppHeader logo={brandLogo} PageLink={AppPageLink} />
+        {children}
+      </IngressNavigation>
+    </AppDocument>
   );
 }
 

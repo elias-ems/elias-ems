@@ -18,8 +18,12 @@ Run the Elias EMS route tests from the root:
 ```sh
 npm --prefix apps/elias-ems ci
 npm --prefix apps/elias-ems test
-docker build apps/elias-ems
+docker build -f apps/elias-ems/Dockerfile .
 ```
+
+Shared UI lives in `apps/helper-pv-curtail/app/shared/` so Supervisor can build
+the helper from its own directory. The preview image uses the repository root
+as its build context to include that source.
 
 Run the helper checks from `apps/helper-pv-curtail/`:
 
