@@ -25,6 +25,8 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: apps/elias-ems/package-lock.json
+      - name: Check the PV helper's vendored UI
+        run: diff -r libs/ui apps/helper-pv-curtail/vendor/ui
       - run: npm --prefix apps/elias-ems ci
       - run: npm --prefix apps/elias-ems test
 

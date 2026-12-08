@@ -17,7 +17,7 @@ on:
   pull_request:
     paths:
       - "apps/elias-ems/**"
-      - "apps/helper-pv-curtail/app/shared/**"
+      - "libs/ui/**"
       - ".github/workflows/image.yml"
   workflow_dispatch:
     inputs:

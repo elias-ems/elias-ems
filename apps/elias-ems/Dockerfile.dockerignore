@@ -6,7 +6,6 @@ apps/elias-ems/node_modules
 apps/elias-ems/.react-router
 apps/elias-ems/build
 apps/elias-ems/*.test.mjs
-!apps/helper-pv-curtail/
-!apps/helper-pv-curtail/app/
-!apps/helper-pv-curtail/app/shared/
-!apps/helper-pv-curtail/app/shared/**
+!libs/
+!libs/ui/
+!libs/ui/**

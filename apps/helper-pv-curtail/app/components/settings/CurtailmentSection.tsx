@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useNavigation } from "react-router";
+import { SaveButton } from "../../../vendor/ui/SaveButton";
 import type { CurtailmentConfig } from "../../lib/curtailment";
 import {
   bandFieldName,
@@ -13,7 +14,6 @@ import {
 } from "../../lib/curtailment";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
-import { SaveButton } from "../../shared/SaveButton";
 import AppPageLink from "../AppPageLink";
 import EntityAutocomplete from "../EntityAutocomplete";
 import Field from "../Field";

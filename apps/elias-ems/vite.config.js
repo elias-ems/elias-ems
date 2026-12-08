@@ -8,7 +8,7 @@ export default defineConfig({
   },
   server: {
     fs: {
-      allow: [".", "../helper-pv-curtail/app/shared"],
+      allow: [".", "../../libs/ui"],
     },
   },
   experimental: {
