@@ -1,4 +1,6 @@
-FROM node:24-alpine AS build
+FROM node:26.12.0-alpine AS base
+
+FROM base AS build
 WORKDIR /src/apps/elias-ems
 COPY apps/elias-ems/package*.json ./
 RUN npm ci
@@ -6,7 +8,7 @@ COPY apps/elias-ems/ ./
 COPY libs/ui/ /src/libs/ui/
 RUN npm run build
 
-FROM node:24-alpine
+FROM base
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 WORKDIR /app
 RUN apk add --no-cache su-exec
