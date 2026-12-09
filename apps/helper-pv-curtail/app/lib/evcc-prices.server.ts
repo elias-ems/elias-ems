@@ -1,20 +1,17 @@
-import { forecastWindow } from "./forecast-window.server";
 import {
-  PRICE_SLOT_MS,
-  priceInstant,
-  readHaPriceTimeZone,
-} from "./ha-prices.server";
-
-export type EvccRate = {
-  start: number;
-  end: number;
-  price: number;
-  estimate: boolean;
-};
+  type EvccResponse,
+  evccCurrency,
+  fetchEvccJson,
+  mergeEvccHistory,
+  parseEvccRates,
+} from "../../../../libs/energy-prices/evcc.mjs";
+import type { PriceInterval } from "../../../../libs/energy-prices/intervals.mjs";
+import { forecastWindow } from "./forecast-window.server";
+import { readHaPriceTimeZone } from "./ha-prices.server";
 
 type Tariff = {
-  current: EvccRate[];
-  chart: EvccRate[];
+  current: PriceInterval[];
+  chart: PriceInterval[];
   issue: string | null;
 };
 
@@ -35,7 +32,7 @@ let cache:
       address: string;
       snapshot?: Snapshot;
       pending?: Promise<void>;
-      history?: { from: number; refreshAt: number; response: JsonResult };
+      history?: { from: number; refreshAt: number; response: EvccResponse };
     }
   | undefined;
 
@@ -47,92 +44,19 @@ export function forgetEvccPrices(): void {
   cache = undefined;
 }
 
-type JsonResult = { ok: true; value: unknown } | { ok: false; status?: number };
-
-async function get(
-  address: string,
-  path: string,
-  signal: AbortSignal,
-): Promise<JsonResult> {
-  try {
-    const response = await fetch(`${address}/api/${path}`, {
-      redirect: "error",
-      signal,
-    });
-    return response.ok
-      ? { ok: true, value: await response.json() }
-      : { ok: false, status: response.status };
-  } catch {
-    return { ok: false };
-  }
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object"
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function readRates(response: JsonResult, label: string): Tariff {
+function readRates(response: EvccResponse, label: string): Tariff {
   let issue = null;
-  let current: EvccRate[] = [];
+  let current: PriceInterval[] = [];
   if (!response.ok) {
     issue =
       response.status === 404
         ? `EVCC has no ${label} tariff configured.`
         : `Could not read the EVCC ${label} tariff${response.status ? ` (HTTP ${response.status})` : ""}.`;
   } else {
-    const { rates } = record(response.value);
-    current = Array.isArray(rates)
-      ? rates
-          .flatMap((item) => {
-            const row = record(item);
-            const start = priceInstant(row.start);
-            const end = priceInstant(row.end);
-            if (
-              !(end > start) ||
-              typeof row.value !== "number" ||
-              !Number.isFinite(row.value) ||
-              (row.estimate !== undefined && typeof row.estimate !== "boolean")
-            )
-              return [];
-            return [
-              { start, end, price: row.value, estimate: row.estimate === true },
-            ];
-          })
-          .sort((a, b) => a.start - b.start)
-      : [];
+    current = parseEvccRates(response.value);
     if (!current.length) issue = `EVCC returned no usable ${label} rates.`;
   }
   return { current, chart: current, issue };
-}
-
-function addHistory(
-  tariff: Tariff,
-  response: JsonResult,
-  key: "grid" | "feedin",
-  from: number,
-  now: number,
-): void {
-  if (!response.ok || !Array.isArray(response.value)) return;
-  const history = new Map<number, EvccRate>();
-  for (const item of response.value) {
-    const row = record(item);
-    const start = priceInstant(row.start);
-    const end = start + PRICE_SLOT_MS;
-    const price = row[key];
-    if (
-      !(start >= from && end <= now) ||
-      typeof price !== "number" ||
-      !Number.isFinite(price) ||
-      tariff.current.some((rate) => rate.start < end && rate.end > start)
-    )
-      continue;
-    history.set(start, { start, end, price, estimate: false });
-  }
-  tariff.chart = [...history.values(), ...tariff.current].sort(
-    (a, b) => a.start - b.start,
-  );
 }
 
 export async function refreshEvccPrices(
@@ -150,16 +74,13 @@ export async function refreshEvccPrices(
     const signal = AbortSignal.timeout(REQUEST_MS);
     const [timeZone, state, grid, feedin] = await Promise.all([
       entry.snapshot?.timeZone ?? readHaPriceTimeZone(),
-      get(address, "state?jq=.currency", signal),
-      get(address, "tariff/grid", signal),
-      get(address, "tariff/feedin", signal),
+      fetchEvccJson(address, "state?jq=.currency", signal),
+      fetchEvccJson(address, "tariff/grid", signal),
+      fetchEvccJson(address, "tariff/feedin", signal),
     ]);
     const zone = timeZone ?? defaultZone;
     const { start } = forecastWindow(now, zone);
-    const result = state.ok
-      ? (record(state.value).result ?? state.value)
-      : null;
-    const currency = record(result).currency ?? result;
+    const currency = state.ok ? evccCurrency(state.value) : null;
     const issue = !state.ok
       ? `Could not read EVCC currency${state.status ? ` (HTTP ${state.status})` : ""}. Check the EVCC URL and connection.`
       : currency !== "EUR"
@@ -178,7 +99,7 @@ export async function refreshEvccPrices(
         entry.history = {
           from: start,
           refreshAt: now + HISTORY_REFRESH_MS,
-          response: await get(
+          response: await fetchEvccJson(
             address,
             `history/tariffs?${query}`,
             AbortSignal.timeout(REQUEST_MS),
@@ -186,8 +107,22 @@ export async function refreshEvccPrices(
         };
       }
       const history = entry.history.response;
-      addHistory(gridTariff, history, "grid", start, now);
-      addHistory(exportTariff, history, "feedin", start, now);
+      if (history.ok) {
+        gridTariff.chart = mergeEvccHistory(
+          gridTariff.current,
+          history.value,
+          "grid",
+          start,
+          now,
+        );
+        exportTariff.chart = mergeEvccHistory(
+          exportTariff.current,
+          history.value,
+          "feedin",
+          start,
+          now,
+        );
+      }
     }
     entry.snapshot = {
       import: gridTariff,

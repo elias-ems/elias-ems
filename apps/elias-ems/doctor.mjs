@@ -1,3 +1,4 @@
+import { epexHistoryPath } from "../../libs/energy-prices/epex.mjs";
 import { energyCommand, epexRegistryIds } from "./price-settings.mjs";
 
 const DEFAULT_SUPERVISOR_URL = "http://supervisor";
@@ -250,15 +251,9 @@ async function checkEpexPredictor({
       (entity) => entity?.entity_id === configuredSensor,
     );
     const readHistory = async (id, from, to) => {
-      const query = new URLSearchParams({
-        filter_entity_id: id,
-        end_time: new Date(to).toISOString(),
-        significant_changes_only: "0",
-        skip_initial_state: "1",
-      });
       const result = await fetchJson(
         fetchImpl,
-        `${supervisorUrl}/core/api/history/period/${new Date(from).toISOString()}?${query}`,
+        `${supervisorUrl}/core/api${epexHistoryPath(id, from, to)}`,
         token,
         timeoutMs,
         "Home Assistant price history",

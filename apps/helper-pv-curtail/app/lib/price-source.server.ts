@@ -1,3 +1,9 @@
+import { parseEpexPrices } from "../../../../libs/energy-prices/epex.mjs";
+import {
+  QUARTER_HOUR_MS as PRICE_SLOT_MS,
+  priceInstant,
+  record,
+} from "../../../../libs/energy-prices/intervals.mjs";
 import { appendDiagnostic } from "./diagnostics.server";
 import {
   evccPrices,
@@ -9,8 +15,6 @@ import { formatMoney } from "./formatters";
 import { liveStates, onHaChange } from "./ha-live.server";
 import {
   isEpexPriceSensor,
-  PRICE_SLOT_MS,
-  priceInstant,
   readHaPriceHistory,
   readHaPriceTimeZone,
 } from "./ha-prices.server";
@@ -23,6 +27,7 @@ import {
   type PriceSourceSummary,
   parsePriceFormulas,
   priceSlot,
+  toMarketSlot,
 } from "./prices";
 import { readPriceConfig } from "./prices.server";
 import { readStates } from "./states.server";
@@ -57,43 +62,18 @@ const cache = new Map<string, Cache>();
 let refreshConfig: PriceConfig | undefined;
 let notifyRefresh: (() => void) | undefined;
 
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object"
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 function parsePredictorPrices(prediction: unknown) {
-  const { prices, knownUntil } = record(prediction);
-  const cutoff = priceInstant(knownUntil);
-  if (!Array.isArray(prices) || !Number.isFinite(cutoff)) {
+  const parsed = parseEpexPrices(prediction);
+  if (!parsed || !Number.isFinite(parsed.cutoff)) {
     throw new Error(
       "EPEX Predictor returned invalid prices or an invalid knownUntil timestamp.",
     );
   }
-
-  const forecast = new Map<number, PriceSlot>();
-  for (const row of prices) {
-    const { startsAt, total } = record(row);
-    const start = priceInstant(startsAt);
-    if (
-      start % PRICE_SLOT_MS !== 0 ||
-      typeof total !== "number" ||
-      !Number.isFinite(total)
-    )
-      continue;
-    forecast.set(start, {
-      start: new Date(start).toISOString(),
-      end: new Date(start + PRICE_SLOT_MS).toISOString(),
-      spotPerKwh: total,
-    });
-  }
-
   return {
-    cutoff,
-    forecast: [...forecast.values()].sort((a, b) =>
-      a.start.localeCompare(b.start),
-    ),
+    cutoff: parsed.cutoff,
+    forecast: parsed.intervals
+      .filter(({ start }) => start % PRICE_SLOT_MS === 0)
+      .map(toMarketSlot),
   };
 }
 
@@ -292,7 +272,7 @@ export function cachedPrices(
         ),
       snapshot.expiresAt > now ? snapshot.expiresAt : Infinity,
     );
-    if (snapshot && now < snapshot.expiresAt && rate && !rate.estimate) {
+    if (snapshot && now < snapshot.expiresAt && rate?.published) {
       const imported = snapshot.import.current.filter(
         (rate) => rate.start <= now && now < rate.end,
       );
@@ -300,7 +280,7 @@ export function cachedPrices(
         now: {
           spotPerKwh: null,
           consumptionPerKwh:
-            imported.length === 1 && !imported[0].estimate
+            imported.length === 1 && imported[0].published
               ? imported[0].price
               : null,
           productionPerKwh: rate.price,
@@ -321,7 +301,7 @@ export function cachedPrices(
             ? "EVCC feed-in tariffs are stale."
             : matches.length > 1
               ? "EVCC returned overlapping feed-in rates."
-              : rate?.estimate
+              : rate && !rate.published
                 ? "The current EVCC feed-in tariff is an estimate."
                 : "No EVCC feed-in rate covers the current interval."),
     };
@@ -606,14 +586,14 @@ function tariffSeries(
   formatter: Intl.DateTimeFormat,
 ) {
   return {
-    points: (tariff?.chart ?? []).flatMap(({ start, end, price, estimate }) =>
+    points: (tariff?.chart ?? []).flatMap(({ start, end, price, published }) =>
       start < window.end && end > window.start
         ? [
             {
               start: Math.max(start, window.start),
               end: Math.min(end, window.end),
               price,
-              verified: !estimate,
+              verified: published,
               label: formatter.format(Math.max(start, window.start)),
             },
           ]

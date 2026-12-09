@@ -1,30 +1,22 @@
 import {
+  hasEpexPrices,
+  parseRecordedEpexPrices,
+} from "../../../../libs/energy-prices/epex.mjs";
+import { priceInstant } from "../../../../libs/energy-prices/intervals.mjs";
+import {
   fetchHaConfig,
   fetchHaHistory,
   fetchHaStates,
   type HaState,
 } from "./ha.server";
 import { readHaEntityRegistry } from "./ha-live.server";
-import { isPriceEntityId, type PriceSlot } from "./prices";
-
-export const PRICE_SLOT_MS = 15 * 60_000;
-
-export function priceInstant(value: unknown): number {
-  return typeof value === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    ? Date.parse(value)
-    : Number.NaN;
-}
+import { isPriceEntityId, type PriceSlot, toMarketSlot } from "./prices";
 
 export function isEpexPriceSensor(
   state: HaState | null,
 ): state is HaState & { attributes: { prices: unknown[] } } {
   return Boolean(
-    state &&
-      isPriceEntityId(state.entity_id) &&
-      state.state !== "unknown" &&
-      state.state !== "unavailable" &&
-      state.attributes?.unit_of_measurement === "EUR/kWh" &&
-      Array.isArray(state.attributes.prices),
+    state && isPriceEntityId(state.entity_id) && hasEpexPrices(state),
   );
 }
 
@@ -107,30 +99,5 @@ export async function readHaPriceHistory(
 ): Promise<PriceSlot[]> {
   if (from >= now) return [];
   const rows = await fetchHaHistory(entityId, from, now).catch(() => []);
-  const recorded = new Map<number, { slot: PriceSlot; updated: number }>();
-  for (const row of rows) {
-    const updated = priceInstant(row?.last_updated ?? row?.last_changed);
-    const start = Math.floor(updated / PRICE_SLOT_MS) * PRICE_SLOT_MS;
-    const end = start + PRICE_SLOT_MS;
-    const price =
-      typeof row?.state === "string" && row.state.trim()
-        ? Number(row.state)
-        : NaN;
-    if (
-      !Number.isFinite(price) ||
-      !(start >= from && end <= now) ||
-      !(start <= priceInstant(row.attributes?.knownUntil)) ||
-      updated < (recorded.get(start)?.updated ?? 0)
-    )
-      continue;
-    recorded.set(start, {
-      updated,
-      slot: {
-        start: new Date(start).toISOString(),
-        end: new Date(end).toISOString(),
-        spotPerKwh: price,
-      },
-    });
-  }
-  return [...recorded.values()].map(({ slot }) => slot);
+  return parseRecordedEpexPrices(rows, from, now).map(toMarketSlot);
 }

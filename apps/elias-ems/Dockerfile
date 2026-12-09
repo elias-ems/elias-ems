@@ -6,6 +6,7 @@ COPY apps/elias-ems/package*.json ./
 RUN npm ci
 COPY apps/elias-ems/ ./
 COPY libs/ui/ /src/libs/ui/
+COPY libs/energy-prices/ /src/libs/energy-prices/
 RUN npm run build
 
 FROM base

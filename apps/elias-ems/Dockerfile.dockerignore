@@ -9,3 +9,5 @@ apps/elias-ems/*.test.mjs
 !libs/
 !libs/ui/
 !libs/ui/**
+!libs/energy-prices/
+!libs/energy-prices/**

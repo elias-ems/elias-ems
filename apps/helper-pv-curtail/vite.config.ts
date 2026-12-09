@@ -10,7 +10,7 @@ export default defineConfig({
   },
   server: {
     fs: {
-      allow: [".", "../../libs/ui"],
+      allow: [".", "../../libs/ui", "../../libs/energy-prices"],
     },
   },
   experimental: {
