@@ -662,15 +662,17 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
 test("evcc tariffs are charted independently of the Home Assistant market series", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "ems-live-tariffs-test-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
+  let hasImport = true;
+  let hasMarket = true;
   const evcc = await startMockSupervisor((request, response) => {
     assert.equal(request.headers.authorization, undefined);
     const payload = {
       "/api/state?jq=.currency": { result: "EUR" },
       "/api/tariff/grid": {
-        rates: [{ start: "2026-03-30T12:00:00Z", end: "2026-03-30T13:00:00Z", value: 0.31, estimate: true }],
+        rates: hasImport ? [{ start: "2026-03-30T12:00:00Z", end: "2026-03-30T13:00:00Z", value: 0.31, estimate: true }] : [],
       },
       "/api/history/tariffs": [
-        { start: "2026-03-29T08:00:00Z", grid: 0.21, feedin: -0.02 },
+        { start: "2026-03-29T08:00:00Z", grid: hasImport ? 0.21 : null, feedin: -0.02 },
       ],
     }[request.url];
     response.writeHead(payload === undefined ? 404 : 200, { "Content-Type": "application/json" });
@@ -680,14 +682,14 @@ test("evcc tariffs are charted independently of the Home Assistant market series
     dataDir,
     now: () => Date.parse("2026-03-29T10:00:00Z"),
     checkDependencies: async (loadPrices) => {
-      loadPrices?.([{
+      loadPrices?.(hasMarket ? [{
         entity_id: "sensor.electricity_prices",
         attributes: {
           unit_of_measurement: "EUR/kWh",
           knownUntil: "2026-03-29T12:00:00Z",
           prices: [{ startsAt: "2026-03-29T11:00:00Z", total: 0.12 }],
         },
-      }], "Europe/Brussels");
+      }] : [], "Europe/Brussels");
       return { supervisorAvailable: true, checks: [{ id: "evcc", name: "evcc", status: "ok" }] };
     },
   };
@@ -719,6 +721,14 @@ test("evcc tariffs are charted independently of the Home Assistant market series
   assert.equal(forecast.mobile.next, "?forecast=2026-03-30");
   const home = await (await fetch(restarted)).text();
   assert.match(home, /Energy price type/);
+  assert.match(home, /<input[^>]*checked=""[^>]*value="market"/);
+  hasMarket = false;
+  const importDefault = await (await fetch(restarted)).text();
+  assert.match(importDefault, /<input[^>]*checked=""[^>]*value="import"/);
+  hasImport = false;
+  const exportDefault = await (await fetch(restarted)).text();
+  assert.match(exportDefault, /<input[^>]*checked=""[^>]*value="export"/);
+  hasMarket = true;
   assert.equal((await post("")).status, 200);
   const cleared = await (await fetch(new URL("/api/energy-forecast", restarted))).json();
   assert.equal(cleared.evccConfigured, false);

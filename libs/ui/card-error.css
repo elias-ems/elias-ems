@@ -1,10 +1,30 @@
 .card-error {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4375rem;
   margin: 0 0 0.5rem;
-  color: var(--color-text);
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.375rem;
+  background: light-dark(#fff2d6, #483b27);
+  color: light-dark(#624209, #ffe2a0);
   font-size: 0.875rem;
   line-height: 1.4;
 }
 
 .card-error a {
-  color: var(--color-link);
+  color: inherit;
+  text-decoration: underline;
+}
+
+.card-error-icon {
+  display: inline-grid;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.75em;
+  line-height: 1;
+  font-weight: 600;
 }

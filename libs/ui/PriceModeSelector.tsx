@@ -2,8 +2,8 @@ import { useId } from "react";
 import "./price-mode-selector.css";
 
 export const priceModes = {
-  import: "Import",
   market: "Market",
+  import: "Import",
   export: "Export",
 } as const;
 

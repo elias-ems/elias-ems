@@ -50,14 +50,12 @@ export function EnergyPrices({ forecast: initialForecast }) {
   const [loadedWindow, setLoadedWindow] = useState(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [preferredMode, setPreferredMode] = useState("market");
+  const [preferredMode, setPreferredMode] = useState(null);
   const forecast =
     state?.energyWindow && loadedWindow?.search === search
       ? loadedWindow.forecast
       : initialForecast;
   const { mobile, energy, timeZone } = forecast;
-  const mode = preferredMode;
-  const points = mode === "market" ? forecast.points : (forecast.tariffs[mode] ?? []);
 
   useEffect(() => {
     try {
@@ -167,8 +165,8 @@ export function EnergyPrices({ forecast: initialForecast }) {
         <div data-price-views ref={views} aria-busy={loading || undefined}>
           <PriceView
             key={`wide-${key}`}
-            forecast={{ ...forecast, points }}
-            mode={mode}
+            forecast={forecast}
+            preferredMode={preferredMode}
             view="wide"
             onNavigate={changeWindow}
             onModeChange={changePriceMode}
@@ -179,17 +177,8 @@ export function EnergyPrices({ forecast: initialForecast }) {
             onModeChange={changePriceMode}
             forecast={{
               ...mobile,
-              points: points
-                .filter((point) => point.start < mobile.end && point.end > mobile.start)
-                .map((point) => {
-                  const start = Math.max(point.start, mobile.start);
-                  return {
-                    ...point,
-                    start,
-                    end: Math.min(point.end, mobile.end),
-                    label: start === point.start ? point.label : priceClock(timeZone).format(start),
-                  };
-                }),
+              points: forecast.points,
+              tariffs: forecast.tariffs,
               energy,
               timeZone,
               evccConfigured: forecast.evccConfigured,
@@ -202,7 +191,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
                   : null),
             }}
             view="mobile"
-            mode={mode}
+            preferredMode={preferredMode}
           />
         </div>
       </div>
@@ -210,7 +199,20 @@ export function EnergyPrices({ forecast: initialForecast }) {
   );
 }
 
-function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
+function PriceView({ forecast, view, onNavigate, preferredMode, onModeChange }) {
+  const { start, end, timeZone, tariffs } = forecast;
+  const overlaps = (point) => point.start < end && point.end > start;
+  const allPrices = { ...tariffs, market: forecast.points };
+  const eligibleModes = forecast.evccConfigured ? Object.keys(priceModes) : ["market"];
+  const mode = preferredMode ?? eligibleModes.find((mode) => allPrices[mode]?.some(overlaps)) ?? "market";
+  const points = (allPrices[mode] ?? [])
+    .filter(overlaps)
+    .map((point) => ({
+      ...point,
+      start: Math.max(point.start, start),
+      end: Math.min(point.end, end),
+      label: point.start < start ? priceClock(timeZone).format(start) : point.label,
+    }));
   const title = forecast.days.join(" and ");
   const hours = chartHours(forecast.energy, forecast.start, forecast.end);
   const unavailableTariffsReason = forecast.evccConfigured
@@ -242,7 +244,7 @@ function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
           />
         </nav>
       </div>
-      {!forecast.points.length && (
+      {!points.length && (
         <CardError>
           {missingEvcc ? (
             <>
@@ -254,8 +256,8 @@ function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
           )}
         </CardError>
       )}
-      {forecast.points.length || hours.length ? (
-        <Chart key={mode} {...forecast} title={title} hours={hours} view={view} mode={mode} />
+      {points.length || hours.length ? (
+        <Chart key={mode} {...forecast} points={points} title={title} hours={hours} view={view} mode={mode} />
       ) : null}
     </div>
   );
