@@ -11,7 +11,9 @@ See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md),
 ## Development
 
 `mise install` installs the versions pinned in `mise.toml`.
-The app images run on Node 24. Keep the helper's `@types/node` on that major.
+Keep the release images aligned with the Node version in `mise.toml` and the
+helper's `@types/node` on the same major. The PV helper's 0.1.30 source build
+uses Node 24.
 
 Run the Elias EMS route tests from the root:
 
