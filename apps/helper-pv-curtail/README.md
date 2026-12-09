@@ -87,7 +87,7 @@ data together.
 
 ## Development
 
-Use the Node version in `.node-version` and run these commands from `apps/helper-pv-curtail/`.
+Use the Node version in `mise.toml` and run these commands from `apps/helper-pv-curtail/`.
 
 ```sh
 npm ci

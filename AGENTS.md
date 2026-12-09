@@ -10,7 +10,7 @@ See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md),
 
 ## Development
 
-`mise install` installs the versions pinned in `.node-version` and `mise.toml`.
+`mise install` installs the versions pinned in `mise.toml`.
 The app images run on Node 24. Keep the helper's `@types/node` on that major.
 
 Run the Elias EMS route tests from the root:
