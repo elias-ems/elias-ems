@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { data, useFetcher } from "react-router";
-import { SaveButton } from "../../../../libs/ui/SaveButton";
+import { SaveButton } from "@ui/SaveButton";
 import { DoctorCard } from "../doctor-card.jsx";
 import { previewContext } from "../preview.server.js";
 
