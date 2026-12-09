@@ -23,19 +23,19 @@ export default function ForecastChart({
   failing?: boolean;
   storageKey?: string;
 }) {
-  const [priceType, setPriceType] = useState<PriceMode>("market");
+  const [preferredMode, setPreferredMode] = useState<PriceMode | null>(null);
   useEffect(() => {
     if (!storageKey) return;
     try {
       const saved = localStorage.getItem(storageKey);
-      if (isPriceType(saved)) setPriceType(saved);
+      if (isPriceType(saved)) setPreferredMode(saved);
     } catch {
       // Storage may be blocked in an embedded Home Assistant panel.
     }
   }, [storageKey]);
 
   function choosePriceType(value: PriceMode) {
-    setPriceType(value);
+    setPreferredMode(value);
     if (!storageKey) return;
     try {
       localStorage.setItem(storageKey, value);
@@ -44,11 +44,25 @@ export default function ForecastChart({
     }
   }
 
-  const { points, window, issue } = forecast;
-  const bars = points.flatMap((point) => {
-    const price = point[priceType];
-    return price === null ? [] : [{ ...point, price }];
-  });
+  const { points, window } = forecast;
+  const priceType =
+    preferredMode ??
+    (points.length
+      ? "market"
+      : forecast.tariffs?.export.points.length
+        ? "export"
+        : forecast.tariffs?.import.points.length
+          ? "import"
+          : "market");
+  const tariff =
+    priceType === "market" ? undefined : forecast.tariffs?.[priceType];
+  const issue = tariff ? tariff.issue : forecast.issue;
+  const bars =
+    tariff?.points ??
+    points.flatMap((point) => {
+      const price = point[priceType];
+      return price === null ? [] : [{ ...point, price }];
+    });
   const prices = bars.map(({ price }) => price);
   const low = Math.min(0, ...prices);
   const high = Math.max(0, ...prices);
@@ -76,6 +90,12 @@ export default function ForecastChart({
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <PriceModeSelector mode={priceType} onChange={choosePriceType} />
       </div>
+      {tariff && forecast.control?.source !== "EVCC feed-in tariff" && (
+        <p style={hintStyle}>
+          EVCC tariff preview. Select EVCC feed-in tariff in Settings to use it
+          for curtailment.
+        </p>
+      )}
       {bars.length > 0 && (
         <>
           <div
@@ -142,7 +162,7 @@ export default function ForecastChart({
                       const selected = activeId === String(bar.start);
                       return (
                         <rect
-                          key={bar.start}
+                          key={`${bar.start}:${bar.end}:${bar.price}:${bar.verified}`}
                           x={start}
                           y={Math.min(top, zero)}
                           width={width * 0.9}
@@ -190,7 +210,7 @@ export default function ForecastChart({
           </p>
         </>
       )}
-      {(failing || issue || (points.length > 0 && bars.length === 0)) && (
+      {(failing || issue || bars.length === 0) && (
         <p role="status" style={{ ...hintStyle, marginTop: "0.5rem" }}>
           {failing
             ? "Price chart could not refresh."

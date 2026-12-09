@@ -11,7 +11,7 @@ Using Claude or Codex with HA-MCP? Follow the [agent onboarding runbook](docs/ha
 1. In Home Assistant, add `https://github.com/elias-ems/elias-ems` to the app store repositories.
 2. Install **Elias-ems PV Curtailment**, start it, and open its web UI. Home Assistant builds the image locally on amd64 or aarch64.
 3. In **Settings**, choose a signed grid power sensor in watts (positive for import), then add each PV array's current power sensor. For arrays you want to limit, enable curtailment on the array and enter its inverter's rated AC output in watts.
-4. Select **EPEX Predictor**, choose your country or bidding zone, and enter your grid import and export formulas. Check the export formula against your tariff. A threshold of zero curtails when exporting costs money.
+4. In **Settings → Prices**, choose your market source and tariff formulas, or use your EVCC feed-in tariff. A threshold of zero curtails when exporting costs money.
 5. Follow **Finish setup** on Home, and open **Diagnostics → Doctor** to review live readings and setup checks. If a grid or PV power sensor is missing or unavailable, use **Find a power sensor**, check its reading, and apply it while curtailment is disabled. Review the export price and inverter settings, then adapt the automation YAML for each array. Enable PV curtailment once the grid, price source, and inverter settings are configured. Use **Diagnostics** to check decisions and event delivery.
 
 If you migrate an array from elias-ems, disable its old curtailment first, then update the automation's event trigger to the new name shown in Settings. Renaming an array can change that name. If you already use the standalone app, update any inverter automation listening for the previous `helper_pv_curtail_` prefix as part of the upgrade.
@@ -38,13 +38,13 @@ To roll back, stop the new helper and disable its **Start on boot** option,
 then restore the old helper's boot option and start it. A Supervisor backup
 belongs to the old app identity and is useful for recovering that installation.
 
-## Price source
+## Price sources
 
-The app requests quarter-hour prices in EUR/kWh from [EPEX Predictor](https://epexpredictor.batzill.com/docs). It checks each slot against published day-ahead prices from [Energy-Charts](https://api.energy-charts.info/) before applying your formulas. If publication cannot be verified for the current slot, the app releases PV limits and shows the reason in diagnostics.
+For formula-based tariffs, select **EPEX Predictor** to fetch market prices directly, or **Home Assistant · EPEX Predictor** to read an existing integration sensor. In **Diagnostics → Doctor**, choose a discovered HA sensor and bidding zone, or enter the entity ID in **Settings → Prices**. The helper checks market intervals against published day-ahead prices from [Energy-Charts](https://api.energy-charts.info/) before using your export formula. Enter the import and export formulas from your electricity contract.
 
-Prices refresh at startup and roughly hourly, with an earlier refresh when verified coverage runs out and a five-minute retry when coverage or a provider is unavailable. Slot changes trigger a decision independently of meter updates. Home shows today and tomorrow in one chart. Switch between market, export and import prices, and point to a bar to see its price. The chart distinguishes published prices from forecasts and remembers the selected price type in your browser.
+To preview EVCC tariffs, save the **EVCC URL** reachable from the helper and leave **Market price with formulas** selected for curtailment. Home can now show EVCC’s Import and Export tariffs alongside the selected Market source. Compare the feed-in rate in Home with EVCC, then select **EVCC feed-in tariff** under **Tariff source for curtailment** to use that rate as-is. EVCC must return a current EUR feed-in interval. EVCC-only setups can leave the market source unconfigured.
 
-If you previously used a Home Assistant price sensor, select EPEX Predictor and your zone after upgrading. Your saved import and export formulas are carried forward.
+Home charts today and tomorrow, including forecasts and available historical prices. Doctor shows the export price actually used for curtailment. When a current, eligible export price is unavailable, the helper releases PV limits. Price interval changes trigger decisions independently of meter updates.
 
 ## Home dashboard
 

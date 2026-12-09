@@ -167,8 +167,10 @@ type Snapshots = {
   pvSlugs: Map<string, string>;
 };
 
-async function readSnapshots(config: TickConfig): Promise<Snapshots> {
-  const { grid, batteries, pvEntities, prices, curtailment } = config;
+async function readSnapshots(
+  config: TickConfig,
+): Promise<Omit<Snapshots, "priceError" | "productionPricePerKwh">> {
+  const { grid, batteries, pvEntities, curtailment } = config;
   const gridConfigured = isGridConfigured(grid);
 
   const readingIds = controlReadingIds(config);
@@ -189,8 +191,6 @@ async function readSnapshots(config: TickConfig): Promise<Snapshots> {
     }),
   );
 
-  const priceRead = cachedPrices(prices);
-
   return {
     gridConfigured,
     gridPowerW: gridConfigured ? toNumber(stateOf(grid.powerEntityId)) : null,
@@ -207,12 +207,10 @@ async function readSnapshots(config: TickConfig): Promise<Snapshots> {
       controlMode: entity.controlMode,
       stepLimitPercent: entity.stepLimitPercent,
     })),
-    productionPricePerKwh: priceRead.now?.productionPerKwh ?? null,
     carCharging: curtailment.carChargingEntityId
       ? toBoolean(stateOf(curtailment.carChargingEntityId))
       : null,
     currency: "EUR",
-    priceError: priceRead.error,
     provenance: describeSource(readings),
     pvSlugs: new Map(
       pvEntities
@@ -381,16 +379,26 @@ export async function runControlTick(): Promise<void> {
   const nowMs = Date.now();
 
   if (config.curtailment.enabled) {
-    await tickCurtailment(inputs, config.curtailment, nowMs);
+    const price = cachedPrices(config.prices, nowMs);
+    if (state.timer) schedulePriceBoundary(price.recheckAt ?? price.validUntil);
+    await tickCurtailment(
+      {
+        ...inputs,
+        priceError: price.error,
+        productionPricePerKwh: price.now?.productionPerKwh ?? null,
+      },
+      config.curtailment,
+      nowMs,
+    );
   }
 
   state.lastTickAt = new Date().toISOString();
 }
 
 /** Release all configured arrays before disabling or stopping the app. */
-export async function releasePvArrays(): Promise<void> {
+export async function releasePvArrays(): Promise<boolean> {
   const arrays = (await listPvEntities()).filter(isCurtailable);
-  if (arrays.length === 0) return;
+  if (arrays.length === 0) return true;
 
   const publishes = await publishPvLimits(
     arrays.map((array) => ({
@@ -426,6 +434,7 @@ export async function releasePvArrays(): Promise<void> {
           .join(", ")} did not go out — check it is not still being held back.`
       : `Released ${publishes.length === 1 ? "the array" : "the arrays"} to 100%.`,
   );
+  return trouble.length === 0;
 }
 
 /**
@@ -527,14 +536,15 @@ async function refreshWatched(): Promise<void> {
  */
 let priceBoundary: ReturnType<typeof setTimeout> | undefined;
 
-function schedulePriceBoundary(): void {
-  priceBoundary = setTimeout(
-    () => {
-      requestPriceTick();
-      schedulePriceBoundary();
-    },
-    PRICE_SLOT_MS - (Date.now() % PRICE_SLOT_MS),
-  );
+function schedulePriceBoundary(validUntil?: number): void {
+  clearTimeout(priceBoundary);
+  const now = Date.now();
+  const quarterHour = PRICE_SLOT_MS - (now % PRICE_SLOT_MS);
+  const delay =
+    validUntil && validUntil > now
+      ? Math.min(quarterHour, validUntil - now)
+      : quarterHour;
+  priceBoundary = setTimeout(requestPriceTick, delay);
   priceBoundary.unref();
 }
 

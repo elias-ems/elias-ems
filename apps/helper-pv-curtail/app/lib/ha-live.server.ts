@@ -106,6 +106,40 @@ const live: Live = {
 };
 
 /** Backoff bounds. A restarting Home Assistant is back in seconds; a missing one never is. */
+const registryRequests = new Map<number, (result: unknown) => void>();
+
+export async function readHaEntityRegistry(): Promise<unknown> {
+  if (!process.env.SUPERVISOR_TOKEN) return null;
+  startHaLive();
+  if (!live.ready) {
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        stop();
+        clearTimeout(timeout);
+        resolve();
+      };
+      const stop = onHaChange(() => {
+        if (live.ready) finish();
+      });
+      const timeout = setTimeout(finish, 1_000);
+    });
+  }
+  if (!live.ready || live.socket?.readyState !== WebSocket.OPEN) return null;
+  const id = send({ type: "config/entity_registry/list" });
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => registryRequests.get(id)?.(null), 3_000);
+    registryRequests.set(id, (result) => {
+      clearTimeout(timeout);
+      registryRequests.delete(id);
+      resolve(result);
+    });
+  });
+}
+
+function cancelRegistryRequests(): void {
+  for (const complete of registryRequests.values()) complete(null);
+}
+
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
 
@@ -181,7 +215,7 @@ function handle(raw: string): void {
     type?: string;
     id?: number;
     message?: string;
-    result?: HaState[];
+    result?: unknown;
     event?: { data?: { entity_id?: string; new_state?: HaState | null } };
   };
 
@@ -226,13 +260,16 @@ function handle(raw: string): void {
     return;
   }
 
+  if (message.type === "result" && message.id !== undefined) {
+    registryRequests.get(message.id)?.(message.result ?? null);
+  }
+
   if (message.type === "result" && message.id === live.seedId) {
     const receivedAt = Date.now();
     live.states = new Map(
-      (message.result ?? []).map((state) => [
-        state.entity_id,
-        { state, receivedAt },
-      ]),
+      (Array.isArray(message.result) ? (message.result as HaState[]) : []).map(
+        (state) => [state.entity_id, { state, receivedAt }],
+      ),
     );
     live.ready = true;
     live.attempts = 0;
@@ -368,6 +405,7 @@ function connect(): void {
     if (live.socket !== socket) return;
 
     live.socket = null;
+    cancelRegistryRequests();
     live.subscriptionId = null;
     live.seedId = null;
     live.connectedSince = null;
@@ -455,6 +493,7 @@ export function haLiveStatus(): HaLiveStatus {
  * the whole run.
  */
 export function stopHaLive(): void {
+  cancelRegistryRequests();
   if (live.retry) clearTimeout(live.retry);
   live.retry = null;
   stopHeartbeat();

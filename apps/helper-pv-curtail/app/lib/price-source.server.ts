@@ -1,11 +1,23 @@
 import { appendDiagnostic } from "./diagnostics.server";
+import {
+  evccPrices,
+  forgetEvccPrices,
+  refreshEvccPrices,
+} from "./evcc-prices.server";
 import { forecastWindow, marketTimeZone } from "./forecast-window.server";
 import { formatMoney } from "./formatters";
+import { liveStates, onHaChange } from "./ha-live.server";
+import {
+  isEpexPriceSensor,
+  PRICE_SLOT_MS,
+  priceInstant,
+  readHaPriceHistory,
+  readHaPriceTimeZone,
+} from "./ha-prices.server";
 import type { HomePriceForecast } from "./price-forecast";
 import {
-  isPriceConfigured,
+  hasMarketSource,
   type PriceConfig,
-  type PricePoint,
   type PriceRegion,
   type PriceSlot,
   type PriceSourceSummary,
@@ -13,8 +25,13 @@ import {
   priceSlot,
 } from "./prices";
 import { readPriceConfig } from "./prices.server";
+import { readStates } from "./states.server";
 
-export const PRICE_SLOT_MS = 15 * 60_000;
+export { PRICE_SLOT_MS };
+
+const POLL_MS = 30_000;
+const HA_MAX_AGE_MS = 3 * POLL_MS;
+const PREDICTOR_ROUNDING = 0.0000500001;
 const REFRESH_MS = 60 * 60_000;
 const RETRY_MS = 5 * 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -24,14 +41,20 @@ type PriceSeries = {
   forecast: PriceSlot[];
   forecastIssue: string | null;
   reason: string | null;
+  timeZone?: string;
 };
 
 type Cache = PriceSeries & {
   refreshAt: number;
+  checkedAt?: number;
+  historyAt?: number;
+  recorded?: PriceSlot[];
+  reference?: { start: number; value: unknown; expiresAt: number };
   pending?: Promise<void>;
 };
 
-const cache = new Map<PriceRegion, Cache>();
+const cache = new Map<string, Cache>();
+let refreshConfig: PriceConfig | undefined;
 let notifyRefresh: (() => void) | undefined;
 
 function record(value: unknown): Record<string, unknown> {
@@ -40,15 +63,9 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function instant(value: unknown): number {
-  return typeof value === "string" && /(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    ? Date.parse(value)
-    : Number.NaN;
-}
-
 function parsePredictorPrices(prediction: unknown) {
   const { prices, knownUntil } = record(prediction);
-  const cutoff = instant(knownUntil);
+  const cutoff = priceInstant(knownUntil);
   if (!Array.isArray(prices) || !Number.isFinite(cutoff)) {
     throw new Error(
       "EPEX Predictor returned invalid prices or an invalid knownUntil timestamp.",
@@ -58,7 +75,7 @@ function parsePredictorPrices(prediction: unknown) {
   const forecast = new Map<number, PriceSlot>();
   for (const row of prices) {
     const { startsAt, total } = record(row);
-    const start = instant(startsAt);
+    const start = priceInstant(startsAt);
     if (
       start % PRICE_SLOT_MS !== 0 ||
       typeof total !== "number" ||
@@ -123,7 +140,7 @@ function verifyPublishedPrices(
     if (
       start > cutoff ||
       market === undefined ||
-      Math.abs(slot.spotPerKwh - market) > 0.0000500001
+      Math.abs(slot.spotPerKwh - market) > PREDICTOR_ROUNDING
     )
       return [];
     return [{ ...slot, spotPerKwh: market }];
@@ -152,23 +169,26 @@ async function getJson(url: URL, provider: string): Promise<unknown> {
   }
 }
 
+function marketKey(config: PriceConfig): string {
+  return `${config.source}:${config.region}:${config.entityId ?? ""}`;
+}
+
+export function forgetPriceSources(): void {
+  cache.clear();
+  refreshConfig = undefined;
+  forgetEvccPrices();
+}
+
 async function fetchPrices(
+  config: PriceConfig,
   region: PriceRegion,
   now: number,
+  entry: Cache,
 ): Promise<PriceSeries> {
-  const { start, end } = forecastWindow(now, marketTimeZone(region));
-  const predictor = new URL(
-    process.env.EPEX_PREDICTOR_URL ??
-      "https://epexpredictor.batzill.com/prices",
-  );
-  predictor.search = new URLSearchParams({
-    region,
-    unit: "EUR_PER_KWH",
-    timezone: "UTC",
-    startTs: new Date(start).toISOString(),
-    hours: String((end - start) / 3_600_000),
-  }).toString();
-
+  const marketWindow = forecastWindow(now, marketTimeZone(region));
+  const { start, end } = marketWindow;
+  const entityId =
+    config.source === "ha-epex-predictor" ? config.entityId : undefined;
   const market = new URL(
     process.env.PUBLISHED_PRICES_URL ?? "https://api.energy-charts.info/price",
   );
@@ -178,19 +198,60 @@ async function fetchPrices(
     end: String(end / 1000),
   }).toString();
 
+  async function reference() {
+    const saved = entry.reference;
+    if (entityId && saved && saved.start === start && now < saved.expiresAt)
+      return saved.value;
+    const value = await getJson(market, "Energy-Charts");
+    if (entityId) entry.reference = { start, value, expiresAt: now + RETRY_MS };
+    return value;
+  }
+
+  async function prediction() {
+    if (entityId) {
+      const { states, error } = await readStates([entityId]);
+      if (error) throw new Error(error);
+      const state = states.get(entityId)?.state ?? null;
+      if (!isEpexPriceSensor(state)) {
+        throw new Error(
+          `The Home Assistant price sensor ${entityId} is unavailable or has no EUR/kWh price series.`,
+        );
+      }
+      return state.attributes;
+    }
+    const predictor = new URL(
+      process.env.EPEX_PREDICTOR_URL ??
+        "https://epexpredictor.batzill.com/prices",
+    );
+    predictor.search = new URLSearchParams({
+      region,
+      unit: "EUR_PER_KWH",
+      timezone: "UTC",
+      startTs: new Date(start).toISOString(),
+      hours: String((end - start) / 3_600_000),
+    }).toString();
+    return getJson(predictor, "EPEX Predictor");
+  }
+
   const [predicted, published] = await Promise.allSettled([
-    getJson(predictor, "EPEX Predictor"),
-    getJson(market, "Energy-Charts"),
+    prediction(),
+    reference(),
   ]);
   if (predicted.status === "rejected") throw predicted.reason;
   const { cutoff, forecast } = parsePredictorPrices(predicted.value);
+  let result: PriceSeries;
   try {
     if (published.status === "rejected") throw published.reason;
-    return verifyPublishedPrices(forecast, cutoff, published.value);
+    result = verifyPublishedPrices(forecast, cutoff, published.value);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return { slots: [], reason, forecast, forecastIssue: reason };
+    result = { slots: [], reason, forecast, forecastIssue: reason };
   }
+
+  if (entityId) {
+    result.timeZone = entry.timeZone ?? (await readHaPriceTimeZone());
+  }
+  return result;
 }
 
 function currentSlot(slots: PriceSlot[], now: number): PriceSlot | undefined {
@@ -203,48 +264,175 @@ export function cachedPrices(
   config: PriceConfig,
   now = Date.now(),
 ): {
-  now: PricePoint | null;
+  now: {
+    spotPerKwh: number | null;
+    consumptionPerKwh: number | null;
+    productionPerKwh: number | null;
+  } | null;
   error: string | null;
+  validUntil?: number;
+  recheckAt?: number;
 } {
-  if (!isPriceConfigured(config))
+  const entry = hasMarketSource(config)
+    ? cache.get(marketKey(config))
+    : undefined;
+  if (config.tariffSource === "evcc") {
+    const snapshot = evccPrices(config.evccUrl);
+    const matches =
+      snapshot?.export.current.filter(
+        (rate) => rate.start <= now && now < rate.end,
+      ) ?? [];
+    const rate = matches.length === 1 ? matches[0] : undefined;
+    const recheckAt = snapshot?.export.current.reduce(
+      (next, point) =>
+        Math.min(
+          next,
+          point.start > now ? point.start : Infinity,
+          point.end > now ? point.end : Infinity,
+        ),
+      snapshot.expiresAt > now ? snapshot.expiresAt : Infinity,
+    );
+    if (snapshot && now < snapshot.expiresAt && rate && !rate.estimate) {
+      const imported = snapshot.import.current.filter(
+        (rate) => rate.start <= now && now < rate.end,
+      );
+      return {
+        now: {
+          spotPerKwh: null,
+          consumptionPerKwh:
+            imported.length === 1 && !imported[0].estimate
+              ? imported[0].price
+              : null,
+          productionPerKwh: rate.price,
+        },
+        error: null,
+        validUntil: recheckAt,
+        recheckAt,
+      };
+    }
+    return {
+      now: null,
+      recheckAt,
+      error:
+        snapshot?.export.issue ??
+        (!snapshot
+          ? "Waiting for EVCC feed-in tariffs."
+          : now >= snapshot.expiresAt
+            ? "EVCC feed-in tariffs are stale."
+            : matches.length > 1
+              ? "EVCC returned overlapping feed-in rates."
+              : rate?.estimate
+                ? "The current EVCC feed-in tariff is an estimate."
+                : "No EVCC feed-in rate covers the current interval."),
+    };
+  }
+
+  if (!hasMarketSource(config))
     return {
       now: null,
       error: "Select EPEX Predictor and a bidding zone in Settings.",
     };
-  const entry = config.region ? cache.get(config.region) : undefined;
+
   const slot = currentSlot(entry?.slots ?? [], now);
+  const entityId =
+    config.source === "ha-epex-predictor" ? config.entityId : undefined;
+  if (entityId && slot) {
+    const live = liveStates([entityId]);
+    const state = live?.get(entityId) ?? null;
+    const start = Date.parse(slot.start);
+    const attributes = isEpexPriceSensor(state) ? state.attributes : null;
+    const row = attributes?.prices
+      .filter((item) => priceInstant(record(item).startsAt) === start)
+      .at(-1);
+    const { total } = record(row);
+    const stillCurrent =
+      start <= priceInstant(attributes?.knownUntil) &&
+      typeof total === "number" &&
+      Math.abs(total - slot.spotPerKwh) <= PREDICTOR_ROUNDING;
+    if (
+      (live && !stillCurrent) ||
+      now >= (entry?.checkedAt ?? -Infinity) + HA_MAX_AGE_MS
+    )
+      return {
+        now: null,
+        error: "Waiting for a current, verified Home Assistant price.",
+      };
+  }
+  const prices = slot ? priceSlot(slot, parsePriceFormulas(config)) : null;
   return {
-    now: slot ? priceSlot(slot, parsePriceFormulas(config)) : null,
+    now: prices,
     error: slot
-      ? null
+      ? prices?.productionPerKwh === null
+        ? "The export formula did not produce a price."
+        : null
       : (entry?.reason ?? "Waiting for verified EPEX Predictor prices."),
+    validUntil: slot
+      ? Math.min(
+          Date.parse(slot.end),
+          entityId ? (entry?.checkedAt ?? 0) + HA_MAX_AGE_MS : Infinity,
+        )
+      : undefined,
   };
 }
 
 export async function refreshPrices(config: PriceConfig): Promise<void> {
-  if (!isPriceConfigured(config) || !config.region) return;
+  refreshConfig = config;
+  const previous = evccPrices(config.evccUrl);
+  await Promise.all([
+    refreshMarketPrices(config),
+    refreshEvccPrices(
+      config.evccUrl,
+      config.region ? marketTimeZone(config.region) : "Europe/Brussels",
+    ).then(() => {
+      if (
+        evccPrices(config.evccUrl) !== previous &&
+        refreshConfig?.evccUrl === config.evccUrl
+      )
+        notifyRefresh?.();
+    }),
+  ]);
+}
+
+async function refreshMarketPrices(config: PriceConfig): Promise<void> {
+  if (!hasMarketSource(config) || !config.region) return;
   const region = config.region;
-  const entry = cache.get(region) ?? {
+  const key = marketKey(config);
+  const fromHa = config.source === "ha-epex-predictor";
+  const entry = cache.get(key) ?? {
     slots: [],
     forecast: [],
     forecastIssue: null,
     reason: null,
     refreshAt: 0,
   };
-  cache.set(region, entry);
+  cache.set(key, entry);
   if (entry.pending) return entry.pending;
   const now = Date.now();
   if (now < entry.refreshAt) return;
 
   entry.pending = (async () => {
     try {
-      const { slots, forecast, reason, forecastIssue } = await fetchPrices(
-        region,
-        now,
-      );
+      const { slots, forecast, reason, forecastIssue, timeZone } =
+        await fetchPrices(config, region, now, entry);
+      entry.timeZone = timeZone;
+      entry.checkedAt = now;
+      if (
+        fromHa &&
+        config.entityId &&
+        (!entry.recorded || now >= (entry.historyAt ?? 0))
+      ) {
+        entry.historyAt = now + RETRY_MS;
+        const { start } = forecastWindow(
+          now,
+          timeZone ?? marketTimeZone(region),
+        );
+        void readHaPriceHistory(config.entityId, start, now).then((history) => {
+          entry.recorded = history;
+        });
+      }
       entry.forecast = forecast;
       entry.forecastIssue = forecastIssue;
-      if (!forecastIssue) entry.slots = slots;
+      if (fromHa || !forecastIssue) entry.slots = slots;
       entry.reason = reason;
       const finished = Date.now();
       let coverageEnd = Math.floor(finished / PRICE_SLOT_MS) * PRICE_SLOT_MS;
@@ -252,15 +440,18 @@ export async function refreshPrices(config: PriceConfig): Promise<void> {
         if (Date.parse(slot.start) === coverageEnd)
           coverageEnd += PRICE_SLOT_MS;
       }
-      entry.refreshAt = Math.min(
-        finished + REFRESH_MS,
-        forecastWindow(finished, marketTimeZone(region)).tomorrow,
-        Math.max(finished + RETRY_MS, coverageEnd),
-      );
+      entry.refreshAt = fromHa
+        ? finished + POLL_MS
+        : Math.min(
+            finished + REFRESH_MS,
+            forecastWindow(finished, marketTimeZone(region)).tomorrow,
+            Math.max(finished + RETRY_MS, coverageEnd),
+          );
     } catch (error) {
       entry.reason = error instanceof Error ? error.message : String(error);
       entry.forecastIssue = entry.reason;
-      entry.refreshAt = Date.now() + RETRY_MS;
+      if (fromHa) entry.slots = [];
+      entry.refreshAt = Date.now() + (fromHa ? POLL_MS : RETRY_MS);
       appendDiagnostic("prices", "warn", entry.reason);
     }
   })();
@@ -286,7 +477,20 @@ export function startPriceRefresh(onRefresh: () => void): void {
     }
   };
   void poll();
-  setInterval(poll, 60_000).unref();
+  setInterval(poll, POLL_MS / 2).unref();
+  onHaChange((changed) => {
+    const config = refreshConfig;
+    if (
+      config?.source !== "ha-epex-predictor" ||
+      !config.entityId ||
+      (changed !== null && changed !== config.entityId)
+    )
+      return;
+    if (config.tariffSource !== "evcc") notifyRefresh?.();
+    const entry = cache.get(marketKey(config));
+    if (entry && !entry.pending) entry.refreshAt = 0;
+    void refreshMarketPrices(config);
+  });
 }
 
 export async function readPrices() {
@@ -300,11 +504,19 @@ export function summarizePrices(
 ): PriceSourceSummary {
   const now = read.now;
   return {
-    ok: now !== null,
-    detail: read.error ?? "The current day-ahead price is verified.",
-    spot: now ? formatMoney(now.spotPerKwh, "EUR/kWh") : null,
-    consumption: now ? formatMoney(now.consumptionPerKwh, "EUR/kWh") : null,
-    production: now ? formatMoney(now.productionPerKwh, "EUR/kWh") : null,
+    ok: now?.productionPerKwh != null,
+    detail:
+      read.error ?? "The current export price is available for curtailment.",
+    spot:
+      now?.spotPerKwh != null ? formatMoney(now.spotPerKwh, "EUR/kWh") : null,
+    consumption:
+      now?.consumptionPerKwh != null
+        ? formatMoney(now.consumptionPerKwh, "EUR/kWh")
+        : null,
+    production:
+      now?.productionPerKwh != null
+        ? formatMoney(now.productionPerKwh, "EUR/kWh")
+        : null,
     spotPerKwh: now?.spotPerKwh ?? null,
     currency: "EUR",
   };
@@ -315,11 +527,16 @@ export async function readHomePriceForecast(
   now = Date.now(),
 ): Promise<HomePriceForecast> {
   const config = await readPriceConfig();
-  const region = config.source === "epex-predictor" ? config.region : "";
-  const timeZone = region ? marketTimeZone(region) : "Europe/Brussels";
+  const region = config.region;
+  const entry = cache.get(marketKey(config));
+  const evcc = evccPrices(config.evccUrl);
+  const timeZone =
+    entry?.timeZone ??
+    evcc?.timeZone ??
+    (region ? marketTimeZone(region) : "Europe/Brussels");
   const window = forecastWindow(now, timeZone);
-  const entry = region ? cache.get(region) : undefined;
   const verified = new Map(entry?.slots.map((slot) => [slot.start, slot]));
+  const recorded = new Map(entry?.recorded?.map((slot) => [slot.start, slot]));
   const formatter = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     weekday: "short",
@@ -328,34 +545,80 @@ export async function readHomePriceForecast(
     timeZoneName: "shortOffset",
   });
   const formulas = parsePriceFormulas(config);
-
-  const points = (entry?.forecast ?? []).flatMap((slot) => {
-    const start = Date.parse(slot.start);
-    if (start < window.start || start >= window.end) return [];
-    const market = verified.get(slot.start);
-    const prices = priceSlot(market ?? slot, formulas);
-    return [
-      {
-        start,
-        end: Date.parse(slot.end),
-        market: prices.spotPerKwh,
-        import: prices.consumptionPerKwh,
-        export: prices.productionPerKwh,
-        verified: market !== undefined,
-        label: formatter.format(start),
-      },
-    ];
-  });
-
+  const marketSlots = new Map(recorded);
+  for (const slot of entry?.forecast ?? []) {
+    if (verified.has(slot.start) || !recorded.has(slot.start))
+      marketSlots.set(slot.start, slot);
+  }
+  const points = [...marketSlots.values()]
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .flatMap((slot) => {
+      const start = Date.parse(slot.start);
+      if (start < window.start || start >= window.end) return [];
+      const market = verified.get(slot.start);
+      const prices = priceSlot(market ?? slot, formulas);
+      return [
+        {
+          start,
+          end: Date.parse(slot.end),
+          market: prices.spotPerKwh,
+          import: prices.consumptionPerKwh,
+          export: prices.productionPerKwh,
+          verified: market !== undefined || recorded.get(slot.start) === slot,
+          label: formatter.format(start),
+        },
+      ];
+    });
+  const control = cachedPrices(config, now);
+  const tariffs = config.evccUrl
+    ? {
+        import: tariffSeries(evcc?.import, window, formatter),
+        export: tariffSeries(evcc?.export, window, formatter),
+      }
+    : undefined;
   return {
     window,
     points,
+    tariffs,
+    control: {
+      price: control.now?.productionPerKwh ?? null,
+      detail: control.error,
+      validUntil: control.validUntil ?? null,
+      source:
+        config.tariffSource === "evcc"
+          ? "EVCC feed-in tariff"
+          : "Export formula",
+    },
     issue:
       entry?.forecastIssue ??
       (points.length
         ? null
-        : region
-          ? "No energy prices are available yet."
-          : "Select EPEX Predictor and a bidding zone in Settings."),
+        : (entry?.reason ??
+          (region
+            ? "No energy prices are available yet."
+            : "Select a market source and bidding zone in Settings."))),
+  };
+}
+
+function tariffSeries(
+  tariff: NonNullable<ReturnType<typeof evccPrices>>["export"] | undefined,
+  window: HomePriceForecast["window"],
+  formatter: Intl.DateTimeFormat,
+) {
+  return {
+    points: (tariff?.chart ?? []).flatMap(({ start, end, price, estimate }) =>
+      start < window.end && end > window.start
+        ? [
+            {
+              start: Math.max(start, window.start),
+              end: Math.min(end, window.end),
+              price,
+              verified: !estimate,
+              label: formatter.format(Math.max(start, window.start)),
+            },
+          ]
+        : [],
+    ),
+    issue: tariff?.issue ?? (!tariff ? "Waiting for EVCC tariffs." : null),
   };
 }

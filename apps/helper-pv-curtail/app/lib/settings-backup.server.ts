@@ -22,8 +22,12 @@ import { appendDiagnostic } from "./diagnostics.server";
 import { type Grid, isGridConfigured } from "./grid";
 import { readGrid } from "./grid.server";
 import { parseFormula } from "./price-formula";
+import { forgetPriceSources } from "./price-source.server";
 import {
+  controlPriceSettings,
+  evccAddress,
   isPriceConfigured,
+  isPriceEntityId,
   isPriceSourceKind,
   PRICE_REGIONS,
   type PriceConfig,
@@ -92,6 +96,10 @@ const curtailmentShape: Shape<CurtailmentConfig> = {
 const gridShape: Shape<Grid> = { powerEntityId: text };
 const priceShape: Shape<PriceConfig> = {
   source: isPriceSourceKind,
+  entityId: (value) => value === undefined || isPriceEntityId(value),
+  tariffSource: (value) =>
+    value === undefined || value === "formula" || value === "evcc",
+  evccUrl: (value) => value === undefined || evccAddress(value) !== null,
   region: (value) =>
     value === "" ||
     (typeof value === "string" && Object.hasOwn(PRICE_REGIONS, value)),
@@ -251,8 +259,8 @@ export function parseSettingsBackup(payload: string): Settings {
   }
   validateUnique(pvEntities, pvSlug, "PV arrays");
   validateForm("Prices", parsePriceConfig(formFor(prices)));
-  // The form skips hidden formulas when the source is off.
-  if (prices.source === "none") {
+  // The form skips inactive formulas, but backups can carry them forward.
+  if (prices.source === "none" || prices.tariffSource === "evcc") {
     for (const formula of [
       prices.consumptionFormula,
       prices.productionFormula,
@@ -308,6 +316,9 @@ export async function restoreSettings(incoming: Settings, revision: string) {
 
       await pauseCurtailment(
         async () => {
+          const pricesChanged =
+            controlPriceSettings(current.prices) !==
+            controlPriceSettings(incoming.prices);
           const releases = current.pvEntities
             .filter(isCurtailable)
             .filter((old) => {
@@ -321,6 +332,7 @@ export async function restoreSettings(incoming: Settings, revision: string) {
                 (array) => array.id === old.id,
               );
               return (
+                pricesChanged ||
                 !incoming.curtailment.enabled ||
                 JSON.stringify(old) !== JSON.stringify(replacement)
               );
@@ -348,6 +360,7 @@ export async function restoreSettings(incoming: Settings, revision: string) {
                 ? { ...incoming.curtailment, setupComplete: true }
                 : incoming.curtailment,
           });
+          if (pricesChanged) forgetPriceSources();
           restored = true;
         },
         { releaseOnDisable: false },

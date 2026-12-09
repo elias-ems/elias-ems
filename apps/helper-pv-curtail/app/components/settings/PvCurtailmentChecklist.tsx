@@ -66,10 +66,9 @@ export default function PvCurtailmentChecklist({
   ];
   const gridW = typeof grid?.reading === "number" ? grid.reading : null;
   const now = Date.now();
+  const control = prices.control;
   const price =
-    prices.points.find(
-      (point) => point.verified && point.start <= now && now < point.end,
-    )?.export ?? null;
+    control?.validUntil && now < control.validUntil ? control.price : null;
   const gridDirection =
     gridW === null
       ? !gridEntityId
@@ -137,10 +136,10 @@ export default function PvCurtailmentChecklist({
             )}
           </li>
           <li>
-            Verified export price:{" "}
+            Current export price:{" "}
             {price === null
-              ? (prices.issue ??
-                "No verified export price for the current interval.")
+              ? (control?.detail ??
+                "No usable export price for the current interval.")
               : formatMoney(price, "EUR/kWh")}
             {" · "}
             <AppPageLink to="/settings" section="price-settings">
@@ -180,8 +179,8 @@ export default function PvCurtailmentChecklist({
           )}
         </ul>
         <p style={hintStyle}>
-          Positive grid power means import. Negative means export. The export
-          price includes your production tariff.
+          Positive grid power means import. Negative means export.
+          {control && ` Price for curtailment: ${control.source}.`}
         </p>
       </li>
       <li>
