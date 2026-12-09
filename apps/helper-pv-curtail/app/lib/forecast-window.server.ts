@@ -17,13 +17,20 @@ export function forecastWindow(now: number, timeZone: string): ForecastWindow {
     timeZone,
     timeZoneName: "longOffset",
   });
-  function localMidnight(day: number): number {
+  function offsetAt(at: number): number {
     const offset =
-      offsets.formatToParts(day).find(({ type }) => type === "timeZoneName")
+      offsets.formatToParts(at).find(({ type }) => type === "timeZoneName")
         ?.value ?? "GMT";
-    return Date.parse(
-      `${new Date(day).toISOString().slice(0, 10)}T00:00:00${offset.slice(3) || "Z"}`,
+    return (
+      at -
+      Date.parse(
+        `${new Date(at).toISOString().slice(0, -1)}${offset.slice(3) || "Z"}`,
+      )
     );
+  }
+
+  function localMidnight(day: number): number {
+    return day - offsetAt(day - offsetAt(day));
   }
 
   const dayMs = 86_400_000;

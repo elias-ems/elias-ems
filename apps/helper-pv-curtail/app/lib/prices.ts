@@ -16,11 +16,12 @@
 
 import { evaluateFormula, type Formula, parseFormula } from "./price-formula";
 
-export type PriceSourceKind = "none" | "epex-predictor";
+export type PriceSourceKind = "none" | "epex-predictor" | "ha-epex-predictor";
 
 export const PRICE_SOURCES = [
   { id: "none", label: "Not configured" },
   { id: "epex-predictor", label: "EPEX Predictor" },
+  { id: "ha-epex-predictor", label: "Home Assistant · EPEX Predictor" },
 ] as const;
 
 export const PRICE_REGIONS = {
@@ -48,6 +49,9 @@ function isPriceRegion(value: unknown): value is PriceRegion {
 export type PriceConfig = {
   source: PriceSourceKind;
   region: PriceRegion | "";
+  entityId?: string;
+  tariffSource?: "formula" | "evcc";
+  evccUrl?: string;
   /** Currency/kWh a kWh off the grid costs, as a formula over `price`. */
   consumptionFormula: string;
   /** Currency/kWh a kWh onto the grid earns, as a formula over `price`. */
@@ -72,10 +76,40 @@ export function isPriceSourceKind(value: unknown): value is PriceSourceKind {
   return PRICE_SOURCES.some((source) => source.id === value);
 }
 
+export function isPriceEntityId(value: unknown): value is string {
+  return typeof value === "string" && /^sensor\.[a-z0-9_]+$/.test(value);
+}
+
+export function evccAddress(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      return null;
+    url.search = "";
+    url.hash = "";
+    return url.href.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 export function normalizePriceConfig(
   stored: Partial<PriceConfig> | null,
 ): PriceConfig {
+  const address = evccAddress(stored?.evccUrl);
   return {
+    ...(isPriceEntityId(stored?.entityId) ? { entityId: stored.entityId } : {}),
+    ...(stored?.tariffSource === "evcc"
+      ? { tariffSource: "evcc" as const }
+      : {}),
+    ...(address ? { evccUrl: address } : {}),
     source: isPriceSourceKind(stored?.source)
       ? stored.source
       : DEFAULT_PRICE_CONFIG.source,
@@ -92,9 +126,43 @@ export function normalizePriceConfig(
   };
 }
 
-/** Whether prices can be read at all — a source picked, and something to read. */
+export function hasMarketSource(config: PriceConfig): boolean {
+  return (
+    isPriceRegion(config.region) &&
+    (config.source === "epex-predictor" ||
+      (config.source === "ha-epex-predictor" &&
+        isPriceEntityId(config.entityId)))
+  );
+}
+
+export function controlPriceSettings(config: PriceConfig): string {
+  return JSON.stringify(
+    config.tariffSource === "evcc"
+      ? ["evcc", config.evccUrl]
+      : [
+          config.source,
+          config.region,
+          config.source === "ha-epex-predictor" ? config.entityId : undefined,
+          config.productionFormula,
+        ],
+  );
+}
+
+export function missingPriceInputs(config: PriceConfig): (keyof PriceConfig)[] {
+  if (config.tariffSource === "evcc")
+    return evccAddress(config.evccUrl) ? [] : ["evccUrl"];
+  if (config.source === "none") return ["source"];
+  return [
+    ...(!isPriceRegion(config.region) ? ["region" as const] : []),
+    ...(config.source === "ha-epex-predictor" &&
+    !isPriceEntityId(config.entityId)
+      ? ["entityId" as const]
+      : []),
+  ];
+}
+
 export function isPriceConfigured(config: PriceConfig): boolean {
-  return config.source === "epex-predictor" && isPriceRegion(config.region);
+  return missingPriceInputs(config).length === 0;
 }
 
 export type PriceErrors = Partial<Record<keyof PriceConfig, string>>;
@@ -104,6 +172,9 @@ export function parsePriceConfig(
 ): { ok: true; config: PriceConfig } | { ok: false; errors: PriceErrors } {
   const source = formData.get("source")?.toString() ?? "";
   const region = formData.get("region");
+  const entityId = formData.get("entityId")?.toString().trim() ?? "";
+  const tariffSource = formData.get("tariffSource")?.toString() ?? "formula";
+  const evccUrl = formData.get("evccUrl")?.toString().trim() ?? "";
   const consumptionFormula =
     formData.get("consumptionFormula")?.toString().trim() ?? "";
   const productionFormula =
@@ -112,46 +183,44 @@ export function parsePriceConfig(
   if (!isPriceSourceKind(source)) {
     return { ok: false, errors: { source: "Pick where prices come from." } };
   }
-
-  // Nothing else is required while no source is picked: the fields are hidden,
-  // so validating them would reject a form the user cannot see to fix.
-  if (source === "none") {
+  if (tariffSource !== "formula" && tariffSource !== "evcc") {
     return {
-      ok: true,
-      config: normalizePriceConfig({
-        source,
-        consumptionFormula,
-        productionFormula,
-      }),
+      ok: false,
+      errors: { tariffSource: "Pick where tariffs come from." },
     };
   }
 
   const errors: PriceErrors = {};
+  if (source !== "none" && !isPriceRegion(region))
+    errors.region = "Pick a country or bidding zone.";
+  if (source === "ha-epex-predictor" && !isPriceEntityId(entityId))
+    errors.entityId = "Choose a Home Assistant sensor or enter its entity ID.";
+  if ((evccUrl || tariffSource === "evcc") && !evccAddress(evccUrl))
+    errors.evccUrl = "Enter the HTTP or HTTPS address of EVCC.";
 
-  if (!isPriceRegion(region)) errors.region = "Pick a country or bidding zone.";
-
-  // Validated here, before anything reaches disk, so that a formula which first
-  // fails at 03:00 is impossible. The read path still has to cope with one that
-  // no longer parses, because a hand-edited file never came through here.
-  for (const [field, formula] of [
-    ["consumptionFormula", consumptionFormula],
-    ["productionFormula", productionFormula],
-  ] as const) {
-    const parsed = parseFormula(formula);
-    if (!parsed.ok) errors[field] = parsed.error;
+  if (source !== "none" && tariffSource === "formula") {
+    for (const [field, formula] of [
+      ["consumptionFormula", consumptionFormula],
+      ["productionFormula", productionFormula],
+    ] as const) {
+      const parsed = parseFormula(formula);
+      if (!parsed.ok) errors[field] = parsed.error;
+    }
   }
 
-  if (!isPriceRegion(region) || Object.keys(errors).length > 0)
-    return { ok: false, errors };
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   return {
     ok: true,
-    config: {
+    config: normalizePriceConfig({
       source,
-      region,
+      region: isPriceRegion(region) ? region : "",
+      entityId,
+      tariffSource,
+      evccUrl,
       consumptionFormula,
       productionFormula,
-    },
+    }),
   };
 }
 

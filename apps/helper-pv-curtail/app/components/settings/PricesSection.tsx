@@ -11,6 +11,7 @@ import {
 } from "../../lib/prices";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
+import Field from "../Field";
 import {
   errorStyle,
   fieldStyle,
@@ -135,9 +136,17 @@ export default function PricesSection({
 
   const sourceId = useId();
   const regionId = useId();
+  const tariffSourceId = useId();
   const [source, setSource] = useState(config.source);
   const [region, setRegion] = useState<string>(config.region);
-  const summaryIsCurrent = source === config.source && region === config.region;
+  const [tariffSource, setTariffSource] = useState(
+    config.tariffSource ?? "formula",
+  );
+  const usesFormulas = tariffSource === "formula" && source !== "none";
+  const summaryIsCurrent =
+    source === config.source &&
+    region === config.region &&
+    tariffSource === (config.tariffSource ?? "formula");
   const effectiveSummary: PriceSourceSummary = summaryIsCurrent
     ? summary
     : { ...summary, spotPerKwh: null };
@@ -146,7 +155,7 @@ export default function PricesSection({
     <Section
       id="price-settings"
       title="Prices"
-      description="Choose a price source and the tariff formulas for grid import and export."
+      description="Choose a market source and where your grid import and export tariffs come from."
     >
       <TrackedSettingsForm
         method="post"
@@ -170,7 +179,7 @@ export default function PricesSection({
 
         <div style={fieldStyle}>
           <label htmlFor={sourceId} style={labelStyle}>
-            Source
+            Market price source
           </label>
           <select
             id={sourceId}
@@ -196,7 +205,7 @@ export default function PricesSection({
           )}
         </div>
 
-        {source === "none" && (
+        {!usesFormulas && (
           <>
             <input
               type="hidden"
@@ -211,51 +220,105 @@ export default function PricesSection({
           </>
         )}
 
-        {source === "epex-predictor" && (
-          <>
-            <div style={fieldStyle}>
-              <label htmlFor={regionId} style={labelStyle}>
-                Country or bidding zone
-              </label>
-              <select
-                id={regionId}
-                name="region"
-                aria-invalid={Boolean(errors.region) || undefined}
-                aria-describedby={
-                  errors.region ? `${regionId}-error` : undefined
-                }
-                value={region}
-                onChange={(event) => setRegion(event.target.value)}
-                style={inputStyle(Boolean(errors.region))}
-              >
-                <option value="">Select a bidding zone</option>
-                {Object.entries(PRICE_REGIONS).map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              {errors.region && (
-                <p id={`${regionId}-error`} style={errorStyle}>
-                  {errors.region}
-                </p>
-              )}
-            </div>
-
-            {summaryIsCurrent && (
-              <>
-                <p style={summary.ok ? hintStyle : errorStyle}>
-                  {summary.detail}
-                </p>
-                {summary.spot && (
-                  <p style={hintStyle}>
-                    Now: market {summary.spot} · consumption{" "}
-                    {summary.consumption} · production {summary.production}
-                  </p>
-                )}
-              </>
+        {source !== "none" && (
+          <div style={fieldStyle}>
+            <label htmlFor={regionId} style={labelStyle}>
+              Country or bidding zone
+            </label>
+            <select
+              id={regionId}
+              name="region"
+              aria-invalid={Boolean(errors.region) || undefined}
+              aria-describedby={errors.region ? `${regionId}-error` : undefined}
+              value={region}
+              onChange={(event) => setRegion(event.target.value)}
+              style={inputStyle(Boolean(errors.region))}
+            >
+              <option value="">Select a bidding zone</option>
+              {Object.entries(PRICE_REGIONS).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {errors.region && (
+              <p id={`${regionId}-error`} style={errorStyle}>
+                {errors.region}
+              </p>
             )}
+          </div>
+        )}
 
+        {source === "ha-epex-predictor" ? (
+          <Field
+            name="entityId"
+            label="Home Assistant price sensor"
+            placeholder="sensor.epexpredictor_be_price_prediction"
+            defaultValue={config.entityId}
+            error={errors.entityId}
+            hint="Choose an EPEX Predictor sensor in Diagnostics or enter its entity ID."
+          />
+        ) : (
+          <input type="hidden" name="entityId" value={config.entityId ?? ""} />
+        )}
+
+        <div style={fieldStyle}>
+          <label htmlFor={tariffSourceId} style={labelStyle}>
+            Tariff source for curtailment
+          </label>
+          <select
+            id={tariffSourceId}
+            name="tariffSource"
+            value={tariffSource}
+            onChange={(event) =>
+              setTariffSource(
+                event.target.value === "evcc" ? "evcc" : "formula",
+              )
+            }
+            style={inputStyle(Boolean(errors.tariffSource))}
+            aria-invalid={Boolean(errors.tariffSource) || undefined}
+            aria-describedby={
+              errors.tariffSource ? `${tariffSourceId}-error` : undefined
+            }
+          >
+            <option value="formula">Market price with formulas</option>
+            <option value="evcc">EVCC feed-in tariff</option>
+          </select>
+          {errors.tariffSource && (
+            <p id={`${tariffSourceId}-error`} style={errorStyle}>
+              {errors.tariffSource}
+            </p>
+          )}
+        </div>
+
+        <Field
+          name="evccUrl"
+          label="EVCC URL"
+          placeholder="http://homeassistant.local:7070"
+          defaultValue={config.evccUrl}
+          error={errors.evccUrl}
+          hint="Use the address reachable from the helper. Save the URL with formulas selected to preview EVCC tariffs on Home."
+        />
+
+        {summaryIsCurrent && (source !== "none" || tariffSource === "evcc") && (
+          <>
+            <p style={summary.ok ? hintStyle : errorStyle}>{summary.detail}</p>
+            {(summary.spot || summary.consumption || summary.production) && (
+              <p style={hintStyle}>
+                {[
+                  summary.spot && `Market ${summary.spot}`,
+                  summary.consumption && `Import ${summary.consumption}`,
+                  summary.production && `Export ${summary.production}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+          </>
+        )}
+
+        {usesFormulas && (
+          <>
             <FormulaField
               name="consumptionFormula"
               label="Grid import price formula"

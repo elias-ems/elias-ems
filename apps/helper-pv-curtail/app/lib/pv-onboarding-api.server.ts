@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { withSettingsLock } from "./control-loop.server";
 import { isGridConfigured } from "./grid";
-import { isPriceConfigured } from "./prices";
+import { missingPriceInputs } from "./prices";
 import {
   DUPLICATE_PV_SLUG_ERROR,
   isPvControlMode,
@@ -40,7 +40,7 @@ function describeOnboarding({ settings, revision }: Snapshot) {
     enabled: settings.curtailment.enabled,
     missingInputs: [
       ...(!isGridConfigured(settings.grid) ? ["grid.powerEntityId"] : []),
-      ...(!isPriceConfigured(settings.prices) ? ["prices.region"] : []),
+      ...missingPriceInputs(settings.prices).map((field) => `prices.${field}`),
       ...(!settings.pvEntities.length ? ["pvArray"] : []),
     ],
     arrays: settings.pvEntities.map((array) => ({

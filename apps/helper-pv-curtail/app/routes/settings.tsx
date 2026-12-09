@@ -17,6 +17,7 @@ import {
 } from "../lib/batteries.server";
 import {
   releasePvArray,
+  releasePvArrays,
   withCurtailmentPaused,
 } from "../lib/control-loop.server";
 import { parseCurtailmentConfig } from "../lib/curtailment";
@@ -27,8 +28,12 @@ import {
 import { appendDiagnostic } from "../lib/diagnostics.server";
 import { parseGrid } from "../lib/grid";
 import { readGrid, saveGrid } from "../lib/grid.server";
-import { readPrices, summarizePrices } from "../lib/price-source.server";
-import { parsePriceConfig } from "../lib/prices";
+import {
+  forgetPriceSources,
+  readPrices,
+  summarizePrices,
+} from "../lib/price-source.server";
+import { controlPriceSettings, parsePriceConfig } from "../lib/prices";
 import { readPriceConfig, savePriceConfig } from "../lib/prices.server";
 import {
   DUPLICATE_PV_SLUG_ERROR,
@@ -247,15 +252,31 @@ async function settingsAction({ request }: Route.ActionArgs) {
         });
       }
 
+      const previous = await readPriceConfig();
+      const changeForControl =
+        controlPriceSettings(previous) !== controlPriceSettings(parsed.config);
+      if (
+        changeForControl &&
+        (await readCurtailmentConfig()).enabled &&
+        !(await releasePvArrays())
+      ) {
+        return failed({
+          section: "prices",
+          recordId: null,
+          errors: {
+            tariffSource:
+              "Could not release the PV arrays. Check Diagnostics before changing the control price.",
+          },
+        });
+      }
       await savePriceConfig(parsed.config);
+      if (changeForControl) forgetPriceSources();
 
       const { read } = await readPrices();
       appendDiagnostic(
         "prices",
         read.error ? "warn" : "info",
-        read.error
-          ? `Prices from ${parsed.config.region || "no bidding zone"}: ${read.error}`
-          : `Prices from ${parsed.config.region || "no bidding zone"} — ${summarizePrices(read).detail}`,
+        summarizePrices(read).detail,
       );
 
       return { section: "prices" as const, ok: true as const };

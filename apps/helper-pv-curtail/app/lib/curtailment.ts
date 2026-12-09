@@ -428,7 +428,7 @@ export const NO_CURTAILABLE_ARRAY_ERROR =
  * answer is to generate — so an enabled feature would simply never act.
  */
 export const NO_PRICES_ERROR =
-  "Curtailment decides on the injection price, so dynamic prices have to be configured first.";
+  "Configure an export price source before enabling PV curtailment.";
 
 /**
  * What a charger power has to be, when there is one at all.

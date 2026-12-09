@@ -53,7 +53,7 @@ it("stages a PV array through ingress and rejects changed and stale previews", a
     expect(setup).toMatchObject({
       revision: before.revision,
       enabled: false,
-      missingInputs: ["grid.powerEntityId", "prices.region"],
+      missingInputs: ["grid.powerEntityId", "prices.source"],
       arrays: [
         {
           id: "existing",

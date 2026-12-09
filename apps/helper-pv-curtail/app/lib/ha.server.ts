@@ -86,9 +86,8 @@ function supervisorToken(): string {
 async function haFetch<T>(
   path: string,
   init?: { method: string; body: unknown },
+  timeout = requestTimeoutMs(),
 ): Promise<{ ok: boolean; status: number; body: () => Promise<T> }> {
-  const timeout = requestTimeoutMs();
-
   try {
     const response = await fetch(`${supervisorApi()}${path}`, {
       method: init?.method,
@@ -114,6 +113,34 @@ async function haFetch<T>(
   } catch (error) {
     throw describe(error, timeout);
   }
+}
+
+export async function fetchHaConfig(): Promise<Record<string, unknown> | null> {
+  const response = await haFetch<Record<string, unknown>>(
+    "/config",
+    undefined,
+    3_000,
+  );
+  return response.ok ? response.body() : null;
+}
+
+export async function fetchHaHistory(
+  entityId: string,
+  from: number,
+  to: number,
+): Promise<HaState[]> {
+  const query = new URLSearchParams({
+    filter_entity_id: entityId,
+    end_time: new Date(to).toISOString(),
+    significant_changes_only: "0",
+    skip_initial_state: "1",
+  });
+  const result = await haFetch<HaState[][]>(
+    `/history/period/${new Date(from).toISOString()}?${query}`,
+  );
+  if (!result.ok) return [];
+  const rows = (await result.body())?.[0];
+  return Array.isArray(rows) ? rows : [];
 }
 
 export async function fetchHaStates(): Promise<HaState[]> {

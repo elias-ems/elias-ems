@@ -241,6 +241,13 @@ export async function startHaMock({
       return sendJson(res, 401, { message: "Unauthorized" });
     }
 
+    if (pathname === "/core/api/config") {
+      return sendJson(res, 200, {
+        components: ["epexpredictor"],
+        time_zone: "Europe/Brussels",
+      });
+    }
+
     if (pathname === "/core/api/states") {
       return sendJson(res, 200, current);
     }
