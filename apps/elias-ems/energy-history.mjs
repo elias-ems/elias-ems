@@ -61,28 +61,76 @@ async function solarHours(sources, send, start, end) {
 }
 
 function usageCounters(sources) {
-  const flows = sources.flatMap((source) => {
+  const groups = {
+    import: [],
+    export: [],
+    solar: [],
+    discharge: [],
+    charge: [],
+    gridToBattery: [],
+    solarToBattery: [],
+    batteryToHome: [],
+    batteryToGrid: [],
+    home: [],
+  };
+  for (const source of sources) {
     const { type, stat_energy_from: from, stat_energy_to: to } = source;
     if (type === "grid") {
-      return [
-        ...(source.flow_from?.map((flow) => [flow.stat_energy_from, 1]) ??
-          (from ? [[from, 1]] : [])),
-        ...(source.flow_to?.map((flow) => [flow.stat_energy_to, -1]) ??
-          (to ? [[to, -1]] : [])),
-      ];
+      groups.import.push(...(source.flow_from?.map((flow) => flow.stat_energy_from) ?? [from]));
+      groups.export.push(...(source.flow_to?.map((flow) => flow.stat_energy_to) ?? [to]));
+    } else if (type === "solar") {
+      groups.solar.push(from);
+    } else if (type === "battery") {
+      const directions = {
+        gridToBattery: source.stat_energy_from_grid,
+        solarToBattery: source.stat_energy_from_solar,
+        batteryToHome: source.stat_energy_to_home,
+        batteryToGrid: source.stat_energy_to_grid,
+      };
+      if (Object.values(directions).some(Boolean)) {
+        for (const [group, id] of Object.entries(directions)) groups[group].push(id);
+      } else {
+        groups.discharge.push(from);
+        groups.charge.push(to);
+      }
+    } else if (type === "home") {
+      groups.home = [to];
     }
-    if (type === "solar") return [[from, 1]];
-    if (type === "battery")
-      return [
-        [from, 1],
-        [to, -1],
-      ];
-    return [];
+  }
+  return Object.fromEntries(
+    Object.entries(groups).map(([group, ids]) => [group, ids.filter(Boolean)]),
+  );
+}
+
+function householdHours(counters, stats, start, end) {
+  const hours = new Map();
+  for (const [group, ids] of Object.entries(counters)) {
+    for (const id of ids) {
+      for (const row of stats?.[id] ?? []) {
+        const at = row.start;
+        if (
+          !(at + hour > start && at + hour <= end) ||
+          (row.end != null && row.end !== at + hour) ||
+          !Number.isFinite(row.change)
+        )
+          continue;
+        const totals = hours.get(at) ?? {};
+        totals[group] = (totals[group] ?? 0) + row.change;
+        hours.set(at, totals);
+      }
+    }
+  }
+  return [...hours.entries()].sort(([a], [b]) => a - b).map(([at, totals]) => {
+    const flow = (group) => Math.max(0, totals[group] ?? 0);
+    const kwh = totals.home == null
+      ? flow("import") + flow("solar") + flow("discharge") + flow("batteryToHome")
+        + (counters.export.length ? flow("batteryToGrid") : 0)
+        - flow("export") - flow("charge")
+        - (counters.import.length ? flow("gridToBattery") : 0)
+        - (counters.solar.length ? flow("solarToBattery") : 0)
+      : flow("home");
+    return { start: at, end: at + hour, kwh };
   });
-  const counters = new Map(flows);
-  return flows.some(([id]) => !id) || counters.size !== flows.length
-    ? new Map()
-    : counters;
 }
 
 async function recordedHours(sources, send, start, end) {
@@ -93,7 +141,7 @@ async function recordedHours(sources, send, start, end) {
   const actualCounters = solarIds.every(Boolean)
     ? new Map(solarIds.map((id) => [id, 1]))
     : new Map();
-  const ids = [...new Set([...counters.keys(), ...actualCounters.keys()])];
+  const ids = [...new Set([...Object.values(counters).flat(), ...actualCounters.keys()])];
   if (!ids.length || end <= start) return { actual: [], used: [] };
   const stats = await send({
     type: "recorder/statistics_during_period",
@@ -106,7 +154,7 @@ async function recordedHours(sources, send, start, end) {
   });
   return {
     actual: meterHours(actualCounters, stats, start, end),
-    used: meterHours(counters, stats, start, end),
+    used: householdHours(counters, stats, start, end),
   };
 }
 

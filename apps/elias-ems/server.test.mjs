@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 
+import { readEnergyHistory } from "./energy-history.mjs";
 import { checkDependencies } from "./doctor.mjs";
 import { createApp } from "./server.js";
 import { startIngressProxy } from "../helper-pv-curtail/test/ingress-proxy.js";
@@ -716,4 +717,51 @@ test("evcc tariffs are charted independently of the Home Assistant market series
   const cleared = await (await fetch(new URL("/api/energy-forecast", restarted))).json();
   assert.deepEqual(cleared.tariffs, {});
   assert.deepEqual(cleared.points.map(({ price }) => price), [0.12]);
+});
+
+test("household usage uses available Recorder readings and prefers a home meter", async () => {
+  const hour = 3_600_000;
+  const start = Date.parse("2026-12-09T00:00:00+01:00");
+  const readings = (changes) =>
+    changes.map((change, i) => ({ start: start + i * hour, change }));
+  const stats = {
+    import: readings([2, 1, null, 2, null, 8]),
+    export: readings([0, 0.25]),
+    huawei: readings([0.25, 0.25]),
+    sma: readings([0.25]),
+    charge: readings([1, 0.5]),
+    discharge: readings([0, 0.25]),
+    home: readings([null, null, 0]),
+  };
+  const send = async (_options, command) => {
+    if (command.type === "energy/get_prefs") {
+      return {
+        energy_sources: [
+          { type: "grid", stat_energy_from: "import", stat_energy_to: "export" },
+          { type: "solar", stat_energy_from: "huawei" },
+          { type: "solar", stat_energy_from: "sma" },
+          { type: "battery", stat_energy_from: "discharge", stat_energy_to: "charge" },
+          { type: "home", stat_energy_to: "home" },
+        ],
+      };
+    }
+    assert.equal(command.type, "recorder/statistics_during_period");
+    assert.equal(command.period, "hour");
+    assert.deepEqual(command.types, ["change"]);
+    assert(command.statistic_ids.includes("home"));
+    return stats;
+  };
+  const { used, actual } = await readEnergyHistory(
+    {},
+    { start, end: start + 24 * hour },
+    start + 5.5 * hour,
+    send,
+  );
+  assert.deepEqual(used.map(({ start: at, kwh }) => [(at - start) / hour, kwh]), [
+    [0, 1.5],
+    [1, 0.75],
+    [2, 0],
+    [3, 2],
+  ]);
+  assert.deepEqual(actual.map(({ kwh }) => kwh), [0.5]);
 });
