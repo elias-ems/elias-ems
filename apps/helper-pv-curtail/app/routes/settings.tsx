@@ -31,6 +31,7 @@ import { readGrid, saveGrid } from "../lib/grid.server";
 import {
   forgetPriceSources,
   readPrices,
+  summarizeHaMarket,
   summarizePrices,
 } from "../lib/price-source.server";
 import { controlPriceSettings, parsePriceConfig } from "../lib/prices";
@@ -69,6 +70,7 @@ export async function loader() {
     curtailment,
     prices: prices.config,
     priceSummary: summarizePrices(prices.read),
+    marketSummary: summarizeHaMarket(prices.config),
   };
 }
 
@@ -293,8 +295,15 @@ export default function Settings({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { pvEntities, grid, batteries, curtailment, prices, priceSummary } =
-    loaderData;
+  const {
+    pvEntities,
+    grid,
+    batteries,
+    curtailment,
+    prices,
+    priceSummary,
+    marketSummary,
+  } = loaderData;
   const actionableChecks = pvDoctorChecks(
     { pvEntities, grid, prices },
     Boolean(curtailment.setupComplete),
@@ -348,6 +357,7 @@ export default function Settings({
           <PricesSection
             config={prices}
             summary={priceSummary}
+            market={marketSummary}
             actionData={actionData}
           />
         </div>

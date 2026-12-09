@@ -399,6 +399,59 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
         .poll(() => stack.ha.events.at(-1))
         .toMatchObject({
           eventType,
+          data: { released: false },
+        });
+      const entityId = "sensor.epexpredictor_be_price_prediction";
+      stack.ha.setState(entityId, "0.2143", {
+        unit_of_measurement: "EUR/kWh",
+        knownUntil: new Date(current).toISOString(),
+        prices: [{ startsAt: new Date(current).toISOString(), total: 0.2143 }],
+      });
+      stack.ha.events.length = 0;
+      const savedSensor = await save({
+        ...belgianPrices,
+        source: "ha-epex-predictor",
+        entityId,
+      });
+      expect(savedSensor).toContain('role="status">Price settings saved.');
+      expect(savedSensor).toContain(
+        "The Home Assistant sensor price differs from the published price.",
+      );
+      expect(savedSensor).toContain("Waiting for a verified market price.");
+      const savedSettings = await page("settings");
+      expect(savedSettings).toMatch(
+        new RegExp(`<input[^>]*name="entityId"[^>]*value="${entityId}"`),
+      );
+      expect(savedSettings).not.toContain("Price settings saved.");
+      const unverified = (await (
+        await fetch(new URL("api/price-forecast", stack.baseUrl))
+      ).json()) as HomePriceForecast;
+      expect(unverified.points).toContainEqual(
+        expect.objectContaining({
+          start: current,
+          market: 0.2143,
+          verified: false,
+        }),
+      );
+      expect(unverified.control).toMatchObject({ price: null });
+      await expect
+        .poll(() => stack.ha.events.at(-1))
+        .toMatchObject({
+          eventType,
+          data: { limit_percent: 100, released: true },
+        });
+      expect(stack.ha.events).not.toContainEqual(
+        expect.objectContaining({
+          eventType,
+          data: expect.objectContaining({ released: false }),
+        }),
+      );
+
+      await save(belgianPrices);
+      await expect
+        .poll(() => stack.ha.events.at(-1))
+        .toMatchObject({
+          eventType,
           data: { limit_percent: 42, released: false },
         });
       stack.ha.events.length = 0;

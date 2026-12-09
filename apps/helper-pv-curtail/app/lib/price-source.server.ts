@@ -45,6 +45,7 @@ type PriceSeries = {
   slots: PriceSlot[];
   forecast: PriceSlot[];
   forecastIssue: string | null;
+  unverified?: Map<string, string>;
   reason: string | null;
   timeZone?: string;
 };
@@ -113,22 +114,36 @@ function verifyPublishedPrices(
     }
   });
 
-  const slots = forecast.flatMap((slot) => {
+  const slots: PriceSlot[] = [];
+  const unverified = new Map<string, string>();
+  // Predictor rounds EUR/kWh to four decimal places.
+  for (const slot of forecast) {
     const start = Date.parse(slot.start);
     const market = reference.get(start);
-    // Predictor rounds EUR/kWh to four decimal places.
-    if (
-      start > cutoff ||
-      market === undefined ||
-      Math.abs(slot.spotPerKwh - market) > PREDICTOR_ROUNDING
-    )
-      return [];
-    return [{ ...slot, spotPerKwh: market }];
-  });
+    if (start > cutoff) {
+      unverified.set(
+        slot.start,
+        "The Home Assistant sensor reports an estimate for this interval.",
+      );
+    } else if (market === undefined) {
+      unverified.set(
+        slot.start,
+        "Energy-Charts has no published price for this interval in the selected bidding zone.",
+      );
+    } else if (Math.abs(slot.spotPerKwh - market) > PREDICTOR_ROUNDING) {
+      unverified.set(
+        slot.start,
+        "The Home Assistant sensor price differs from the published price.",
+      );
+    } else {
+      slots.push({ ...slot, spotPerKwh: market });
+    }
+  }
 
   return {
     slots,
     forecast,
+    unverified,
     forecastIssue: null,
     reason:
       "No verified published price covers the current slot. EPEX Predictor may only have forecasts, or the published price is missing or differs.",
@@ -392,7 +407,7 @@ async function refreshMarketPrices(config: PriceConfig): Promise<void> {
 
   entry.pending = (async () => {
     try {
-      const { slots, forecast, reason, forecastIssue, timeZone } =
+      const { slots, forecast, reason, forecastIssue, unverified, timeZone } =
         await fetchPrices(config, region, now, entry);
       entry.timeZone = timeZone;
       entry.checkedAt = now;
@@ -412,6 +427,7 @@ async function refreshMarketPrices(config: PriceConfig): Promise<void> {
       }
       entry.forecast = forecast;
       entry.forecastIssue = forecastIssue;
+      entry.unverified = unverified;
       if (fromHa || !forecastIssue) entry.slots = slots;
       entry.reason = reason;
       const finished = Date.now();
@@ -477,6 +493,34 @@ export async function readPrices() {
   const config = await readPriceConfig();
   await refreshPrices(config);
   return { config, read: cachedPrices(config) };
+}
+
+export function summarizeHaMarket(config: PriceConfig, now = Date.now()) {
+  if (config.source !== "ha-epex-predictor") return null;
+  const entry = cache.get(marketKey(config));
+  if (!entry) {
+    return {
+      verified: false,
+      detail: "Waiting for Home Assistant price data.",
+    };
+  }
+  if (entry.forecastIssue) {
+    return { verified: false, detail: entry.forecastIssue };
+  }
+  const slot = currentSlot(entry.forecast, now);
+  if (!slot) {
+    return {
+      verified: false,
+      detail: "The Home Assistant sensor has no price for this interval.",
+    };
+  }
+  const reason = entry.unverified?.get(slot.start);
+  if (reason) return { verified: false, detail: reason };
+  return {
+    verified: true,
+    detail:
+      "The latest sensor check matched the published price for this interval.",
+  };
 }
 
 export function summarizePrices(

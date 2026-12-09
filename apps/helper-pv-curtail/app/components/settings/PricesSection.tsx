@@ -45,8 +45,7 @@ function FormulaPreview({
   if (spotPerKwh === null) {
     return (
       <p style={hintStyle}>
-        Pick a bidding zone and save to see this worked out against a real
-        price.
+        A verified market price is needed to preview this formula.
       </p>
     );
   }
@@ -121,14 +120,17 @@ function FormulaField({
 export default function PricesSection({
   config,
   summary,
+  market,
   actionData,
 }: {
   config: PriceConfig;
   /** What the server made of the configured bidding zone, on the last load. */
   summary: PriceSourceSummary;
+  market: { verified: boolean; detail: string } | null;
   actionData?: SettingsActionData;
 }) {
   const navigation = useNavigation();
+  const saved = succeededFor(actionData, "prices");
   const errors = failureFor(actionData, "prices")?.errors ?? {};
   const isSaving =
     navigation.state !== "idle" &&
@@ -160,11 +162,9 @@ export default function PricesSection({
       <TrackedSettingsForm
         method="post"
         style={{ ...formStyle, marginTop: "1rem" }}
-        savedAction={
-          succeededFor(actionData, "prices") ? actionData : undefined
-        }
+        savedAction={saved ? actionData : undefined}
         actions={(changed) =>
-          (changed || isSaving) && (
+          changed || isSaving ? (
             <div>
               <SaveButton
                 className="primary-button"
@@ -172,7 +172,9 @@ export default function PricesSection({
                 label="Save prices"
               />
             </div>
-          )
+          ) : saved ? (
+            <p role="status">Price settings saved.</p>
+          ) : null
         }
       >
         <input type="hidden" name="intent" value="prices-save" />
@@ -302,7 +304,17 @@ export default function PricesSection({
 
         {summaryIsCurrent && (source !== "none" || tariffSource === "evcc") && (
           <>
-            <p style={summary.ok ? hintStyle : errorStyle}>{summary.detail}</p>
+            {market && (
+              <p style={hintStyle}>
+                <strong>Home Assistant market price</strong> · {market.detail}
+              </p>
+            )}
+            <p style={hintStyle}>
+              <strong>Export price for curtailment</strong> ·{" "}
+              {!summary.ok && market && !market.verified && usesFormulas
+                ? "Waiting for a verified market price."
+                : summary.detail}
+            </p>
             {(summary.spot || summary.consumption || summary.production) && (
               <p style={hintStyle}>
                 {[

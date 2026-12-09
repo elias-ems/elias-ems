@@ -145,9 +145,26 @@ it("applies a renamed HA sensor and switches from a tariff preview to EVCC contr
         },
         control: { price: 1.2, source: "Export formula" },
       });
-      expect(
-        (await post("settings", { ...fields, tariffSource: "evcc" })).ok,
-      ).toBe(true);
+      stack.ha.setState(entityId, "0.2143", {
+        unit_of_measurement: "EUR/kWh",
+        knownUntil: stamp(900_000),
+        prices: [
+          { startsAt: stamp(0), total: 0.2143 },
+          { startsAt: stamp(900_000), total: 0.2143 },
+        ],
+      });
+      const evccSaved = await post("settings", {
+        ...fields,
+        tariffSource: "evcc",
+      });
+      expect(evccSaved.ok).toBe(true);
+      const html = await evccSaved.text();
+      expect(html).toContain(
+        "The Home Assistant sensor price differs from the published price.",
+      );
+      expect(html).toContain(
+        "The current export price is available for curtailment.",
+      );
       expect((await forecast()).control).toMatchObject({
         price: -0.07,
         source: "EVCC feed-in tariff",
