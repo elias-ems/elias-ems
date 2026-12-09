@@ -5,14 +5,12 @@ its manifest, Dockerfile, and tests under `apps/`. Keep the catalog URL, app
 slugs, image names, and release tag conventions stable.
 
 See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md),
-[app releases](docs/app-releases.md),
-[build standards](docs/coding-standards/build.md), and
+[app releases](docs/app-releases.md), and
 [Home Assistant app standards](docs/coding-standards/home-assistant/app.md).
 
 ## Development
 
 `mise install` installs the versions pinned in `mise.toml`.
-Follow the [Node version alignment rule](docs/coding-standards/build.md#build-node-001--keep-node-versions-aligned) when changing Node.
 
 Run the Elias EMS route tests from the root:
 
