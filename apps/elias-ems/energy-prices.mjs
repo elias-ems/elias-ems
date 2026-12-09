@@ -1,11 +1,10 @@
-const slotMs = 15 * 60 * 1000;
-const dayMs = 24 * 60 * 60 * 1000;
+import {
+  hasEpexPrices,
+  parseEpexPrices,
+  parseRecordedEpexPrices,
+} from "../../libs/energy-prices/epex.mjs";
 
-function timestamp(value) {
-  return typeof value === "string" && /(?:Z|[+-]\d\d:\d\d)$/.test(value)
-    ? Date.parse(value)
-    : NaN;
-}
+const dayMs = 24 * 60 * 60 * 1000;
 
 function calendarFor(zone) {
   const options = { year: "numeric", month: "2-digit", day: "2-digit" };
@@ -40,13 +39,7 @@ function midnight(day, timeZone) {
 
 export function priceSources(sensors) {
   return sensors
-    .filter(
-      (sensor) =>
-        sensor.attributes?.unit_of_measurement === "EUR/kWh" &&
-        Array.isArray(sensor.attributes.prices) &&
-        sensor.state !== "unavailable" &&
-        sensor.state !== "unknown",
-    )
+    .filter(hasEpexPrices)
     .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
 }
 
@@ -62,31 +55,10 @@ export function priceClock(timeZone) {
 
 export function addRecordedPrices(forecast, history, now) {
   const time = priceClock(forecast.timeZone);
-  const recorded = new Map();
-  for (const row of history) {
-    const updated = timestamp(row.last_updated ?? row.last_changed);
-    const start = Math.floor(updated / slotMs) * slotMs;
-    const end = start + slotMs;
-    const price =
-      typeof row.state === "string" && row.state.trim()
-        ? Number(row.state)
-        : NaN;
-    if (
-      !Number.isFinite(price) ||
-      !(start >= forecast.start && end <= Math.min(now, forecast.end)) ||
-      !(start <= timestamp(row.attributes?.knownUntil)) ||
-      updated < (recorded.get(start)?.updated ?? 0)
-    )
-      continue;
-    recorded.set(start, {
-      start,
-      end,
-      price,
-      published: true,
-      label: time.format(start),
-      updated,
-    });
-  }
+  const recorded = new Map(
+    parseRecordedEpexPrices(history, forecast.start, Math.min(now, forecast.end))
+      .map((slot) => [slot.start, { ...slot, label: time.format(slot.start) }]),
+  );
   for (const slot of forecast.points) {
     if (slot.published || !recorded.has(slot.start))
       recorded.set(slot.start, slot);
@@ -99,20 +71,9 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
   const calendar = calendarFor(zone);
   const timeZone = calendar.resolvedOptions().timeZone;
   const day = Date.parse(`${calendar.format(now)}T00:00:00Z`);
-  const publishedThrough = timestamp(source?.attributes.knownUntil);
   const time = priceClock(timeZone);
-  const slots = new Map();
-  for (const point of source?.attributes.prices ?? []) {
-    const start = timestamp(point?.startsAt);
-    if (!Number.isFinite(start) || !Number.isFinite(point?.total)) continue;
-    slots.set(start, {
-      start,
-      end: start + slotMs,
-      price: point.total,
-      published: start <= publishedThrough,
-      label: time.format(start),
-    });
-  }
+  const orderedSlots = (parseEpexPrices(source?.attributes)?.intervals ?? [])
+    .map((slot) => ({ ...slot, label: time.format(slot.start) }));
 
   const dateLabel = new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
@@ -120,7 +81,6 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
     day: "numeric",
     month: "short",
   });
-  const orderedSlots = [...slots.values()].sort((a, b) => a.start - b.start);
   const lastPrice = Math.max(
     midnight(day, timeZone),
     orderedSlots.at(-1)?.start ?? -Infinity,

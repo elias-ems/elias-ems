@@ -18,6 +18,7 @@ on:
     paths:
       - "apps/elias-ems/**"
       - "libs/ui/**"
+      - "libs/energy-prices/**"
       - ".github/workflows/elias-ems-image.yml"
   workflow_dispatch:
     inputs:

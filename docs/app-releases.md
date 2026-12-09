@@ -14,7 +14,7 @@ Leave the manifest version alone in feature commits.
 For example, after checking CI for the exact release commit:
 
 ```bash
-git log --format='- %s' v1.0.0-alpha.67..HEAD -- apps/elias-ems
+git log --format='- %s' v1.0.0-alpha.67..HEAD -- apps/elias-ems libs/ui libs/energy-prices
 gh release create v1.0.0-alpha.68 --target "$(git rev-parse HEAD)" \
   --title "Elias ems 1.0.0-alpha.68" --notes-file /path/to/notes.md --prerelease
 ```
@@ -32,7 +32,7 @@ Leave the catalog manifest alone in feature commits. After checking CI for the
 exact release commit, create the release from that commit:
 
 ```bash
-git log --format='- %s' helper-pv-curtail-v0.1.30..HEAD -- apps/helper-pv-curtail libs/ui
+git log --format='- %s' helper-pv-curtail-v0.1.30..HEAD -- apps/helper-pv-curtail libs/ui libs/energy-prices
 gh release create helper-pv-curtail-v0.1.31 --target "$(git rev-parse HEAD)" \
   --title "PV Curtailment 0.1.31" --notes-file /path/to/notes.md --latest=false
 ```

@@ -1,3 +1,5 @@
+import { epexHistoryPath } from "../../../../libs/energy-prices/epex.mjs";
+
 const DEFAULT_SUPERVISOR_API = "http://supervisor/core/api";
 
 /**
@@ -129,14 +131,8 @@ export async function fetchHaHistory(
   from: number,
   to: number,
 ): Promise<HaState[]> {
-  const query = new URLSearchParams({
-    filter_entity_id: entityId,
-    end_time: new Date(to).toISOString(),
-    significant_changes_only: "0",
-    skip_initial_state: "1",
-  });
   const result = await haFetch<HaState[][]>(
-    `/history/period/${new Date(from).toISOString()}?${query}`,
+    epexHistoryPath(entityId, from, to),
   );
   if (!result.ok) return [];
   const rows = (await result.body())?.[0];

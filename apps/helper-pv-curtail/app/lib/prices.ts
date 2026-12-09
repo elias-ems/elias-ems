@@ -14,7 +14,11 @@
  * out — see `applyPrices` below for why that happens at read time.
  */
 
+import { evccAddress } from "../../../../libs/energy-prices/evcc.mjs";
+
 import { evaluateFormula, type Formula, parseFormula } from "./price-formula";
+
+export { evccAddress };
 
 export type PriceSourceKind = "none" | "epex-predictor" | "ha-epex-predictor";
 
@@ -78,26 +82,6 @@ export function isPriceSourceKind(value: unknown): value is PriceSourceKind {
 
 export function isPriceEntityId(value: unknown): value is string {
   return typeof value === "string" && /^sensor\.[a-z0-9_]+$/.test(value);
-}
-
-export function evccAddress(value: unknown): string | null {
-  if (typeof value !== "string" || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    if (
-      !["http:", "https:"].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    )
-      return null;
-    url.search = "";
-    url.hash = "";
-    return url.href.replace(/\/+$/, "");
-  } catch {
-    return null;
-  }
 }
 
 export function normalizePriceConfig(
@@ -257,6 +241,22 @@ export type PriceForecast = {
   region: string | null;
   attribution: string | null;
 };
+
+export function toMarketSlot({
+  start,
+  end,
+  price,
+}: {
+  start: number;
+  end: number;
+  price: number;
+}): PriceSlot {
+  return {
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    spotPerKwh: price,
+  };
+}
 
 /**
  * A slot with the contract applied — what a person or a strategy actually wants.
