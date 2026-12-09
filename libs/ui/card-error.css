@@ -1,0 +1,10 @@
+.card-error {
+  margin: 0 0 0.5rem;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.card-error a {
+  color: var(--color-link);
+}

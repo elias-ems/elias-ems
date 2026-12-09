@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { priceClock } from "../energy-prices.mjs";
+import { CardError } from "@ui/CardError";
 import { PriceModeSelector, priceModes } from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
 
@@ -191,6 +192,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
                 }),
               energy,
               timeZone,
+              evccConfigured: forecast.evccConfigured,
               next:
                 mobile.next ??
                 (energy?.solar.some(
@@ -211,6 +213,10 @@ export function EnergyPrices({ forecast: initialForecast }) {
 function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
   const title = forecast.days.join(" and ");
   const hours = chartHours(forecast.energy, forecast.start, forecast.end);
+  const unavailableTariffsReason = forecast.evccConfigured
+    ? undefined
+    : "No evcc URL configured. Add one in Settings.";
+  const missingEvcc = mode !== "market" && unavailableTariffsReason;
   return (
     <div
       className={`price-view price-view-${view}`}
@@ -218,7 +224,11 @@ function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
       data-window-label={title}
     >
       <div className="price-controls">
-        <PriceModeSelector mode={mode} onChange={onModeChange} />
+        <PriceModeSelector
+          mode={mode}
+          onChange={onModeChange}
+          unavailableTariffsReason={unavailableTariffsReason}
+        />
         <nav className="price-window" aria-label="Forecast window">
           <ForecastArrow
             direction="previous"
@@ -233,10 +243,16 @@ function PriceView({ forecast, view, onNavigate, mode, onModeChange }) {
         </nav>
       </div>
       {!forecast.points.length && (
-        <p className="price-note" role="status">
-          No {priceModes[mode].toLowerCase()} prices are available for this window.
-          {mode !== "market" && <>{" "}<Link to="/settings#evcc-url">Check evcc settings</Link>.</>}
-        </p>
+        <CardError>
+          {missingEvcc ? (
+            <>
+              {priceModes[mode]} prices require an evcc URL.{" "}
+              <Link to="/settings#evcc-url">Configure evcc in Settings</Link>.
+            </>
+          ) : (
+            <>No {priceModes[mode].toLowerCase()} prices are available for this window.</>
+          )}
+        </CardError>
       )}
       {forecast.points.length || hours.length ? (
         <Chart key={mode} {...forecast} title={title} hours={hours} view={view} mode={mode} />

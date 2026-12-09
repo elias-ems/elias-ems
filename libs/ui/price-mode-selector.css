@@ -35,3 +35,9 @@
 .price-mode-selector input:focus-visible + span {
   outline: 2px solid var(--color-focus);
 }
+
+
+.price-mode-selector input:disabled + span {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}

@@ -699,11 +699,17 @@ test("evcc tariffs are charted independently of the Home Assistant market series
     body: new URLSearchParams({ token, from: "evcc", evccUrl }),
   });
   assert.equal((await post("file:///etc/passwd")).status, 400);
+  const unconfigured = await (await fetch(base)).text();
+  assert.match(unconfigured, /<input[^>]*disabled=""[^>]*value="import"/);
+  assert.match(unconfigured, /<input[^>]*checked=""[^>]*value="market"/);
+  assert.match(unconfigured, /<input[^>]*disabled=""[^>]*value="export"/);
+  assert.match(unconfigured, /No evcc URL configured. Add one in Settings./);
   assert.equal((await post(evcc)).status, 200);
 
   const restarted = await startMockSupervisor(createApp(options), t);
   const response = await fetch(new URL("/api/energy-forecast", restarted));
   const forecast = await response.json();
+  assert.equal(forecast.evccConfigured, true);
   assert.deepEqual(forecast.points.map(({ price }) => price), [0.12]);
   assert.deepEqual(
     forecast.tariffs.import.map(({ price, published }) => [price, published]),
@@ -715,6 +721,7 @@ test("evcc tariffs are charted independently of the Home Assistant market series
   assert.match(home, /Energy price type/);
   assert.equal((await post("")).status, 200);
   const cleared = await (await fetch(new URL("/api/energy-forecast", restarted))).json();
+  assert.equal(cleared.evccConfigured, false);
   assert.deepEqual(cleared.tariffs, {});
   assert.deepEqual(cleared.points.map(({ price }) => price), [0.12]);
 });

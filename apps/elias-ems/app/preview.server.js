@@ -28,7 +28,8 @@ export function createPreview(options = {}) {
       settings.readEvccAddress(),
     ]);
     const home = path === "/";
-    const tariffs = home ? readEvccTariffs(evccAddress(address)) : null;
+    const configuredEvcc = evccAddress(address);
+    const tariffs = home ? readEvccTariffs(configuredEvcc) : null;
     const now = options.now?.() ?? Date.now();
     let source;
     let zone;
@@ -82,6 +83,7 @@ export function createPreview(options = {}) {
         new URL(request.url).searchParams.get("forecast"),
         await tariffs,
       );
+      forecast.evccConfigured = Boolean(configuredEvcc);
       const [energy, recorded] = await Promise.allSettled([
         readEnergyHistory(options.doctor ?? {}, forecast, now, options.energyCommand),
         source && readHistory && forecast.start < now
