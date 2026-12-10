@@ -78,3 +78,35 @@ export function parseRecordedEpexPrices(history, from, to) {
   }
   return [...intervals.values()];
 }
+
+/**
+ * @template {{entity_id: string}} T
+ * @param {T[]} sensors
+ * @param {string} [entityId]
+ * @param {T} [configured]
+ */
+export function selectEpexSensor(sensors, entityId, configured) {
+  if (entityId)
+    return configured?.entity_id === entityId && hasEpexPrices(configured)
+      ? configured
+      : undefined;
+  return sensors
+    .filter(hasEpexPrices)
+    .sort((a, b) => a.entity_id.localeCompare(b.entity_id))[0];
+}
+
+/**
+ * @template {import("./intervals.mjs").PriceInterval} T
+ * @template {import("./intervals.mjs").PriceInterval} R
+ * @param {T[]} forecast
+ * @param {R[]} history
+ */
+export function mergeEpexHistory(forecast, history) {
+  /** @type {Map<number, T | R>} */
+  const recorded = new Map(history.map((slot) => [slot.start, slot]));
+  for (const slot of forecast) {
+    if (slot.published || !recorded.has(slot.start))
+      recorded.set(slot.start, slot);
+  }
+  return [...recorded.values()].sort((a, b) => a.start - b.start);
+}
