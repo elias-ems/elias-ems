@@ -86,13 +86,13 @@ it("downloads, previews, rejects and restores settings through ingress", async (
       const active = await preview(
         serializeSettings({
           ...changed,
-          prices: { ...changed.prices, source: "epex-predictor", region: "BE" },
+          prices: { ...changed.prices, evccUrl: "http://evcc.local:7070" },
           curtailment: { ...changed.curtailment, enabled: true },
         }),
       );
       expect(active.status).toBe(200);
       expect(await active.text()).toContain(
-        "elias_ems_pv_curtail_roof_from_backup_pv_limit",
+        "After restore, check the EVCC feed-in rate before enabling PV curtailment.",
       );
       expect(await read()).toEqual(original);
 

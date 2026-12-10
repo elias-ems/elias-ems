@@ -12,24 +12,17 @@ import {
   type CurtailmentBand,
   type CurtailmentConfig,
   isCurtailmentStrategyId,
-  NO_CURTAILABLE_ARRAY_ERROR,
-  NO_GRID_ERROR,
-  NO_PRICES_ERROR,
   parseCurtailmentConfig,
 } from "./curtailment";
 import { readCurtailmentConfig } from "./curtailment-config.server";
 import { appendDiagnostic } from "./diagnostics.server";
-import { type Grid, isGridConfigured } from "./grid";
+import type { Grid } from "./grid";
 import { readGrid } from "./grid.server";
-import { parseFormula } from "./price-formula";
 import { forgetPriceSources } from "./price-source.server";
 import {
-  controlPriceSettings,
   evccAddress,
-  isPriceConfigured,
   isPriceEntityId,
-  isPriceSourceKind,
-  PRICE_REGIONS,
+  normalizePriceConfig,
   type PriceConfig,
   parsePriceConfig,
 } from "./prices";
@@ -46,7 +39,7 @@ import { publishedLimitPercent } from "./pv-limits.server";
 import { replaceSettings } from "./store.server";
 
 const FORMAT = "helper-pv-curtail-settings";
-const VERSION = 1;
+const VERSION = 2;
 const previewKey = randomBytes(32);
 export const BACKUP_MAX_BYTES = 256 * 1024;
 
@@ -95,16 +88,8 @@ const curtailmentShape: Shape<CurtailmentConfig> = {
 
 const gridShape: Shape<Grid> = { powerEntityId: text };
 const priceShape: Shape<PriceConfig> = {
-  source: isPriceSourceKind,
   entityId: (value) => value === undefined || isPriceEntityId(value),
-  tariffSource: (value) =>
-    value === undefined || value === "formula" || value === "evcc",
   evccUrl: (value) => value === undefined || evccAddress(value) !== null,
-  region: (value) =>
-    value === "" ||
-    (typeof value === "string" && Object.hasOwn(PRICE_REGIONS, value)),
-  consumptionFormula: text,
-  productionFormula: text,
 };
 
 export class SettingsBackupError extends Error {}
@@ -238,13 +223,18 @@ export function parseSettingsBackup(payload: string): Settings {
     throw new SettingsBackupError("This file is not valid JSON.");
   }
   const backup = object(decoded, "Backup");
-  if (backup.format !== FORMAT || backup.version !== VERSION) {
+  if (
+    backup.format !== FORMAT ||
+    (backup.version !== VERSION && backup.version !== 1)
+  ) {
     throw new SettingsBackupError(
       "This is not a supported PV Curtailment settings backup.",
     );
   }
   const settings = settingsFields(backup.settings, true);
-  const { batteries, pvEntities, grid, curtailment, prices } = settings;
+  settings.curtailment.enabled = false;
+  settings.prices = normalizePriceConfig(settings.prices);
+  const { batteries, pvEntities, curtailment, prices } = settings;
 
   batteries.forEach((battery, index) => {
     validateForm(`Battery ${index + 1}`, parseBattery(formFor(battery)));
@@ -259,17 +249,6 @@ export function parseSettingsBackup(payload: string): Settings {
   }
   validateUnique(pvEntities, pvSlug, "PV arrays");
   validateForm("Prices", parsePriceConfig(formFor(prices)));
-  // The form skips inactive formulas, but backups can carry them forward.
-  if (prices.source === "none" || prices.tariffSource === "evcc") {
-    for (const formula of [
-      prices.consumptionFormula,
-      prices.productionFormula,
-    ]) {
-      const parsed = parseFormula(formula);
-      if (!parsed.ok) throw new SettingsBackupError(`Prices: ${parsed.error}`);
-    }
-  }
-
   const curtailmentForm = formFor(curtailment);
   curtailment.bands.forEach((band, index) => {
     for (const key of [
@@ -282,17 +261,6 @@ export function parseSettingsBackup(payload: string): Settings {
   });
   validateForm("PV curtailment", parseCurtailmentConfig(curtailmentForm));
 
-  if (curtailment.enabled && !isGridConfigured(grid)) {
-    throw new SettingsBackupError(`PV curtailment: ${NO_GRID_ERROR}`);
-  }
-  if (curtailment.enabled && !pvEntities.some(isCurtailable)) {
-    throw new SettingsBackupError(
-      `PV curtailment: ${NO_CURTAILABLE_ARRAY_ERROR}`,
-    );
-  }
-  if (curtailment.enabled && !isPriceConfigured(prices)) {
-    throw new SettingsBackupError(`PV curtailment: ${NO_PRICES_ERROR}`);
-  }
   return settings;
 }
 
@@ -317,8 +285,7 @@ export async function restoreSettings(incoming: Settings, revision: string) {
       await pauseCurtailment(
         async () => {
           const pricesChanged =
-            controlPriceSettings(current.prices) !==
-            controlPriceSettings(incoming.prices);
+            current.prices.evccUrl !== incoming.prices.evccUrl;
           const releases = current.pvEntities
             .filter(isCurtailable)
             .filter((old) => {

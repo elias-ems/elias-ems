@@ -1,9 +1,4 @@
 import type { ForecastWindow } from "./price-forecast";
-import type { PriceRegion } from "./prices";
-
-export function marketTimeZone(region: PriceRegion): string {
-  return region === "PT" ? "Europe/Lisbon" : "Europe/Brussels";
-}
 
 export function forecastWindow(now: number, timeZone: string): ForecastWindow {
   const calendar = new Intl.DateTimeFormat("en-CA", {

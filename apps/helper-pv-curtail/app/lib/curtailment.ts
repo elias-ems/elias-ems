@@ -110,8 +110,7 @@ export type CurtailmentConfig = {
    * The production leg with the contract applied, not the raw exchange price:
    * an injection fee can make a positive spot into a negative earning, and it
    * is what a kWh actually earns that decides whether exporting it is worth
-   * doing. See `applyPrices` in `prices.ts` for why that is derived at read
-   * time.
+   * doing. The helper reads the current EVCC feed-in tariff for each decision.
    *
    * Configurable rather than a hardcoded 0 because a contract with a
    * per-kWh injection fee has a break-even somewhere above zero, and because
@@ -428,7 +427,7 @@ export const NO_CURTAILABLE_ARRAY_ERROR =
  * answer is to generate — so an enabled feature would simply never act.
  */
 export const NO_PRICES_ERROR =
-  "Configure an export price source before enabling PV curtailment.";
+  "Configure the EVCC feed-in tariff before enabling PV curtailment.";
 
 /**
  * What a charger power has to be, when there is one at all.

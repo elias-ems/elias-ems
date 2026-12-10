@@ -6,7 +6,11 @@ import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
 import type { EntryContext, RouterContextProvider } from "react-router";
 import { ServerRouter } from "react-router";
-import { requestPriceTick, syncControlLoop } from "./lib/control-loop.server";
+import {
+  requestPriceTick,
+  syncControlLoop,
+  withSettingsLock,
+} from "./lib/control-loop.server";
 import { startPriceRefresh } from "./lib/price-source.server";
 
 startPriceRefresh(requestPriceTick);
@@ -14,8 +18,9 @@ startPriceRefresh(requestPriceTick);
 // Fire and forget: nothing about serving the first request depends on this, and
 // a failure here (an unreadable /data, say) must not stop the panel from coming
 // up and showing why.
-syncControlLoop().catch((error) => {
-  console.error("Could not start the PV curtailment loop:", error);
+withSettingsLock(() => syncControlLoop()).catch((error) => {
+  if (!(error instanceof Response))
+    console.error("Could not start the PV curtailment loop:", error);
 });
 
 export const streamTimeout = 5_000;

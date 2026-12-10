@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -7,24 +7,20 @@ import type { HomePriceForecast } from "../../app/lib/price-forecast";
 import { defaultStates } from "../ha-mock.js";
 import { startStack } from "../stack.js";
 
-it("applies a renamed HA sensor and switches from a tariff preview to EVCC control through ingress", async () => {
+it("discovers and applies a renamed HA sensor and reads EVCC feed-in independently through ingress", async () => {
   const dataDir = await mkdtemp(
     path.join(os.tmpdir(), "helper-price-sources-"),
   );
   const now = Math.floor(Date.now() / 900_000) * 900_000;
   const stamp = (offset: number) => new Date(now + offset).toISOString();
   const entityId = "sensor.rooftop_market_price";
+  const legacyRequests: string[] = [];
   const priceApi = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("Content-Type", "application/json");
-    if (url.pathname === "/published") {
-      response.end(
-        JSON.stringify({
-          unix_seconds: [now / 1000, (now + 900_000) / 1000],
-          price: [200, 200],
-          unit: "EUR / MWh",
-        }),
-      );
+    if (["/published", "/predictor"].includes(url.pathname)) {
+      legacyRequests.push(url.pathname);
+      response.writeHead(500).end();
       return;
     }
     expect(request.headers.authorization).toBeUndefined();
@@ -102,34 +98,20 @@ it("applies a renamed HA sensor and switches from a tariff preview to EVCC contr
       expect(await (await fetch(url("diagnostics"))).text()).toContain(
         entityId,
       );
-      expect(
-        (
-          await post("diagnostics", {
-            intent: "apply-price-sensor",
-            entityId,
-            region: "BE",
-          })
-        ).ok,
-      ).toBe(true);
-      expect((await forecast()).control).toMatchObject({
-        price: 0.2,
-        source: "Export formula",
-      });
-
+      expect((await forecast()).marketSensor).toBe(entityId);
       const fields = {
         intent: "prices-save",
-        source: "ha-epex-predictor",
         entityId,
-        region: "BE",
-        consumptionFormula: "price",
-        productionFormula: "price + 1",
         evccUrl: `${priceApiUrl}/evcc/`,
       };
       expect((await post("settings", fields)).ok).toBe(true);
+      await expect
+        .poll(async () => (await forecast()).control?.price)
+        .toBe(-0.07);
       expect(await forecast()).toMatchObject({
         points: expect.arrayContaining([
-          expect.objectContaining({ market: 0.2, verified: true }),
-          expect.objectContaining({ market: -0.5, verified: false }),
+          expect.objectContaining({ price: 0.2, verified: true }),
+          expect.objectContaining({ price: -0.5, verified: false }),
         ]),
         tariffs: {
           import: {
@@ -143,35 +125,22 @@ it("applies a renamed HA sensor and switches from a tariff preview to EVCC contr
             ],
           },
         },
-        control: { price: 1.2, source: "Export formula" },
+        control: { price: -0.07, source: "EVCC feed-in tariff" },
       });
-      stack.ha.setState(entityId, "0.2143", {
-        unit_of_measurement: "EUR/kWh",
-        knownUntil: stamp(900_000),
-        prices: [
-          { startsAt: stamp(0), total: 0.2143 },
-          { startsAt: stamp(900_000), total: 0.2143 },
-        ],
-      });
-      const evccSaved = await post("settings", {
-        ...fields,
-        tariffSource: "evcc",
-      });
-      expect(evccSaved.ok).toBe(true);
-      const html = await evccSaved.text();
-      expect(html).toContain(
-        "The Home Assistant sensor price differs from the published price.",
+      expect((await post("settings", { ...fields, entityId: "" })).ok).toBe(
+        true,
       );
-      expect(html).toContain(
-        "The current export price is available for curtailment.",
-      );
-      expect((await forecast()).control).toMatchObject({
-        price: -0.07,
-        source: "EVCC feed-in tariff",
+      expect(
+        (await post("diagnostics", { intent: "apply-price-sensor", entityId }))
+          .ok,
+      ).toBe(true);
+      stack.ha.setState(entityId, "unavailable");
+      expect(await forecast()).toMatchObject({
+        issue: expect.stringContaining("Saved market sensor"),
+        points: [],
+        control: { price: -0.07 },
       });
-      expect(await (await fetch(url("diagnostics"))).text()).toContain(
-        "-0.07 EUR/kWh",
-      );
+      expect(legacyRequests).toEqual([]);
     } finally {
       await stack.close();
     }
@@ -179,6 +148,73 @@ it("applies a renamed HA sensor and switches from a tariff preview to EVCC contr
     await new Promise<void>((resolve, reject) =>
       priceApi.close((error) => (error ? reject(error) : resolve())),
     );
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+it("releases an unconfirmed controller on upgrade and asks for a feed-in check after restart", async () => {
+  const dataDir = await mkdtemp(
+    path.join(os.tmpdir(), "helper-startup-check-"),
+  );
+  const write = (file: string, value: unknown) =>
+    writeFile(path.join(dataDir, file), JSON.stringify(value));
+  try {
+    await Promise.all([
+      write("curtailment.json", { enabled: true, setupComplete: true }),
+      write("prices.json", {
+        source: "epex-predictor",
+        region: "BE",
+        productionFormula: "price",
+      }),
+      write("pv-entities.json", [
+        {
+          id: "roof",
+          title: "Roof",
+          curtailable: true,
+          ratedPowerW: 4000,
+          powerEntityId: "sensor.inverter_power",
+          controlMode: "modulating",
+          stepLimitPercent: null,
+        },
+      ]),
+    ]);
+
+    const first = await startStack({ dataDir });
+    try {
+      await expect
+        .poll(() => first.ha.events)
+        .toEqual([
+          expect.objectContaining({
+            eventType: "elias_ems_pv_curtail_roof_pv_limit",
+            data: expect.objectContaining({
+              limit_percent: 100,
+              released: true,
+            }),
+          }),
+        ]);
+      await expect
+        .poll(async () => {
+          const response = await fetch(
+            new URL("api/v1/settings", first.baseUrl),
+          );
+          const body = await response.json();
+          return body.settings.curtailment.enabled;
+        })
+        .toBe(false);
+    } finally {
+      await first.close();
+    }
+
+    const restarted = await startStack({ dataDir });
+    try {
+      expect(await (await fetch(restarted.baseUrl)).text()).toContain(
+        "Check EVCC feed-in",
+      );
+      expect(restarted.ha.events).toEqual([]);
+    } finally {
+      await restarted.close();
+    }
+  } finally {
     await rm(dataDir, { recursive: true, force: true });
   }
 });

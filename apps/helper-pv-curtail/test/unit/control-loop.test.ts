@@ -48,11 +48,6 @@ import {
   stopHaLive,
 } from "../../app/lib/ha-live.server";
 import { cachedPrices } from "../../app/lib/price-source.server";
-import {
-  DEFAULT_PRICE_CONFIG,
-  parsePriceFormulas,
-  priceSlot,
-} from "../../app/lib/prices";
 import { savePriceConfig } from "../../app/lib/prices.server";
 import {
   addPvEntity,
@@ -95,25 +90,8 @@ const PV_ARRAY = {
   stepLimitPercent: null,
 };
 
-/**
- * Prices whose *sign* is fixed regardless of when the suite runs.
- *
- * The mock's price series is a real-shaped day, so what it says right now
- * depends on the wall clock — which is exactly what a test must not depend on.
- * A production formula with a large constant in it puts the injection price
- * unambiguously on one side of the threshold whatever the spot happens to be,
- * and it exercises the thing that actually decides: the production leg with the
- * contract applied, not the exchange price.
- */
-const PRICES = (productionFormula: string) => ({
-  source: "epex-predictor" as const,
-  region: "BE" as const,
-  consumptionFormula: "price",
-  productionFormula,
-});
-
-const NEGATIVE_INJECTION = PRICES("price - 10");
-const POSITIVE_INJECTION = PRICES("price + 10");
+const NEGATIVE_INJECTION = { evccUrl: "http://negative.invalid" };
+const POSITIVE_INJECTION = { evccUrl: "http://positive.invalid" };
 
 /** Curtailment on, and acting at once unless a case is about the settle rule. */
 const CURTAILMENT = {
@@ -200,13 +178,12 @@ afterAll(async () => {
 
 beforeEach(async () => {
   vi.mocked(cachedPrices).mockImplementation((config) => ({
-    now:
-      config.source === "none"
-        ? null
-        : priceSlot(
-            { start: "", end: "", spotPerKwh: 0.2 },
-            parsePriceFormulas(config),
-          ),
+    now: config.evccUrl
+      ? {
+          productionPerKwh:
+            config.evccUrl === POSITIVE_INJECTION.evccUrl ? 10.2 : -9.8,
+        }
+      : null,
     error: null,
   }));
   process.env.SUPERVISOR_API = ha.apiUrl;
@@ -219,7 +196,7 @@ beforeEach(async () => {
   for (const battery of await listBatteries()) await removeBattery(battery.id);
   for (const entity of await listPvEntities()) await removePvEntity(entity.id);
   await saveGrid(GRID);
-  await savePriceConfig(DEFAULT_PRICE_CONFIG);
+  await savePriceConfig({});
   // Battery control plans in its own loop; this one only carries PV
   // curtailment, which each case switches on for itself.
   await saveCurtailmentConfig({
@@ -822,10 +799,7 @@ it("switches to the new price interval without a meter event", async () => {
   const boundary = Date.parse("2026-11-25T12:15:00Z");
   await curtailing();
   vi.mocked(cachedPrices).mockImplementation(() => ({
-    now: priceSlot(
-      { start: "", end: "", spotPerKwh: Date.now() < boundary ? -0.1 : 0.1 },
-      parsePriceFormulas(PRICES("price")),
-    ),
+    now: { productionPerKwh: Date.now() < boundary ? -0.1 : 0.1 },
     error: null,
   }));
 

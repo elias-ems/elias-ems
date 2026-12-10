@@ -38,7 +38,6 @@ it("releases a curtailed array when its EVCC rate expires into an estimate and r
   const address = "http://evcc.local";
   const config = {
     ...DEFAULT_PRICE_CONFIG,
-    tariffSource: "evcc" as const,
     evccUrl: address,
   };
   let estimate = true;

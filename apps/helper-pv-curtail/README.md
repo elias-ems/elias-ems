@@ -11,7 +11,7 @@ Using Claude or Codex with HA-MCP? Follow the [agent onboarding runbook](docs/ha
 1. In Home Assistant, add `https://github.com/elias-ems/elias-ems` to the app store repositories.
 2. Install **Elias-ems PV Curtailment**, start it, and open its web UI. Home Assistant builds the image locally on amd64 or aarch64.
 3. In **Settings**, choose a signed grid power sensor in watts (positive for import), then add each PV array's current power sensor. For arrays you want to limit, enable curtailment on the array and enter its inverter's rated AC output in watts.
-4. In **Settings → Prices**, choose your market source and tariff formulas, or use your EVCC feed-in tariff. A threshold of zero curtails when exporting costs money.
+4. In **Settings → Prices**, enter your EVCC URL to use its feed-in tariff. A threshold of zero curtails when exporting costs money.
 5. Follow **Finish setup** on Home, and open **Diagnostics → Doctor** to review live readings and setup checks. If a grid or PV power sensor is missing or unavailable, use **Find a power sensor**, check its reading, and apply it while curtailment is disabled. Review the export price and inverter settings, then adapt the automation YAML for each array. Enable PV curtailment once the grid, price source, and inverter settings are configured. Use **Diagnostics** to check decisions and event delivery.
 
 If you migrate an array from elias-ems, disable its old curtailment first, then update the automation's event trigger to the new name shown in Settings. Renaming an array can change that name. If you already use the standalone app, update any inverter automation listening for the previous `helper_pv_curtail_` prefix as part of the upgrade.
@@ -28,8 +28,8 @@ If you migrate an array from elias-ems, disable its old curtailment first, then 
    curtailment state.
 4. Stop the old helper and verify its inverter limits are released before
    applying the backup in the new app. Disable **Start on boot** on the old
-   helper so a reboot cannot start both. Applying a backup with curtailment
-   enabled can start sending events immediately.
+   helper so a reboot cannot start both. Review the current EVCC feed-in rate
+   after applying the backup, then enable curtailment.
 5. Check the new app's Home and Diagnostics pages. Export its settings again
    to verify they match. Existing automations can keep their event names when
    the array settings and generated event names match the old app.
@@ -40,11 +40,13 @@ belongs to the old app identity and is useful for recovering that installation.
 
 ## Price sources
 
-For formula-based tariffs, select **EPEX Predictor** to fetch market prices directly, or **Home Assistant · EPEX Predictor** to read an existing integration sensor. In **Diagnostics → Doctor**, choose a discovered HA sensor and bidding zone, or enter the entity ID in **Settings → Prices**. The helper checks market intervals against published day-ahead prices from [Energy-Charts](https://api.energy-charts.info/) before using your export formula. Enter the import and export formulas from your electricity contract.
+Market prices come from Home Assistant's EPEX Predictor integration. Use **Diagnostics → Doctor** to select a discovered sensor, or enter its entity ID in **Settings → Prices**. An empty field uses automatic discovery. Home charts the sensor's market estimates, published values, and available Recorder history in Home Assistant's time zone.
 
-To preview EVCC tariffs, save the **EVCC URL** reachable from the helper and leave **Market price with formulas** selected for curtailment. Home can now show EVCC’s Import and Export tariffs alongside the selected Market source. Compare the feed-in rate in Home with EVCC, then select **EVCC feed-in tariff** under **Tariff source for curtailment** to use that rate as-is. EVCC must return a current EUR feed-in interval. EVCC-only setups can leave the market source unconfigured.
+Save the **EVCC URL** reachable from the helper to show Import and Export tariffs. Curtailment uses the current EVCC feed-in rate in EUR/kWh. Doctor shows the rate used for decisions. The helper releases PV limits when the current rate is missing, estimated, stale, or ambiguous. A missing market sensor still allows curtailment with a usable feed-in tariff.
 
-Home charts today and tomorrow, including forecasts and available historical prices. Doctor shows the export price actually used for curtailment. When a current, eligible export price is unavailable, the helper releases PV limits. Price interval changes trigger decisions independently of meter updates.
+### Check the EVCC tariff after upgrading
+
+On startup, the helper pauses active curtailment and releases the arrays if its EVCC URL has yet to be confirmed in this version. It reads your existing HA sensor and EVCC URL. Set up your contract's feed-in tariff in EVCC, review the current rate in Doctor, then enable curtailment. A restored backup also needs this check before it can control the arrays.
 
 ## Home dashboard
 
@@ -79,8 +81,7 @@ curtailment settings. Home Assistant credentials, automations and runtime
 history stay in their original locations.
 
 To restore, choose a file, select **Preview backup**, then review the changes
-before selecting **Apply backup**. Applying may release existing PV limits and
-start curtailment with the restored settings. Check that the entity IDs and
+before selecting **Apply backup**. Applying releases any active PV limits. Check the current EVCC feed-in rate in Doctor before enabling the restored controller. Check that the entity IDs and
 inverter automations match the Home Assistant installation receiving the backup.
 Use a Home Assistant backup if you need to roll back the app version and its
 data together.

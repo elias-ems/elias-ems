@@ -45,24 +45,22 @@ export default function ForecastChart({
   }
 
   const { points, window } = forecast;
-  const priceType =
-    preferredMode ??
-    (points.length
-      ? "market"
-      : forecast.tariffs?.export.points.length
-        ? "export"
-        : forecast.tariffs?.import.points.length
-          ? "import"
-          : "market");
+  const availability = {
+    market: points.length,
+    import: forecast.tariffs?.import.points.length,
+    export: forecast.tariffs?.export.points.length,
+  };
+  const enabled =
+    preferredMode && (preferredMode === "market" || forecast.tariffs);
+  const priceType = enabled
+    ? preferredMode
+    : ((Object.keys(priceModes) as PriceMode[]).find(
+        (mode) => availability[mode],
+      ) ?? "market");
   const tariff =
     priceType === "market" ? undefined : forecast.tariffs?.[priceType];
   const issue = tariff ? tariff.issue : forecast.issue;
-  const bars =
-    tariff?.points ??
-    points.flatMap((point) => {
-      const price = point[priceType];
-      return price === null ? [] : [{ ...point, price }];
-    });
+  const bars = tariff?.points ?? points;
   const prices = bars.map(({ price }) => price);
   const low = Math.min(0, ...prices);
   const high = Math.max(0, ...prices);
@@ -88,14 +86,14 @@ export default function ForecastChart({
   return (
     <TitledCard title="Energy prices">
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <PriceModeSelector mode={priceType} onChange={choosePriceType} />
+        <PriceModeSelector
+          mode={priceType}
+          onChange={choosePriceType}
+          unavailableTariffsReason={
+            forecast.tariffs ? undefined : "Set an EVCC URL to show tariffs."
+          }
+        />
       </div>
-      {tariff && forecast.control?.source !== "EVCC feed-in tariff" && (
-        <p style={hintStyle}>
-          EVCC tariff preview. Select EVCC feed-in tariff in Settings to use it
-          for curtailment.
-        </p>
-      )}
       {bars.length > 0 && (
         <>
           <div

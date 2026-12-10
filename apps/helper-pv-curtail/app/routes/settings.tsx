@@ -16,9 +16,11 @@ import {
   updateBattery,
 } from "../lib/batteries.server";
 import {
+  pauseCurtailment,
   releasePvArray,
   releasePvArrays,
   withCurtailmentPaused,
+  withSettingsLock,
 } from "../lib/control-loop.server";
 import { parseCurtailmentConfig } from "../lib/curtailment";
 import {
@@ -26,16 +28,21 @@ import {
   saveCurtailmentConfig,
 } from "../lib/curtailment-config.server";
 import { appendDiagnostic } from "../lib/diagnostics.server";
+import { formatMoney } from "../lib/formatters";
 import { parseGrid } from "../lib/grid";
 import { readGrid, saveGrid } from "../lib/grid.server";
 import {
+  cachedPrices,
   forgetPriceSources,
-  readPrices,
-  summarizeHaMarket,
-  summarizePrices,
+  readHomePriceForecast,
+  refreshPrices,
 } from "../lib/price-source.server";
-import { controlPriceSettings, parsePriceConfig } from "../lib/prices";
-import { readPriceConfig, savePriceConfig } from "../lib/prices.server";
+import { parsePriceConfig } from "../lib/prices";
+import {
+  confirmEvccFeedIn,
+  readPriceConfig,
+  savePriceConfig,
+} from "../lib/prices.server";
 import {
   DUPLICATE_PV_SLUG_ERROR,
   isCurtailable,
@@ -55,22 +62,26 @@ import { useCardFlash } from "../lib/use-card-flash";
 import type { Route } from "./+types/settings";
 
 export async function loader() {
-  const [pvEntities, grid, batteries, curtailment, prices] = await Promise.all([
-    listPvEntities(),
-    readGrid(),
-    listBatteries(),
-    readCurtailmentConfig(),
-    readPrices(),
-  ]);
+  const [pvEntities, grid, batteries, curtailment, prices, forecast] =
+    await Promise.all([
+      listPvEntities(),
+      readGrid(),
+      listBatteries(),
+      readCurtailmentConfig(),
+      readPriceConfig(),
+      readHomePriceForecast(),
+    ]);
 
   return {
     pvEntities,
     grid,
     batteries,
     curtailment,
-    prices: prices.config,
-    priceSummary: summarizePrices(prices.read),
-    marketSummary: summarizeHaMarket(prices.config),
+    prices,
+    marketIssue: forecast.issue,
+    feedInDetail:
+      forecast.control?.detail ??
+      `Current EVCC feed-in tariff ${formatMoney(forecast.control?.price ?? null, "EUR/kWh")}.`,
   };
 }
 
@@ -80,11 +91,9 @@ function editedId(formData: FormData): string | null {
   return id ? String(id) : null;
 }
 
-export function action(args: Route.ActionArgs) {
-  return withCurtailmentPaused(() => settingsAction(args));
-}
+const failed = (result: SettingsActionData) => data(result, { status: 400 });
 
-async function settingsAction({ request }: Route.ActionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   let formData: FormData;
   if (
     request.headers.get("Content-Type")?.split(";")[0].trim() ===
@@ -105,9 +114,52 @@ async function settingsAction({ request }: Route.ActionArgs) {
     formData = await request.formData();
   }
   const intent = String(formData.get("intent") ?? "");
+  if (intent === "prices-save")
+    return withSettingsLock(() => savePrices(formData));
+  return withCurtailmentPaused(() => settingsAction(formData, intent));
+}
 
-  const failed = (result: SettingsActionData) => data(result, { status: 400 });
+async function savePrices(formData: FormData) {
+  const parsed = parsePriceConfig(formData);
+  if (!parsed.ok) {
+    return failed({ section: "prices", recordId: null, errors: parsed.errors });
+  }
 
+  const previous = await readPriceConfig();
+  const saved = { section: "prices" as const, ok: true as const };
+  if (previous.evccUrl === parsed.config.evccUrl) {
+    await savePriceConfig(parsed.config);
+    return saved;
+  }
+
+  return pauseCurtailment(
+    async () => {
+      const curtailment = await readCurtailmentConfig();
+      if (curtailment.enabled) {
+        if (!(await releasePvArrays())) {
+          return failed({
+            section: "prices",
+            recordId: null,
+            errors: {
+              evccUrl:
+                "Could not release PV limits. Check Diagnostics before changing EVCC.",
+            },
+          });
+        }
+        await saveCurtailmentConfig({ ...curtailment, enabled: false });
+      }
+      await savePriceConfig(parsed.config);
+      forgetPriceSources();
+      void refreshPrices(parsed.config).catch((error) =>
+        appendDiagnostic("prices", "warn", String(error)),
+      );
+      return saved;
+    },
+    { releaseOnDisable: false },
+  );
+}
+
+async function settingsAction(formData: FormData, intent: string) {
   switch (intent) {
     case "pv-add":
     case "pv-update": {
@@ -238,50 +290,22 @@ async function settingsAction({ request }: Route.ActionArgs) {
             errors: { enabled: error },
           });
         }
+        if (!previous.enabled) {
+          await refreshPrices(prices);
+          const { error: priceError } = cachedPrices(prices);
+          if (priceError) {
+            return failed({
+              section: "curtailment",
+              recordId: null,
+              errors: { enabled: priceError },
+            });
+          }
+          await confirmEvccFeedIn(prices);
+        }
       }
 
       await saveCurtailmentConfig(parsed.config);
       return { section: "curtailment" as const, ok: true as const };
-    }
-
-    case "prices-save": {
-      const parsed = parsePriceConfig(formData);
-      if (!parsed.ok) {
-        return failed({
-          section: "prices",
-          recordId: null,
-          errors: parsed.errors,
-        });
-      }
-
-      const previous = await readPriceConfig();
-      const changeForControl =
-        controlPriceSettings(previous) !== controlPriceSettings(parsed.config);
-      if (
-        changeForControl &&
-        (await readCurtailmentConfig()).enabled &&
-        !(await releasePvArrays())
-      ) {
-        return failed({
-          section: "prices",
-          recordId: null,
-          errors: {
-            tariffSource:
-              "Could not release the PV arrays. Check Diagnostics before changing the control price.",
-          },
-        });
-      }
-      await savePriceConfig(parsed.config);
-      if (changeForControl) forgetPriceSources();
-
-      const { read } = await readPrices();
-      appendDiagnostic(
-        "prices",
-        read.error ? "warn" : "info",
-        summarizePrices(read).detail,
-      );
-
-      return { section: "prices" as const, ok: true as const };
     }
 
     default:
@@ -301,8 +325,8 @@ export default function Settings({
     batteries,
     curtailment,
     prices,
-    priceSummary,
-    marketSummary,
+    marketIssue,
+    feedInDetail,
   } = loaderData;
   const actionableChecks = pvDoctorChecks(
     { pvEntities, grid, prices },
@@ -356,8 +380,8 @@ export default function Settings({
           <BatteriesSection batteries={batteries} actionData={actionData} />
           <PricesSection
             config={prices}
-            summary={priceSummary}
-            market={marketSummary}
+            marketIssue={marketIssue}
+            feedInDetail={feedInDetail}
             actionData={actionData}
           />
         </div>

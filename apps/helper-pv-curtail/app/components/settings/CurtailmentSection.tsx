@@ -152,7 +152,7 @@ export default function CurtailmentSection({
           step="any"
           defaultValue={config.priceThresholdPerKwh}
           error={errors.priceThresholdPerKwh}
-          hint="Uses your grid export price after the tariff formula. At 0, curtailment starts when exporting costs money."
+          hint="Uses the current EVCC feed-in tariff. At 0, curtailment starts when exporting costs money."
         />
 
         <div>

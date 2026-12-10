@@ -7,7 +7,10 @@ import {
   planCurtailment,
 } from "./curtail";
 import type { CurtailmentConfig } from "./curtailment";
-import { readCurtailmentConfig } from "./curtailment-config.server";
+import {
+  readCurtailmentConfig,
+  saveCurtailmentConfig,
+} from "./curtailment-config.server";
 import type { DiagnosticsLevel, DiagnosticsOrigin } from "./diagnostics";
 import { appendDiagnostic } from "./diagnostics.server";
 import { type Grid, isGridConfigured } from "./grid";
@@ -15,7 +18,7 @@ import { readGrid } from "./grid.server";
 import { onHaChange } from "./ha-live.server";
 import { cachedPrices, PRICE_SLOT_MS } from "./price-source.server";
 import type { PriceConfig } from "./prices";
-import { readPriceConfig } from "./prices.server";
+import { hasConfirmedEvccFeedIn, readPriceConfig } from "./prices.server";
 import { isCurtailable, type PvEntity, pvSlug } from "./pv-entities";
 import { listPvEntities } from "./pv-entities.server";
 import {
@@ -610,8 +613,53 @@ let shutdownArmed = false;
 let shuttingDown = false;
 let settingsQueue = Promise.resolve();
 
+let startupReleaseRetry: ReturnType<typeof setTimeout> | undefined;
+
+async function checkStartupControl(): Promise<void> {
+  const config = await readCurtailmentConfig();
+  if (!config.enabled || (await hasConfirmedEvccFeedIn())) return;
+  stopControlLoop();
+  await pendingControlTick();
+
+  if (
+    await releasePvArrays().catch((error) => {
+      logLoop(
+        "warn",
+        `Could not release PV limits during startup: ${String(error)}`,
+      );
+      return false;
+    })
+  ) {
+    clearTimeout(startupReleaseRetry);
+    startupReleaseRetry = undefined;
+    await saveCurtailmentConfig({ ...config, enabled: false });
+    logLoop(
+      "warn",
+      "Curtailment was paused. Review the current EVCC feed-in rate before enabling it.",
+    );
+    return;
+  }
+
+  if (!startupReleaseRetry) {
+    startupReleaseRetry = setTimeout(() => {
+      startupReleaseRetry = undefined;
+      void withSettingsLock(() => syncControlLoop()).catch((error) => {
+        if (!(error instanceof Response)) logLoop("error", String(error));
+      });
+    }, IDLE_TICK_MS);
+    startupReleaseRetry.unref();
+  }
+  throw new Response(
+    "Waiting for Home Assistant to accept the PV release before setup can continue.",
+    { status: 503 },
+  );
+}
+
 export function withSettingsLock<T>(work: () => Promise<T>): Promise<T> {
-  const result = settingsQueue.then(work);
+  const result = settingsQueue.then(async () => {
+    await checkStartupControl();
+    return work();
+  });
   settingsQueue = result.then(
     () => undefined,
     () => undefined,

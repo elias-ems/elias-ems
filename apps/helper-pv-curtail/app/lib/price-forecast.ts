@@ -6,15 +6,8 @@ export type ForecastWindow = {
 
 export type HomePriceForecast = {
   window: ForecastWindow;
-  points: {
-    start: number;
-    end: number;
-    market: number;
-    import: number | null;
-    export: number | null;
-    verified: boolean;
-    label: string;
-  }[];
+  points: TariffSeries["points"];
+  marketSensor?: string;
   issue: string | null;
   tariffs?: { import: TariffSeries; export: TariffSeries };
   control?: {
