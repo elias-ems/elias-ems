@@ -1,5 +1,6 @@
 import {
   hasEpexPrices,
+  mergeEpexHistory,
   parseEpexPrices,
   parseRecordedEpexPrices,
 } from "../../libs/energy-prices/epex.mjs";
@@ -55,15 +56,9 @@ export function priceClock(timeZone) {
 
 export function addRecordedPrices(forecast, history, now) {
   const time = priceClock(forecast.timeZone);
-  const recorded = new Map(
-    parseRecordedEpexPrices(history, forecast.start, Math.min(now, forecast.end))
-      .map((slot) => [slot.start, { ...slot, label: time.format(slot.start) }]),
-  );
-  for (const slot of forecast.points) {
-    if (slot.published || !recorded.has(slot.start))
-      recorded.set(slot.start, slot);
-  }
-  forecast.points = [...recorded.values()].sort((a, b) => a.start - b.start);
+  const recorded = parseRecordedEpexPrices(history, forecast.start, Math.min(now, forecast.end))
+    .map((slot) => ({ ...slot, label: time.format(slot.start) }));
+  forecast.points = mergeEpexHistory(forecast.points, recorded);
 }
 
 export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tariffs = {}) {

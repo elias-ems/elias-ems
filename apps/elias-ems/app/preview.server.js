@@ -1,3 +1,4 @@
+import { selectEpexSensor } from "../../../libs/energy-prices/epex.mjs";
 import { randomUUID } from "node:crypto";
 import { createContext } from "react-router";
 import { checkDependencies } from "../doctor.mjs";
@@ -43,7 +44,7 @@ export function createPreview(options = {}) {
         sensorNeedsAttention = Boolean(
           statesAvailable && entityId && !configuredSource,
         );
-        source = entityId ? configuredSource : candidates[0];
+        source = selectEpexSensor(sensors, entityId, configuredSource);
         zone = timeZone;
         readHistory = history;
       },
