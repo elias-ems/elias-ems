@@ -80,7 +80,7 @@ it("uses the outgoing array for release and commits only after release and write
   }
 });
 
-it("round-trips the HA market sensor and EVCC tariff in version one settings backups", async () => {
+it("round-trips the HA market sensor and EVCC tariff in version two settings backups", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "helper-pv-price-backup-"),
   );
@@ -91,10 +91,7 @@ it("round-trips the HA market sensor and EVCC tariff in version one settings bac
       ...original,
       prices: {
         ...original.prices,
-        source: "ha-epex-predictor" as const,
-        region: "BE" as const,
         entityId: "sensor.rooftop_market_price",
-        tariffSource: "evcc" as const,
         evccUrl: "http://evcc.local:7070",
       },
     };
@@ -102,6 +99,17 @@ it("round-trips the HA market sensor and EVCC tariff in version one settings bac
     expect(restored).toEqual(settings);
     await restoreSettings(restored, previewRevision(original, restored));
     expect(await readSettings()).toEqual(settings);
+    const legacy = JSON.parse(serializeSettings(settings));
+    legacy.version = 1;
+    legacy.settings.prices = {
+      ...settings.prices,
+      source: "epex-predictor",
+      productionFormula: "price - 0.05",
+    };
+    legacy.settings.curtailment.enabled = true;
+    const migrated = parseSettingsBackup(JSON.stringify(legacy));
+    expect(migrated.prices).toEqual(settings.prices);
+    expect(migrated.curtailment.enabled).toBe(false);
   } finally {
     vi.unstubAllEnvs();
     await rm(directory, { recursive: true, force: true });

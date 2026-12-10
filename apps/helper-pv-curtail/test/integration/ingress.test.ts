@@ -10,9 +10,10 @@ import {
 import { forecastWindow } from "../../app/lib/forecast-window.server";
 import type { HomeStatus } from "../../app/lib/home-status";
 import type { HomePriceForecast } from "../../app/lib/price-forecast";
+import { defaultStates } from "../ha-mock.js";
 import { startStack } from "../stack.js";
 
-it("configures EPEX Predictor through ingress and releases on unverified prices, disable and shutdown", async () => {
+it("configures EVCC through ingress and releases on missing feed-in rates, disable and shutdown", async () => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), "helper-pv-curtail-"));
   const now = Date.now();
   const current = Math.floor(now / 900_000) * 900_000;
@@ -21,33 +22,22 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
   const priceApi = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("Content-Type", "application/json");
-    if (url.pathname === "/predictor") {
-      const region = url.searchParams.get("region");
-      expect(["BE", "NL"]).toContain(region);
-      expect(url.searchParams.get("unit")).toBe("EUR_PER_KWH");
-      expect(Date.parse(url.searchParams.get("startTs") ?? "")).toBe(today);
+    if (url.pathname.endsWith("/api/state")) {
+      response.end(JSON.stringify({ result: "EUR" }));
+    } else if (url.pathname === "/api/tariff/feedin") {
       response.end(
         JSON.stringify({
-          prices: slots.map((ts) => ({
-            startsAt: new Date(ts).toISOString(),
-            total: 0.2,
-          })),
-          knownUntil:
-            region === "NL"
-              ? new Date(current - 900_000).toISOString()
-              : new Date(current).toISOString(),
+          rates: [
+            {
+              start: new Date(current).toISOString(),
+              end: new Date(current + 1_800_000).toISOString(),
+              value: -9.8,
+            },
+          ],
         }),
       );
     } else {
-      expect(["BE", "NL"]).toContain(url.searchParams.get("bzn"));
-      expect(Number(url.searchParams.get("start"))).toBe(today / 1000);
-      response.end(
-        JSON.stringify({
-          unix_seconds: slots.map((slot) => slot / 1000),
-          price: slots.map(() => 200),
-          unit: "EUR / MWh",
-        }),
-      );
+      response.writeHead(404).end();
     }
   });
   await new Promise<void>((resolve) =>
@@ -57,9 +47,25 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
     const address = priceApi.address();
     if (!address || typeof address === "string")
       throw new Error("Price mock unavailable");
+    const evccUrl = `http://127.0.0.1:${address.port}`;
+    const entityId = "sensor.epexpredictor_be_price_prediction";
     const stack = await startStack({
       dataDir,
-      priceApiUrl: `http://127.0.0.1:${address.port}`,
+      haStates: [
+        ...(await defaultStates()),
+        {
+          entity_id: entityId,
+          state: "0.2",
+          attributes: {
+            unit_of_measurement: "EUR/kWh",
+            knownUntil: new Date(current).toISOString(),
+            prices: slots.map((ts) => ({
+              startsAt: new Date(ts).toISOString(),
+              total: 0.2,
+            })),
+          },
+        },
+      ],
     });
     try {
       const home = await fetch(stack.baseUrl);
@@ -108,9 +114,7 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
             entityId,
           }),
         });
-      expect(initialDiagnostics).toContain(
-        "Select EPEX Predictor and a bidding zone in Settings.",
-      );
+      expect(initialDiagnostics).toContain("Enter an EVCC URL in Settings.");
       expect(html).toContain(
         "Choose a grid power sensor before enabling PV curtailment.",
       );
@@ -237,42 +241,32 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       expect(
         (await applySensor("grid", "", "sensor.inverter_power")).status,
       ).toBe(400);
-      const belgianPrices = {
-        intent: "prices-save",
-        source: "epex-predictor",
-        region: "BE",
-        consumptionFormula: "price",
-        productionFormula: "price - 10",
-      };
-      expect(await save(belgianPrices)).toContain(
+      const evccSettings = { intent: "prices-save", evccUrl, entityId };
+      expect(await save(evccSettings)).toContain(
         "elias_ems_pv_curtail_south_roof_pv_limit",
       );
-      const persisted = await (await fetch(settings)).text();
-      expect(persisted).toContain('value="BE" selected=""');
-      expect(persisted).toContain("-9.80 EUR/kWh");
+      const persisted = await page("settings");
+      expect(persisted).toContain(evccUrl);
 
-      const forecast = (await (
-        await fetch(new URL("api/price-forecast", stack.baseUrl))
-      ).json()) as HomePriceForecast;
+      const readForecast = async () =>
+        (await (
+          await fetch(new URL("api/price-forecast", stack.baseUrl))
+        ).json()) as HomePriceForecast;
+      const forecast = await readForecast();
       expect(forecast.window.tomorrow).toBe(tomorrow);
       expect(forecast.points).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({
-            start: today,
-            market: 0.2,
-            import: 0.2,
-            export: -9.8,
-            verified: true,
-          }),
+          expect.objectContaining({ start: today, price: 0.2, verified: true }),
           expect.objectContaining({
             start: tomorrow,
-            market: 0.2,
-            import: 0.2,
-            export: -9.8,
+            price: 0.2,
             verified: false,
           }),
         ]),
       );
+      await expect
+        .poll(async () => (await readForecast()).control?.price)
+        .toBe(-9.8);
       const chart = await (await fetch(stack.baseUrl)).text();
       expect(chart).toContain(
         "Market prices in EUR per kWh for today and tomorrow",
@@ -377,77 +371,31 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       await expect
         .poll(async () => (await homeStatus()).devices[1].reading)
         .toBe(1234.5);
-      expect(await save({ ...belgianPrices, region: "NL" })).toContain(
-        "No verified published price covers the current slot",
-      );
+      await save({ ...evccSettings, evccUrl: `${evccUrl}/no-tariff` });
+      await expect
+        .poll(async () => (await readForecast()).control?.detail)
+        .toBe("EVCC has no feed-in tariff configured.");
       await expect
         .poll(() => stack.ha.events.at(-1))
         .toMatchObject({
           eventType,
           data: { limit_percent: 100, released: true },
         });
-      await expect
-        .poll(async () => (await homeStatus()).limits[0])
-        .toMatchObject({
-          title: "South roof",
-          percent: 100,
-          watts: 5000,
-          released: true,
-        });
-      await save(belgianPrices);
-      await expect
-        .poll(() => stack.ha.events.at(-1))
-        .toMatchObject({
-          eventType,
-          data: { released: false },
-        });
-      const entityId = "sensor.epexpredictor_be_price_prediction";
+
       stack.ha.setState(entityId, "0.2143", {
         unit_of_measurement: "EUR/kWh",
-        knownUntil: new Date(current).toISOString(),
+        knownUntil: new Date(current - 900_000).toISOString(),
         prices: [{ startsAt: new Date(current).toISOString(), total: 0.2143 }],
       });
-      stack.ha.events.length = 0;
-      const savedSensor = await save({
-        ...belgianPrices,
-        source: "ha-epex-predictor",
-        entityId,
-      });
+      const savedSensor = await save(evccSettings);
       expect(savedSensor).toContain('role="status">Price settings saved.');
-      expect(savedSensor).toContain(
-        "The Home Assistant sensor price differs from the published price.",
-      );
-      expect(savedSensor).toContain("Waiting for a verified market price.");
-      const savedSettings = await page("settings");
-      expect(savedSettings).toMatch(
-        new RegExp(`<input[^>]*name="entityId"[^>]*value="${entityId}"`),
-      );
-      expect(savedSettings).not.toContain("Price settings saved.");
-      const unverified = (await (
-        await fetch(new URL("api/price-forecast", stack.baseUrl))
-      ).json()) as HomePriceForecast;
-      expect(unverified.points).toContainEqual(
-        expect.objectContaining({
-          start: current,
-          market: 0.2143,
-          verified: false,
-        }),
-      );
-      expect(unverified.control).toMatchObject({ price: null });
       await expect
-        .poll(() => stack.ha.events.at(-1))
-        .toMatchObject({
-          eventType,
-          data: { limit_percent: 100, released: true },
-        });
-      expect(stack.ha.events).not.toContainEqual(
-        expect.objectContaining({
-          eventType,
-          data: expect.objectContaining({ released: false }),
-        }),
+        .poll(async () => (await readForecast()).control?.price)
+        .toBe(-9.8);
+      await save({ ...curtailment, enabled: "on" });
+      expect((await readForecast()).points).toContainEqual(
+        expect.objectContaining({ price: 0.2143, verified: false }),
       );
-
-      await save(belgianPrices);
       await expect
         .poll(() => stack.ha.events.at(-1))
         .toMatchObject({
@@ -464,10 +412,10 @@ it("configures EPEX Predictor through ingress and releases on unverified prices,
       );
       expect(await page("./")).not.toContain("Finish setup");
       expect(await page("settings")).not.toContain(">Doctor</h2>");
-      await save({ ...belgianPrices, source: "none" });
+      await save({ ...evccSettings, evccUrl: "" });
       expect(await page("settings")).toContain(">Doctor</h2>");
       expect(await page("./")).not.toContain("Finish setup");
-      await save(belgianPrices);
+      await save(evccSettings);
       expect(await page("settings")).not.toContain(">Doctor</h2>");
       stack.ha.events.length = 0;
       await save({ ...curtailment, enabled: "on" });

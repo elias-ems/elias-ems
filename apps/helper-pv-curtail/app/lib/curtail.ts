@@ -310,7 +310,7 @@ export type CurtailInput = {
   /**
    * What a kWh put on the grid earns right now, with the contract applied.
    * Null when there is no forecast, the slot has run out, or the production
-   * formula does not parse — all of which mean "we do not know", and none of
+   * tariff data has expired — all of which mean "we do not know", and none of
    * which mean "zero".
    */
   productionPricePerKwh: number | null;

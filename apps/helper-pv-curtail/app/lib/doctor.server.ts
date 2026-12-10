@@ -3,13 +3,7 @@ import { readCurtailmentConfig } from "./curtailment-config.server";
 import { readGrid, saveGrid } from "./grid.server";
 import { fetchHaState, fetchHaStates, type HaState } from "./ha.server";
 import { isEpexPriceSensor } from "./ha-prices.server";
-import { forgetPriceSources, refreshPrices } from "./price-source.server";
-import {
-  isPriceEntityId,
-  normalizePriceConfig,
-  PRICE_REGIONS,
-  type PriceRegion,
-} from "./prices";
+import { isPriceEntityId } from "./prices";
 import { readPriceConfig, savePriceConfig } from "./prices.server";
 import { listPvEntities, updatePvEntity } from "./pv-entities.server";
 import { toNumber } from "./readings.server";
@@ -93,31 +87,13 @@ export async function applyPowerSensor(form: FormData) {
 
 export async function applyPriceSensor(form: FormData) {
   const entityId = form.get("entityId");
-  const region = form.get("region");
-  if (
-    !isPriceEntityId(entityId) ||
-    typeof region !== "string" ||
-    !Object.hasOwn(PRICE_REGIONS, region)
-  )
-    return "Choose a price sensor and bidding zone.";
-
+  if (!isPriceEntityId(entityId)) return "Choose a price sensor.";
   const sensor = await fetchHaState(entityId).catch(() => null);
   if (!isEpexPriceSensor(sensor) || sensor.entity_id !== entityId)
     return "That sensor no longer reports a EUR/kWh price series.";
 
   return withSettingsLock(async () => {
-    if ((await readCurtailmentConfig()).enabled)
-      return "Open Price settings to change sources while curtailment is enabled.";
-    const config = await readPriceConfig();
-    const selected = normalizePriceConfig({
-      ...config,
-      source: "ha-epex-predictor",
-      entityId,
-      region: region as PriceRegion,
-    });
-    await savePriceConfig(selected);
-    forgetPriceSources();
-    await refreshPrices(selected);
+    await savePriceConfig({ ...(await readPriceConfig()), entityId });
     return null;
   });
 }

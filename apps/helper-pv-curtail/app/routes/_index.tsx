@@ -8,21 +8,25 @@ import { readHomeStatus } from "../lib/home-status.server";
 import { usePolledJson } from "../lib/json-fetch";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import { readHomePriceForecast } from "../lib/price-source.server";
+import { hasConfirmedEvccFeedIn } from "../lib/prices.server";
 import { pvDoctorChecks } from "../lib/pv-onboarding";
 import { readSettings } from "../lib/settings-backup.server";
 import type { Route } from "./+types/_index";
 
 export async function loader() {
-  const [forecast, status, settings] = await Promise.all([
+  const [forecast, status, settings, confirmed] = await Promise.all([
     readHomePriceForecast(),
     readHomeStatus(),
     readSettings(),
+    hasConfirmedEvccFeedIn(),
   ]);
   const setupComplete = Boolean(settings.curtailment.setupComplete);
   const checks = pvDoctorChecks(settings, setupComplete);
   return {
     forecast,
     status,
+    needsFeedInCheck: setupComplete && !confirmed,
+    evccConfigured: Boolean(settings.prices.evccUrl),
     nextStep: setupComplete
       ? undefined
       : checks.find((check) => check.actionable),
@@ -62,6 +66,21 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 Review automation templates
               </AppPageLink>
             </p>
+          )}
+        </TitledCard>
+      )}
+      {loaderData.needsFeedInCheck && (
+        <TitledCard title="Check EVCC feed-in">
+          <p>
+            Review the current feed-in rate in Doctor before enabling
+            curtailment.
+          </p>
+          {loaderData.evccConfigured ? (
+            <AppPageLink to="/diagnostics">Check feed-in rate</AppPageLink>
+          ) : (
+            <AppPageLink to="/settings" section="price-settings">
+              Configure EVCC
+            </AppPageLink>
           )}
         </TitledCard>
       )}

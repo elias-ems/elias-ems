@@ -72,7 +72,6 @@ export default function Diagnostics({
           config={loaderData.priceConfig}
           discovery={loaderData.discovery}
           forecast={loaderData.prices}
-          enabled={loaderData.enabled}
         />
         <PvCurtailmentChecklist
           arrays={loaderData.arrays}

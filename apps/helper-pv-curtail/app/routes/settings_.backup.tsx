@@ -9,7 +9,6 @@ import {
 } from "../components/form";
 import { withSettingsLock } from "../lib/control-loop.server";
 import { appendDiagnostic } from "../lib/diagnostics.server";
-import { isCurtailable, pvLimitEventType, pvSlug } from "../lib/pv-entities";
 import {
   BACKUP_MAX_BYTES,
   parseSettingsBackup,
@@ -179,30 +178,9 @@ export default function SettingsBackup({ actionData }: Route.ComponentProps) {
           >
             <h3 id="backup-preview">Restore preview</h3>
             <p>
-              After restore, PV curtailment will be
-              {preview.incoming.curtailment.enabled ? "on" : "off"}.
+              After restore, check the EVCC feed-in rate before enabling PV
+              curtailment.
             </p>
-            {preview.incoming.curtailment.enabled && changes.length > 0 && (
-              <>
-                <p>
-                  Confirm that your inverter automations listen for these
-                  events.
-                </p>
-                <ul>
-                  {preview.incoming.pvEntities
-                    .filter(isCurtailable)
-                    .map((array) => (
-                      <li key={array.id}>
-                        {array.title} ({array.ratedPowerW} W)
-                        {" · "}
-                        <code style={{ overflowWrap: "anywhere" }}>
-                          {pvLimitEventType(pvSlug(array))}
-                        </code>
-                      </li>
-                    ))}
-                </ul>
-              </>
-            )}
             {changes.length === 0 ? (
               <p>This backup matches your current settings.</p>
             ) : (

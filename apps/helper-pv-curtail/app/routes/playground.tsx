@@ -21,9 +21,7 @@ const forecast: HomePriceForecast = {
     return {
       start: start + index * hour,
       end: start + (index + 1) * hour,
-      market,
-      import: market + 0.125,
-      export: market * 0.98 - 0.015,
+      price: market,
       verified: index < 24,
       label: `${index < 24 ? "Today" : "Tomorrow"} ${String(index % 24).padStart(2, "0")}:00`,
     };

@@ -1,16 +1,21 @@
 import {
   hasEpexPrices,
   parseRecordedEpexPrices,
+  selectEpexSensor,
 } from "../../../../libs/energy-prices/epex.mjs";
-import { priceInstant } from "../../../../libs/energy-prices/intervals.mjs";
+import {
+  type PriceInterval,
+  priceInstant,
+} from "../../../../libs/energy-prices/intervals.mjs";
 import {
   fetchHaConfig,
   fetchHaHistory,
+  fetchHaState,
   fetchHaStates,
   type HaState,
 } from "./ha.server";
 import { readHaEntityRegistry } from "./ha-live.server";
-import { isPriceEntityId, type PriceSlot, toMarketSlot } from "./prices";
+import { isPriceEntityId } from "./prices";
 
 export function isEpexPriceSensor(
   state: HaState | null,
@@ -20,7 +25,7 @@ export function isEpexPriceSensor(
   );
 }
 
-export async function discoverHaPriceSensors() {
+async function loadHaPriceSensors() {
   try {
     const [config, states, registry] = await Promise.all([
       fetchHaConfig(),
@@ -38,7 +43,9 @@ export async function discoverHaPriceSensors() {
       .filter(
         ({ entity_id }) =>
           ids?.has(entity_id) ?? entity_id.startsWith("sensor.epexpredictor_"),
-      )
+      );
+    const candidates = sensors;
+    const metadata = candidates
       .map(({ entity_id }) => {
         const uniqueId = entries?.find(
           (entry) => entry.entity_id === entity_id,
@@ -64,8 +71,9 @@ export async function discoverHaPriceSensors() {
       Array.isArray(config?.components) &&
       config.components.includes("epexpredictor");
     return {
-      sensors,
-      issue: sensors.length
+      candidates,
+      sensors: metadata,
+      issue: metadata.length
         ? null
         : loaded
           ? "EPEX Predictor is loaded. No available EUR/kWh price sensor was found."
@@ -75,10 +83,31 @@ export async function discoverHaPriceSensors() {
     };
   } catch {
     return {
+      candidates: [],
       sensors: [],
       issue: "Could not read Home Assistant price sensors.",
     };
   }
+}
+
+export async function discoverHaPriceSensors() {
+  const { sensors, issue } = await loadHaPriceSensors();
+  return { sensors, issue };
+}
+
+export async function readHaMarket(entityId?: string) {
+  if (entityId) {
+    const configured = await fetchHaState(entityId).catch(() => null);
+    const sensor = selectEpexSensor([], entityId, configured ?? undefined);
+    return {
+      sensor,
+      issue: sensor
+        ? null
+        : `Saved market sensor ${entityId} is unavailable. Choose another sensor or clear the setting for automatic discovery.`,
+    };
+  }
+  const { candidates, issue } = await loadHaPriceSensors();
+  return { sensor: selectEpexSensor(candidates), issue };
 }
 
 export async function readHaPriceTimeZone(): Promise<string | undefined> {
@@ -96,8 +125,8 @@ export async function readHaPriceHistory(
   entityId: string,
   from: number,
   now: number,
-): Promise<PriceSlot[]> {
+): Promise<PriceInterval[]> {
   if (from >= now) return [];
   const rows = await fetchHaHistory(entityId, from, now).catch(() => []);
-  return parseRecordedEpexPrices(rows, from, now).map(toMarketSlot);
+  return parseRecordedEpexPrices(rows, from, now);
 }
