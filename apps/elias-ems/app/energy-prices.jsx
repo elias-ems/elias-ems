@@ -3,6 +3,7 @@ import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { forecastWindow } from "../../../libs/energy-prices/forecast-window.mjs";
 import { priceClock } from "../energy-prices.mjs";
 import { CardError } from "@ui/CardError";
+import { ForecastSkeleton, loadingForecastDays, unloadedRanges } from "@ui/ForecastSkeleton";
 import { PriceModeSelector, priceModes } from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
 
@@ -155,8 +156,8 @@ export function EnergyPrices({ forecast: initialForecast }) {
     } else {
       focusedArrow.current = null;
     }
-    const label = view.dataset.windowLabel;
-    setAnnouncement(loading ? `Loading ${label}` : label);
+    const { loadingLabel, windowLabel } = view.dataset;
+    setAnnouncement(loadingLabel ? `Loading ${loadingLabel}` : windowLabel);
   }, [displayedWindow, key, loading]);
 
   return (
@@ -210,8 +211,10 @@ function PriceView({ forecast, windowInfo, loading, view, onNavigate, preferredM
   const allPrices = { ...tariffs, market: forecast.points };
   const eligibleModes = forecast.evccConfigured ? Object.keys(priceModes) : ["market"];
   const mode = preferredMode ?? eligibleModes.find((mode) => allPrices[mode]?.some(overlaps)) ?? "market";
-  const points = (loading ? [] : allPrices[mode] ?? [])
-    .filter(overlaps)
+  const sourcePoints = allPrices[mode] ?? [];
+  const ranges = loading ? unloadedRanges(windowInfo, forecast) : [];
+  const points = sourcePoints
+    .filter((point) => point.start < end && point.end > start)
     .map((point) => ({
       ...point,
       start: Math.max(point.start, start),
@@ -219,7 +222,8 @@ function PriceView({ forecast, windowInfo, loading, view, onNavigate, preferredM
       label: point.start < start ? priceClock(timeZone).format(start) : point.label,
     }));
   const title = days.join(" and ");
-  const hours = loading ? [] : chartHours(forecast.energy, start, end);
+  const pendingDays = loadingForecastDays(windowInfo, ranges);
+  const hours = chartHours(forecast.energy, start, end);
   const unavailableTariffsReason = forecast.evccConfigured
     ? undefined
     : "No evcc URL configured. Add one in Settings.";
@@ -229,6 +233,7 @@ function PriceView({ forecast, windowInfo, loading, view, onNavigate, preferredM
       className={`price-view price-view-${view}`}
       data-price-view={view}
       data-window-label={title}
+      data-loading-label={pendingDays.length ? pendingDays.join(" and ") : undefined}
     >
       <div className="price-controls">
         <PriceModeSelector
@@ -249,38 +254,33 @@ function PriceView({ forecast, windowInfo, loading, view, onNavigate, preferredM
           />
         </nav>
       </div>
-      <div aria-busy={loading || undefined}>
-        {loading ? (
-          <PriceSkeleton {...windowInfo} />
-        ) : (
-          <>
-            {!points.length && (
-              <CardError>
-                {missingEvcc ? (
-                  <>
-                    {priceModes[mode]} prices require an evcc URL.{" "}
-                    <Link to="/settings#evcc-url">Configure evcc in Settings</Link>.
-                  </>
-                ) : (
-                  <>No {priceModes[mode].toLowerCase()} prices are available for this window.</>
-                )}
-              </CardError>
+      <div aria-busy={ranges.length > 0 || undefined}>
+        {!loading && !points.length && (
+          <CardError>
+            {missingEvcc ? (
+              <>
+                {priceModes[mode]} prices require an evcc URL.{" "}
+                <Link to="/settings#evcc-url">Configure evcc in Settings</Link>.
+              </>
+            ) : (
+              <>No {priceModes[mode].toLowerCase()} prices are available for this window.</>
             )}
-            {points.length || hours.length ? (
-              <Chart
-                key={`${start}-${mode}`}
-                {...windowInfo}
-                {...{ points, title, hours, timeZone, view, mode }}
-              />
-            ) : null}
-          </>
+          </CardError>
         )}
+        {loading || points.length || hours.length ? (
+          <Chart
+            key={`${start}-${mode}`}
+            {...windowInfo}
+            {...{ points, title, hours, timeZone, view, mode, ranges, pendingDays }}
+            samples={sourcePoints.map(({ price }) => price)}
+          />
+        ) : null}
       </div>
     </div>
   );
 }
 
-function ChartDays({ days, divider }) {
+function ChartDays({ days, divider, pendingDays }) {
   return (
     <div
       className="price-chart-days"
@@ -288,20 +288,14 @@ function ChartDays({ days, divider }) {
         gridTemplateColumns: `minmax(0,${divider}fr) minmax(0,${100 - divider}fr)`,
       }}
     >
-      {days.map((day) => <strong key={day}>{day}</strong>)}
-    </div>
-  );
-}
-
-function PriceSkeleton({ start, end, tomorrow, days }) {
-  const divider = tomorrow == null ? null : timeScale(start, end)(tomorrow);
-  return (
-    <div aria-hidden="true">
-      <div className="price-chart-grid">
-        <ChartDays days={days} divider={divider} />
-        <div className="price-chart-plot price-chart-skeleton" />
-      </div>
-      <div className="price-chart-legend price-legend-skeleton" />
+      {days.map((day) => (
+        <strong key={day}>
+          {day}
+          {pendingDays.includes(day) && (
+            <span className="price-day-loading" aria-hidden="true">Loading…</span>
+          )}
+        </strong>
+      ))}
     </div>
   );
 }
@@ -317,6 +311,9 @@ function Chart({
   timeZone,
   view,
   mode,
+  ranges,
+  pendingDays,
+  samples,
 }) {
   const prices = points.map(({ price }) => price);
   const low = Math.min(0, ...prices);
@@ -423,7 +420,7 @@ function Chart({
   return (
     <>
       <div className="price-chart-grid">
-        <ChartDays days={days} divider={divider} />
+        <ChartDays {...{ days, divider, pendingDays }} />
         <div className="price-note price-chart-axis price-chart-axis-energy">
           {hasEnergy ? "kWh" : ""}
         </div>
@@ -488,6 +485,7 @@ function Chart({
                   <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" />
                 </pattern>
               </defs>
+              <ForecastSkeleton ranges={ranges} x={x} samples={samples} />
               {bars.map(({ shapes }) => shapes)}
               {paths}
             </ChartSvg>
@@ -538,7 +536,7 @@ function Chart({
             />{" "}
             Solar forecast
           </span>
-        ) : (
+        ) : !ranges.length && (
           <span>Solar forecast unavailable</span>
         )}
         {hours.some((hour) => hour.actual != null) && (
@@ -552,7 +550,7 @@ function Chart({
             <span className="price-key price-key-usage" aria-hidden="true" />{" "}
             Household usage
           </span>
-        ) : (
+        ) : !ranges.length && (
           <span>No recorded usage in this window</span>
         )}
       </p>

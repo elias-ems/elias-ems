@@ -1,4 +1,9 @@
 import {
+  ForecastSkeleton,
+  loadingForecastDays,
+  unloadedRanges,
+} from "@ui/ForecastSkeleton";
+import {
   type PriceMode,
   PriceModeSelector,
   priceModes,
@@ -78,46 +83,52 @@ export default function ForecastChart({
         : forecast.issue;
   const navigation = pending ?? forecast.navigation;
   const wide = navigation ?? { ...window, days: ["Today", "Tomorrow"] };
-  const display = (view: "wide" | "mobile", window: ChartWindow) => (
-    <div className={`forecast-view-${view}`} data-forecast-view={view}>
-      <div className="price-controls">
-        <PriceModeSelector
-          mode={priceType}
-          onChange={choosePriceType}
-          unavailableTariffsReason={
-            forecast.tariffs ? undefined : "Set an EVCC URL to show tariffs."
-          }
-        />
-        {onDayChange && (
-          <nav className="price-window" aria-label="Forecast window">
-            <DayArrow
-              direction="previous"
-              href={window.previous}
-              onDayChange={onDayChange}
-            />
-            <DayArrow
-              direction="next"
-              href={window.next}
-              onDayChange={onDayChange}
-            />
-          </nav>
-        )}
+  const display = (view: "wide" | "mobile", displayed: ChartWindow) => {
+    const ranges = pending ? unloadedRanges(displayed, window) : [];
+    const pendingDays = loadingForecastDays(displayed, ranges);
+    return (
+      <div className={`forecast-view-${view}`} data-forecast-view={view}>
+        <div className="price-controls">
+          <PriceModeSelector
+            mode={priceType}
+            onChange={choosePriceType}
+            unavailableTariffsReason={
+              forecast.tariffs ? undefined : "Set an EVCC URL to show tariffs."
+            }
+          />
+          {onDayChange && (
+            <nav className="price-window" aria-label="Forecast window">
+              <DayArrow
+                direction="previous"
+                href={displayed.previous}
+                onDayChange={onDayChange}
+              />
+              <DayArrow
+                direction="next"
+                href={displayed.next}
+                onDayChange={onDayChange}
+              />
+            </nav>
+          )}
+        </div>
+        <p data-price-announcement role="status">
+          {pendingDays.length
+            ? `Loading ${pendingDays.join(" and ")}`
+            : displayed.days.join(" and ")}
+        </p>
+        <div aria-busy={ranges.length > 0 || undefined}>
+          <ForecastPlot
+            window={displayed}
+            points={tariff?.points ?? points}
+            priceType={priceType}
+            issue={issue}
+            ranges={ranges}
+            pendingDays={pendingDays}
+          />
+        </div>
       </div>
-      <p data-price-announcement role="status">
-        {pending ? "Loading " : ""}
-        {window.days.join(" and ")}
-      </p>
-      <div aria-busy={Boolean(pending) || undefined}>
-        <ForecastPlot
-          window={window}
-          points={tariff?.points ?? points}
-          priceType={priceType}
-          issue={issue}
-          loading={Boolean(pending)}
-        />
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <TitledCard title="Energy prices">
@@ -169,23 +180,24 @@ function ForecastPlot({
   points,
   priceType,
   issue,
-  loading,
+  ranges,
+  pendingDays,
 }: {
   window: ChartWindow;
   points: TariffSeries["points"];
   priceType: PriceMode;
   issue: string | null;
-  loading: boolean;
+  ranges: ReturnType<typeof unloadedRanges>;
+  pendingDays: string[];
 }) {
-  const bars = loading
-    ? []
-    : points
-        .filter(({ start, end }) => start < window.end && end > window.start)
-        .map((point) => ({
-          ...point,
-          start: Math.max(point.start, window.start),
-          end: Math.min(point.end, window.end),
-        }));
+  const bars = points
+    .filter(({ start, end }) => start < window.end && end > window.start)
+    .map((point) => ({
+      ...point,
+      start: Math.max(point.start, window.start),
+      end: Math.min(point.end, window.end),
+    }));
+  const loading = ranges.length > 0;
   const prices = bars.map(({ price }) => price);
   const low = Math.min(0, ...prices);
   const high = Math.max(0, ...prices);
@@ -232,7 +244,7 @@ function ForecastPlot({
                 paddingTop: "1.5rem",
               }}
             >
-              {loading ? (
+              {loading && !bars.length ? (
                 <span className="forecast-axis-skeleton" />
               ) : (
                 <>
@@ -254,71 +266,74 @@ function ForecastPlot({
                 }}
               >
                 {window.days.map((day) => (
-                  <strong key={day}>{day}</strong>
+                  <strong key={day}>
+                    {day}
+                    {pendingDays.includes(day) && (
+                      <span className="price-day-loading" aria-hidden="true">
+                        Loading…
+                      </span>
+                    )}
+                  </strong>
                 ))}
               </div>
-              {loading ? (
-                <div className="price-chart-skeleton" aria-hidden="true" />
-              ) : (
-                <PricePlot
-                  slots={slots}
-                  hoverScope={`${priceType}-${window.start}`}
-                  renderGraph={(activeId) => (
-                    <ChartSvg
-                      label={`${priceLabel} prices in EUR per kWh for ${window.days.join(" and ").toLowerCase()}`}
-                    >
+              <PricePlot
+                slots={slots}
+                hoverScope={`${priceType}-${window.start}`}
+                renderGraph={(activeId) => (
+                  <ChartSvg
+                    label={`${priceLabel} prices in EUR per kWh for ${window.days.join(" and ").toLowerCase()}`}
+                  >
+                    <line
+                      x1="0"
+                      x2="100"
+                      y1={zero}
+                      y2={zero}
+                      stroke="var(--color-border-strong)"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {midnight !== undefined && (
                       <line
-                        x1="0"
-                        x2="100"
-                        y1={zero}
-                        y2={zero}
+                        x1={midnight}
+                        x2={midnight}
+                        y1="0"
+                        y2="100"
                         stroke="var(--color-border-strong)"
                         vectorEffect="non-scaling-stroke"
                       />
-                      {midnight !== undefined && (
-                        <line
-                          x1={midnight}
-                          x2={midnight}
-                          y1="0"
-                          y2="100"
-                          stroke="var(--color-border-strong)"
-                          vectorEffect="non-scaling-stroke"
+                    )}
+                    <ForecastSkeleton
+                      ranges={ranges}
+                      x={x}
+                      samples={points.map(({ price }) => price)}
+                    />
+                    {bars.map((bar) => {
+                      const top = y(bar.price);
+                      const start = x(bar.start);
+                      const width = x(bar.end) - start;
+                      const selected = activeId === String(bar.start);
+                      return (
+                        <rect
+                          key={`${bar.start}:${bar.end}:${bar.price}:${bar.verified}`}
+                          x={start}
+                          y={Math.min(top, zero)}
+                          width={width * 0.9}
+                          height={Math.max(0.7, Math.abs(top - zero))}
+                          fill={
+                            selected
+                              ? "var(--color-chart-now)"
+                              : bar.verified
+                                ? "var(--color-link)"
+                                : "var(--color-chart-bar)"
+                          }
                         />
-                      )}
-                      {bars.map((bar) => {
-                        const top = y(bar.price);
-                        const start = x(bar.start);
-                        const width = x(bar.end) - start;
-                        const selected = activeId === String(bar.start);
-                        return (
-                          <rect
-                            key={`${bar.start}:${bar.end}:${bar.price}:${bar.verified}`}
-                            x={start}
-                            y={Math.min(top, zero)}
-                            width={width * 0.9}
-                            height={Math.max(0.7, Math.abs(top - zero))}
-                            fill={
-                              selected
-                                ? "var(--color-chart-now)"
-                                : bar.verified
-                                  ? "var(--color-link)"
-                                  : "var(--color-chart-bar)"
-                            }
-                          />
-                        );
-                      })}
-                    </ChartSvg>
-                  )}
-                />
-              )}
+                      );
+                    })}
+                  </ChartSvg>
+                )}
+              />
             </div>
           </div>
-          {loading ? (
-            <div
-              className="price-legend-skeleton forecast-legend-skeleton"
-              aria-hidden="true"
-            />
-          ) : (
+          {bars.length > 0 && (
             <p
               style={{
                 ...hintStyle,
