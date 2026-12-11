@@ -1,12 +1,11 @@
 import AppPageLink from "../components/AppPageLink";
-import ForecastChart from "../components/ForecastChart";
 import { pageTitleStyle } from "../components/form";
 import HomeDeviceStatus from "../components/HomeDeviceStatus";
+import HomeForecast from "../components/HomeForecast";
 import TitledCard from "../components/TitledCard";
 import type { HomeStatus } from "../lib/home-status";
 import { readHomeStatus } from "../lib/home-status.server";
 import { usePolledJson } from "../lib/json-fetch";
-import type { HomePriceForecast } from "../lib/price-forecast";
 import { readHomePriceForecast } from "../lib/price-source.server";
 import { hasConfirmedEvccFeedIn } from "../lib/prices.server";
 import { pvDoctorChecks } from "../lib/pv-onboarding";
@@ -37,10 +36,6 @@ export async function loader() {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { nextStep, completeSteps, totalSteps } = loaderData;
-  const forecast = usePolledJson<HomePriceForecast>("/api/price-forecast", {
-    intervalMs: 60_000,
-    leading: false,
-  });
   const status = usePolledJson<HomeStatus>("/api/home-status", {
     intervalMs: 5_000,
     hiddenIntervalMs: 30_000,
@@ -84,11 +79,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           )}
         </TitledCard>
       )}
-      <ForecastChart
-        forecast={forecast.data ?? loaderData.forecast}
-        failing={forecast.failing}
-        storageKey="elias-ems-pv-curtailment.price-type"
-      />
+      <HomeForecast initialForecast={loaderData.forecast} />
       <HomeDeviceStatus
         status={status.data ?? loaderData.status}
         failing={status.failing}

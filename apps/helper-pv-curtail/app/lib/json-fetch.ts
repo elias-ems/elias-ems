@@ -74,9 +74,10 @@ function useJson<T>(
     // Whatever failed last time it ran was a different connection ago. Without
     // this, a stream that dies leaves its fallback reporting a failure it has
     // not had yet, for the whole of the first interval.
-    setState((previous) =>
-      previous.failing ? { ...previous, failing: false } : previous,
-    );
+    setState((previous) => {
+      if (previous.href !== href) return { data: null, failing: false, href };
+      return previous.failing ? { ...previous, failing: false } : previous;
+    });
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;

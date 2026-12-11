@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
+import { forecastWindow } from "../../app/lib/forecast-window.server";
 import type { HomePriceForecast } from "../../app/lib/price-forecast";
 import { defaultStates } from "../ha-mock.js";
 import { startStack } from "../stack.js";
@@ -13,6 +14,7 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
   );
   const now = Math.floor(Date.now() / 900_000) * 900_000;
   const stamp = (offset: number) => new Date(now + offset).toISOString();
+  const { end: laterDay } = forecastWindow(Date.now(), "Europe/Brussels");
   const entityId = "sensor.rooftop_market_price";
   const legacyRequests: string[] = [];
   const priceApi = createServer((request, response) => {
@@ -73,6 +75,7 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
               { startsAt: stamp(0), total: 0.2 },
               { startsAt: stamp(900_000), total: 0.2 },
               { startsAt: stamp(1_800_000), total: -0.5 },
+              { startsAt: new Date(laterDay).toISOString(), total: 0.34 },
             ],
           },
         },
@@ -91,9 +94,9 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
           headers: { Origin: stack.origin },
           body: new URLSearchParams(fields),
         });
-      const forecast = async () =>
+      const forecast = async (search = "") =>
         (await (
-          await fetch(url("api/price-forecast"))
+          await fetch(url(`api/price-forecast${search}`))
         ).json()) as HomePriceForecast;
       expect(await (await fetch(url("diagnostics"))).text()).toContain(
         entityId,
@@ -127,6 +130,17 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
         },
         control: { price: -0.07, source: "EVCC feed-in tariff" },
       });
+      const currentForecast = await forecast();
+      expect(currentForecast.points.some(({ price }) => price === 0.34)).toBe(
+        false,
+      );
+      const next = currentForecast.navigation?.next;
+      expect(next).toMatch(/^\?forecast=\d{4}-\d{2}-\d{2}$/);
+      const laterForecast = await forecast(next ?? "");
+      expect(laterForecast.points).toContainEqual(
+        expect.objectContaining({ start: laterDay, price: 0.34 }),
+      );
+      expect(laterForecast.control?.price).toBe(-0.07);
       expect((await post("settings", { ...fields, entityId: "" })).ok).toBe(
         true,
       );

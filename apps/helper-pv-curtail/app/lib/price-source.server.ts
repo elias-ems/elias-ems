@@ -3,12 +3,15 @@ import {
   parseEpexPrices,
 } from "../../../../libs/energy-prices/epex.mjs";
 import {
+  calendarFor,
+  forecastWindow,
+} from "../../../../libs/energy-prices/forecast-window.mjs";
+import {
   QUARTER_HOUR_MS as PRICE_SLOT_MS,
   type PriceInterval,
 } from "../../../../libs/energy-prices/intervals.mjs";
 import { appendDiagnostic } from "./diagnostics.server";
 import { evccPrices, refreshEvccPrices } from "./evcc-prices.server";
-import { forecastWindow } from "./forecast-window.server";
 import {
   readHaMarket,
   readHaPriceHistory,
@@ -122,14 +125,34 @@ function chartPoints(
 
 export async function readHomePriceForecast(
   now = Date.now(),
+  selectedDay?: string | null,
 ): Promise<HomePriceForecast> {
   const config = await readPriceConfig();
   const [zone, market] = await Promise.all([
     readHaPriceTimeZone(),
     readHaMarket(config.entityId),
   ]);
-  const timeZone = zone ?? "UTC";
-  const window = forecastWindow(now, timeZone);
+  const calendar = calendarFor(zone);
+  const timeZone = calendar.resolvedOptions().timeZone;
+  const calendarDay = (at: number) =>
+    Date.parse(`${calendar.format(at)}T00:00:00Z`);
+  const parsed = parseEpexPrices(market.sensor?.attributes);
+  const evcc = evccPrices(config.evccUrl);
+  const today = calendarDay(now);
+  const lastPrice = Math.max(
+    now,
+    parsed?.intervals.at(-1)?.start ?? -Infinity,
+    ...(evcc?.import.chart ?? []).map(({ end }) => end - 1),
+    ...(evcc?.export.chart ?? []).map(({ end }) => end - 1),
+  );
+  const navigation = forecastWindow(
+    today,
+    calendarDay(lastPrice),
+    timeZone,
+    selectedDay,
+  );
+  const { start, tomorrow, end } = navigation;
+  const window = { start, tomorrow, end };
   const formatter = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     weekday: "short",
@@ -137,11 +160,10 @@ export async function readHomePriceForecast(
     minute: "2-digit",
     timeZoneName: "shortOffset",
   });
-  const parsed = parseEpexPrices(market.sensor?.attributes);
-  const history = market.sensor
-    ? await readHaPriceHistory(market.sensor.entity_id, window.start, now)
-    : [];
-  const evcc = evccPrices(config.evccUrl);
+  const history =
+    market.sensor && start < now
+      ? await readHaPriceHistory(market.sensor.entity_id, start, now)
+      : [];
   const tariff = (mode: "import" | "export"): TariffSeries => ({
     points: chartPoints(evcc?.[mode].chart ?? [], window, formatter),
     issue: evcc?.[mode].issue ?? (evcc ? null : "Waiting for EVCC tariffs."),
@@ -154,6 +176,7 @@ export async function readHomePriceForecast(
   );
   return {
     window,
+    navigation,
     points,
     issue:
       market.issue ??

@@ -1,11 +1,16 @@
+import type { forecastWindow } from "../../../../libs/energy-prices/forecast-window.mjs";
+
 export type ForecastWindow = {
   start: number;
   tomorrow: number;
   end: number;
 };
 
+export type ForecastNavigation = ReturnType<typeof forecastWindow>;
+
 export type HomePriceForecast = {
   window: ForecastWindow;
+  navigation?: ForecastNavigation;
   points: TariffSeries["points"];
   marketSensor?: string;
   issue: string | null;

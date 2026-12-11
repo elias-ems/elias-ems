@@ -324,3 +324,25 @@ select {
   border-top: 1px solid var(--color-border);
   padding-block: 0.625rem;
 }
+
+.forecast-view-mobile {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .forecast-responsive .forecast-view-wide {
+    display: none;
+  }
+
+  .forecast-view-mobile {
+    display: block;
+  }
+}
+
+.forecast-axis-skeleton {
+  width: 2rem;
+}
+
+.forecast-legend-skeleton {
+  margin-top: 0.5rem;
+}
