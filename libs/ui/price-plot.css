@@ -48,3 +48,80 @@
   height: clamp(10rem, 28vw, 16rem);
   background: var(--color-bg);
 }
+
+.price-chart-skeleton,
+.price-legend-skeleton {
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--color-text) 8%, var(--color-bg));
+}
+
+.price-chart-skeleton {
+  height: clamp(10rem, 28vw, 16rem);
+}
+
+.price-legend-skeleton {
+  width: min(60%, 20rem);
+  height: 0.75rem;
+}
+
+.price-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 360px) {
+  .price-controls .price-mode-selector span {
+    padding-inline: 0.3rem;
+  }
+}
+
+.price-window {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.price-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  color: var(--color-link);
+  background: transparent;
+}
+
+.price-arrow svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.price-arrow:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.price-arrow:not([aria-disabled="true"]):hover {
+  background: var(--color-surface-raised);
+}
+
+.price-arrow[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+[data-price-announcement] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

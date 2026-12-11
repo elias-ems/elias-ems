@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
-import { forecastWindow, priceClock } from "../energy-prices.mjs";
+import { forecastWindow } from "../../../libs/energy-prices/forecast-window.mjs";
+import { priceClock } from "../energy-prices.mjs";
 import { CardError } from "@ui/CardError";
 import { PriceModeSelector, priceModes } from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
