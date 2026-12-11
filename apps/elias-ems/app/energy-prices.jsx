@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
-import { priceClock } from "../energy-prices.mjs";
+import { forecastWindow, priceClock } from "../energy-prices.mjs";
 import { CardError } from "@ui/CardError";
 import { PriceModeSelector, priceModes } from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
@@ -13,27 +13,20 @@ function money(value, digits = 2) {
 
 function ForecastArrow({ direction, href, onClick }) {
   const previous = direction === "previous";
-  const props = {
-    className: "price-arrow",
-    "data-direction": direction,
-    "aria-label": previous ? "Previous day" : "Next day",
-  };
-  const icon = (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d={previous ? "M15 5l-7 7 7 7" : "m9 5 7 7-7 7"} />
-    </svg>
-  );
-  return href ? (
-    <Link
-      {...props}
-      to={href === "./" ? "/" : href}
-      onClick={(event) => onClick(event, href)}
+  const target = useHref(href === "./" ? "/" : href ?? ".");
+  return (
+    <a
+      className="price-arrow"
+      data-direction={direction}
+      aria-label={previous ? "Previous day" : "Next day"}
+      href={href ? target : undefined}
+      aria-disabled={href ? undefined : true}
+      role={href ? undefined : "link"}
+      onClick={href ? (event) => onClick(event, href) : undefined}
     >
-      {icon}
-    </Link>
-  ) : (
-    <a {...props} aria-disabled="true" role="link">
-      {icon}
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={previous ? "M15 5l-7 7 7 7" : "m9 5 7 7-7 7"} />
+      </svg>
     </a>
   );
 }
@@ -45,17 +38,24 @@ export function EnergyPrices({ forecast: initialForecast }) {
   const pendingRequest = useRef(null);
   const views = useRef(null);
   const focusedArrow = useRef(null);
-  const initialKey = useRef(key);
   const [announcement, setAnnouncement] = useState("");
   const [loadedWindow, setLoadedWindow] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [pendingWindow, setPendingWindow] = useState(null);
   const [failed, setFailed] = useState(false);
   const [preferredMode, setPreferredMode] = useState(null);
-  const forecast =
-    state?.energyWindow && loadedWindow?.search === search
-      ? loadedWindow.forecast
-      : initialForecast;
-  const { mobile, energy, timeZone } = forecast;
+  const committedWindow =
+    state?.energyWindow && loadedWindow?.search === search ? loadedWindow : null;
+  const forecast = committedWindow?.forecast ?? initialForecast;
+  const loading = pendingWindow !== null && committedWindow?.search !== pendingWindow.search;
+  const displayedWindow = loading ? pendingWindow.info : forecast;
+  const { mobile, timeZone } = displayedWindow;
+  const mobileNext =
+    mobile.next ??
+    (forecast.energy?.solar.some(
+      (hour) => hour.start < displayedWindow.end && hour.end > mobile.end,
+    )
+      ? mobile.solarNext
+      : null);
 
   useEffect(() => {
     try {
@@ -87,30 +87,36 @@ export function EnergyPrices({ forecast: initialForecast }) {
     )
       return;
     event.preventDefault();
-    if (pendingRequest.current) return;
-
     const arrow = event.currentTarget;
-    const search = href === "./" ? "" : href;
+    focusedArrow.current = arrow === document.activeElement ? arrow : null;
+    const targetSearch = href === "./" ? "" : href;
+
+    pendingRequest.current?.abort();
+    pendingRequest.current = null;
+    setFailed(false);
+    if (targetSearch === search) {
+      setPendingWindow(null);
+      return;
+    }
+
+    const selectedDay = new URLSearchParams(targetSearch).get("forecast");
+    setPendingWindow({
+      search: targetSearch,
+      info: forecastWindow(forecast.today, forecast.lastDay, timeZone, selectedDay),
+    });
     const controller = new AbortController();
     pendingRequest.current = controller;
-    setLoading(true);
-    setFailed(false);
     try {
-      const response = await fetch(forecastEndpoint + search, {
+      const response = await fetch(forecastEndpoint + targetSearch, {
         signal: controller.signal,
       });
       if (!response.ok) throw new Error("Forecast request failed");
-      const forecast = await response.json();
-      if (!forecast) throw new Error("Forecast unavailable");
+      const nextForecast = await response.json();
+      if (controller.signal.aborted) return;
+      if (!nextForecast) throw new Error("Forecast unavailable");
 
-      if (arrow === document.activeElement) {
-        focusedArrow.current = [
-          arrow.closest("[data-price-view]").dataset.priceView,
-          arrow.dataset.direction,
-        ];
-      }
-      setLoadedWindow({ search, forecast });
-      await navigate(search || "/", {
+      setLoadedWindow({ search: targetSearch, forecast: nextForecast });
+      await navigate(targetSearch || "/", {
         replace: true,
         preventScrollReset: true,
         // The forecast resource has already loaded this window.
@@ -118,32 +124,39 @@ export function EnergyPrices({ forecast: initialForecast }) {
         state: { energyWindow: true },
       });
     } catch {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!controller.signal.aborted) {
+        setFailed(true);
+        setPendingWindow(null);
+      }
     } finally {
-      pendingRequest.current = null;
-      if (!controller.signal.aborted) setLoading(false);
+      if (pendingRequest.current === controller) pendingRequest.current = null;
     }
   }
 
   useLayoutEffect(() => {
-    if (key === initialKey.current) return;
-    const root = views.current;
-    const [activeView, direction] = focusedArrow.current ?? [];
-    const view = [...root.children].find((item) =>
-      activeView
-        ? item.dataset.priceView === activeView
-        : item.getClientRects().length > 0,
+    if (pendingWindow && !loading) setPendingWindow(null);
+  }, [pendingWindow, loading]);
+
+  useLayoutEffect(() => {
+    const view = [...views.current.children].find(
+      (item) => item.getClientRects().length > 0,
     );
     if (!view) return;
-    if (direction) {
-      const arrow =
-        view.querySelector(`a[href][data-direction="${direction}"]`) ??
+    const arrow = focusedArrow.current;
+    if (arrow && (document.activeElement === arrow || document.activeElement === document.body)) {
+      const replacement =
+        view.querySelector(`a[href][data-direction="${arrow.dataset.direction}"]`) ??
         view.querySelector(".price-window a[href]");
-      arrow?.focus({ preventScroll: true });
+      if (replacement && replacement !== document.activeElement) {
+        replacement.focus({ preventScroll: true });
+      }
+      focusedArrow.current = loading ? replacement : null;
+    } else {
+      focusedArrow.current = null;
     }
-    focusedArrow.current = null;
-    setAnnouncement(view.dataset.windowLabel);
-  }, [key]);
+    const label = view.dataset.windowLabel;
+    setAnnouncement(loading ? `Loading ${label}` : label);
+  }, [displayedWindow, key, loading]);
 
   return (
     <section className="energy-prices" aria-labelledby="energy-prices-heading">
@@ -162,34 +175,22 @@ export function EnergyPrices({ forecast: initialForecast }) {
         >
           Could not load this energy forecast window. Try again.
         </p>
-        <div data-price-views ref={views} aria-busy={loading || undefined}>
+        <div data-price-views ref={views}>
           <PriceView
-            key={`wide-${key}`}
             forecast={forecast}
+            windowInfo={displayedWindow}
+            loading={loading}
             preferredMode={preferredMode}
             view="wide"
             onNavigate={changeWindow}
             onModeChange={changePriceMode}
           />
           <PriceView
-            key={`mobile-${key}`}
             onNavigate={changeWindow}
             onModeChange={changePriceMode}
-            forecast={{
-              ...mobile,
-              points: forecast.points,
-              tariffs: forecast.tariffs,
-              energy,
-              timeZone,
-              evccConfigured: forecast.evccConfigured,
-              next:
-                mobile.next ??
-                (energy?.solar.some(
-                  (hour) => hour.start < forecast.end && hour.end > mobile.end,
-                )
-                  ? mobile.solarNext
-                  : null),
-            }}
+            forecast={forecast}
+            windowInfo={{ ...mobile, next: mobileNext }}
+            loading={loading}
             view="mobile"
             preferredMode={preferredMode}
           />
@@ -199,13 +200,16 @@ export function EnergyPrices({ forecast: initialForecast }) {
   );
 }
 
-function PriceView({ forecast, view, onNavigate, preferredMode, onModeChange }) {
-  const { start, end, timeZone, tariffs } = forecast;
-  const overlaps = (point) => point.start < end && point.end > start;
+function PriceView({ forecast, windowInfo, loading, view, onNavigate, preferredMode, onModeChange }) {
+  const { start, end, days } = windowInfo;
+  const { timeZone, tariffs } = forecast;
+  const loadedWindow = view === "mobile" ? forecast.mobile : forecast;
+  const overlaps = (point) =>
+    point.start < loadedWindow.end && point.end > loadedWindow.start;
   const allPrices = { ...tariffs, market: forecast.points };
   const eligibleModes = forecast.evccConfigured ? Object.keys(priceModes) : ["market"];
   const mode = preferredMode ?? eligibleModes.find((mode) => allPrices[mode]?.some(overlaps)) ?? "market";
-  const points = (allPrices[mode] ?? [])
+  const points = (loading ? [] : allPrices[mode] ?? [])
     .filter(overlaps)
     .map((point) => ({
       ...point,
@@ -213,8 +217,8 @@ function PriceView({ forecast, view, onNavigate, preferredMode, onModeChange }) 
       end: Math.min(point.end, end),
       label: point.start < start ? priceClock(timeZone).format(start) : point.label,
     }));
-  const title = forecast.days.join(" and ");
-  const hours = chartHours(forecast.energy, forecast.start, forecast.end);
+  const title = days.join(" and ");
+  const hours = loading ? [] : chartHours(forecast.energy, start, end);
   const unavailableTariffsReason = forecast.evccConfigured
     ? undefined
     : "No evcc URL configured. Add one in Settings.";
@@ -234,31 +238,69 @@ function PriceView({ forecast, view, onNavigate, preferredMode, onModeChange }) 
         <nav className="price-window" aria-label="Forecast window">
           <ForecastArrow
             direction="previous"
-            href={forecast.previous}
+            href={windowInfo.previous}
             onClick={onNavigate}
           />
           <ForecastArrow
             direction="next"
-            href={forecast.next}
+            href={windowInfo.next}
             onClick={onNavigate}
           />
         </nav>
       </div>
-      {!points.length && (
-        <CardError>
-          {missingEvcc ? (
-            <>
-              {priceModes[mode]} prices require an evcc URL.{" "}
-              <Link to="/settings#evcc-url">Configure evcc in Settings</Link>.
-            </>
-          ) : (
-            <>No {priceModes[mode].toLowerCase()} prices are available for this window.</>
-          )}
-        </CardError>
-      )}
-      {points.length || hours.length ? (
-        <Chart key={mode} {...forecast} points={points} title={title} hours={hours} view={view} mode={mode} />
-      ) : null}
+      <div aria-busy={loading || undefined}>
+        {loading ? (
+          <PriceSkeleton {...windowInfo} />
+        ) : (
+          <>
+            {!points.length && (
+              <CardError>
+                {missingEvcc ? (
+                  <>
+                    {priceModes[mode]} prices require an evcc URL.{" "}
+                    <Link to="/settings#evcc-url">Configure evcc in Settings</Link>.
+                  </>
+                ) : (
+                  <>No {priceModes[mode].toLowerCase()} prices are available for this window.</>
+                )}
+              </CardError>
+            )}
+            {points.length || hours.length ? (
+              <Chart
+                key={`${start}-${mode}`}
+                {...windowInfo}
+                {...{ points, title, hours, timeZone, view, mode }}
+              />
+            ) : null}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChartDays({ days, divider }) {
+  return (
+    <div
+      className="price-chart-days"
+      style={divider == null ? undefined : {
+        gridTemplateColumns: `minmax(0,${divider}fr) minmax(0,${100 - divider}fr)`,
+      }}
+    >
+      {days.map((day) => <strong key={day}>{day}</strong>)}
+    </div>
+  );
+}
+
+function PriceSkeleton({ start, end, tomorrow, days }) {
+  const divider = tomorrow == null ? null : timeScale(start, end)(tomorrow);
+  return (
+    <div aria-hidden="true">
+      <div className="price-chart-grid">
+        <ChartDays days={days} divider={divider} />
+        <div className="price-chart-plot price-chart-skeleton" />
+      </div>
+      <div className="price-chart-legend price-legend-skeleton" />
     </div>
   );
 }
@@ -380,20 +422,7 @@ function Chart({
   return (
     <>
       <div className="price-chart-grid">
-        <div
-          className="price-chart-days"
-          style={
-            divider == null
-              ? undefined
-              : {
-                  gridTemplateColumns: `minmax(0,${divider}fr) minmax(0,${100 - divider}fr)`,
-                }
-          }
-        >
-          {days.map((day) => (
-            <strong key={day}>{day}</strong>
-          ))}
-        </div>
+        <ChartDays days={days} divider={divider} />
         <div className="price-note price-chart-axis price-chart-axis-energy">
           {hasEnergy ? "kWh" : ""}
         </div>

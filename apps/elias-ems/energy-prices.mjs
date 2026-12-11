@@ -70,12 +70,6 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
   const orderedSlots = (parseEpexPrices(source?.attributes)?.intervals ?? [])
     .map((slot) => ({ ...slot, label: time.format(slot.start) }));
 
-  const dateLabel = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
   const lastPrice = Math.max(
     midnight(day, timeZone),
     orderedSlots.at(-1)?.start ?? -Infinity,
@@ -83,6 +77,35 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
     ...(tariffs.export ?? []).map(({ end }) => end - 1),
   );
   const lastDay = Date.parse(`${calendar.format(lastPrice)}T00:00:00Z`);
+  const windowInfo = forecastWindow(day, lastDay, timeZone, selectedDay);
+  const { start, end } = windowInfo;
+
+  return {
+    ...windowInfo,
+    tariffs: Object.fromEntries(
+      Object.entries(tariffs).map(([mode, rates]) => [
+        mode,
+        rates.filter((rate) => rate.start < end && rate.end > start).map((rate) => ({
+          ...rate,
+          start: Math.max(rate.start, start),
+          end: Math.min(rate.end, end),
+          label: time.format(Math.max(rate.start, start)),
+        })),
+      ]),
+    ),
+    points: orderedSlots.filter(
+      (slot) => slot.start >= start && slot.end <= end,
+    ),
+  };
+}
+
+export function forecastWindow(day, lastDay, timeZone, selectedDay) {
+  const dateLabel = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
   const lastWindow = Math.max(day, lastDay - dayMs);
   const dayKey = (date) => new Date(date).toISOString().slice(0, 10);
   const requested = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay ?? "")
@@ -105,6 +128,8 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
 
   return {
     start,
+    today: day,
+    lastDay,
     timeZone,
     tomorrow,
     end,
@@ -119,19 +144,5 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
     },
     previous: windowDay > day ? windowHref(windowDay - dayMs) : null,
     next: windowDay < lastWindow ? windowHref(windowDay + dayMs) : null,
-    tariffs: Object.fromEntries(
-      Object.entries(tariffs).map(([mode, rates]) => [
-        mode,
-        rates.filter((rate) => rate.start < end && rate.end > start).map((rate) => ({
-          ...rate,
-          start: Math.max(rate.start, start),
-          end: Math.min(rate.end, end),
-          label: time.format(Math.max(rate.start, start)),
-        })),
-      ]),
-    ),
-    points: orderedSlots.filter(
-      (slot) => slot.start >= start && slot.end <= end,
-    ),
   };
 }
