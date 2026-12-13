@@ -1,3 +1,4 @@
+import { ForecastNavigation } from "@ui/ForecastNavigation";
 import {
   ForecastSkeleton,
   loadingForecastDays,
@@ -9,19 +10,15 @@ import {
   priceModes,
 } from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
-import { useEffect, useState } from "react";
+import { usePriceMode } from "@ui/usePriceMode";
 import { formatMoney } from "../lib/formatters";
 import type {
-  ForecastNavigation,
   HomePriceForecast,
+  ForecastNavigation as Navigation,
   TariffSeries,
 } from "../lib/price-forecast";
 import { hintStyle } from "./form";
 import TitledCard from "./TitledCard";
-
-function isPriceType(value: string | null): value is PriceMode {
-  return value !== null && Object.hasOwn(priceModes, value);
-}
 
 export default function ForecastChart({
   forecast,
@@ -34,31 +31,11 @@ export default function ForecastChart({
   forecast: HomePriceForecast;
   failing?: boolean;
   failedDayChange?: boolean;
-  pending?: ForecastNavigation;
+  pending?: Navigation;
   onDayChange?: (href: string) => void;
   storageKey?: string;
 }) {
-  const [preferredMode, setPreferredMode] = useState<PriceMode | null>(null);
-  useEffect(() => {
-    if (!storageKey) return;
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (isPriceType(saved)) setPreferredMode(saved);
-    } catch {
-      // Storage may be blocked in an embedded Home Assistant panel.
-    }
-  }, [storageKey]);
-
-  function choosePriceType(value: PriceMode) {
-    setPreferredMode(value);
-    if (!storageKey) return;
-    try {
-      localStorage.setItem(storageKey, value);
-    } catch {
-      // The selector still works for the current page.
-    }
-  }
-
+  const [preferredMode, choosePriceType] = usePriceMode(storageKey);
   const { points, window } = forecast;
   const availability = {
     market: points.length,
@@ -97,18 +74,7 @@ export default function ForecastChart({
             }
           />
           {onDayChange && (
-            <nav className="price-window" aria-label="Forecast window">
-              <DayArrow
-                direction="previous"
-                href={displayed.previous}
-                onDayChange={onDayChange}
-              />
-              <DayArrow
-                direction="next"
-                href={displayed.next}
-                onDayChange={onDayChange}
-              />
-            </nav>
+            <ForecastNavigation window={displayed} onDayChange={onDayChange} />
           )}
         </div>
         <p data-price-announcement role="status">
@@ -148,32 +114,6 @@ type ChartWindow = {
   previous?: string | null;
   next?: string | null;
 };
-
-function DayArrow({
-  direction,
-  href,
-  onDayChange,
-}: {
-  direction: "previous" | "next";
-  href?: string | null;
-  onDayChange: (href: string) => void;
-}) {
-  const previous = direction === "previous";
-  return (
-    <button
-      type="button"
-      className="price-arrow"
-      aria-label={previous ? "Previous day" : "Next day"}
-      aria-disabled={!href || undefined}
-      tabIndex={href ? undefined : -1}
-      onClick={href ? () => onDayChange(href) : undefined}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={previous ? "M15 5l-7 7 7 7" : "m9 5 7 7-7 7"} />
-      </svg>
-    </button>
-  );
-}
 
 function ForecastPlot({
   window,

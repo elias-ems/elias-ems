@@ -1,3 +1,5 @@
+import { ForecastNavigation } from "@ui/ForecastNavigation";
+import { usePriceMode } from "@ui/usePriceMode";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
 import { forecastWindow } from "../../../libs/energy-prices/forecast-window.mjs";
@@ -13,26 +15,6 @@ function money(value, digits = 2) {
   return `${value < 0 ? "-" : ""}€${Math.abs(value).toFixed(digits)}`;
 }
 
-function ForecastArrow({ direction, href, onClick }) {
-  const previous = direction === "previous";
-  const target = useHref(href === "./" ? "/" : href ?? ".");
-  return (
-    <a
-      className="price-arrow"
-      data-direction={direction}
-      aria-label={previous ? "Previous day" : "Next day"}
-      href={href ? target : undefined}
-      aria-disabled={href ? undefined : true}
-      role={href ? undefined : "link"}
-      onClick={href ? (event) => onClick(event, href) : undefined}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={previous ? "M15 5l-7 7 7 7" : "m9 5 7 7-7 7"} />
-      </svg>
-    </a>
-  );
-}
-
 export function EnergyPrices({ forecast: initialForecast }) {
   const { key, search, state } = useLocation();
   const forecastEndpoint = useHref("/api/energy-forecast");
@@ -44,7 +26,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
   const [loadedWindow, setLoadedWindow] = useState(null);
   const [pendingWindow, setPendingWindow] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [preferredMode, setPreferredMode] = useState(null);
+  const [preferredMode, changePriceMode] = usePriceMode(priceModeKey);
   const committedWindow =
     state?.energyWindow && loadedWindow?.search === search ? loadedWindow : null;
   const forecast = committedWindow?.forecast ?? initialForecast;
@@ -58,24 +40,6 @@ export function EnergyPrices({ forecast: initialForecast }) {
     )
       ? mobile.solarNext
       : null);
-
-  useEffect(() => {
-    try {
-      const mode = localStorage.getItem(priceModeKey);
-      if (Object.hasOwn(priceModes, mode)) setPreferredMode(mode);
-    } catch {
-      // Storage may be disabled inside ingress.
-    }
-  }, []);
-
-  function changePriceMode(mode) {
-    setPreferredMode(mode);
-    try {
-      localStorage.setItem(priceModeKey, mode);
-    } catch {
-      // The selected mode still works for the current page.
-    }
-  }
 
   useEffect(() => () => pendingRequest.current?.abort(), []);
 
@@ -241,18 +205,7 @@ function PriceView({ forecast, windowInfo, loading, view, onNavigate, preferredM
           onChange={onModeChange}
           unavailableTariffsReason={unavailableTariffsReason}
         />
-        <nav className="price-window" aria-label="Forecast window">
-          <ForecastArrow
-            direction="previous"
-            href={windowInfo.previous}
-            onClick={onNavigate}
-          />
-          <ForecastArrow
-            direction="next"
-            href={windowInfo.next}
-            onClick={onNavigate}
-          />
-        </nav>
+        <ForecastNavigation window={windowInfo} onNavigate={onNavigate} />
       </div>
       <div aria-busy={ranges.length > 0 || undefined}>
         {!loading && !points.length && (
