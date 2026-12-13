@@ -18,6 +18,11 @@
     "moduleResolution": "bundler",
     "paths": {
       "@ui/*": ["../../libs/ui/*"],
+      "@react-router/node": [
+        "./node_modules/@react-router/node/dist/index.d.ts"
+      ],
+      "isbot": ["./node_modules/isbot/index.d.ts"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
       "react-router": ["./node_modules/react-router/dist/production/index.d.ts"]

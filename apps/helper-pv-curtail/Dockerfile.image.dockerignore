@@ -12,3 +12,5 @@ apps/helper-pv-curtail/test
 !libs/ui/**
 !libs/energy-prices/
 !libs/energy-prices/**
+!libs/app-runtime/
+!libs/app-runtime/**

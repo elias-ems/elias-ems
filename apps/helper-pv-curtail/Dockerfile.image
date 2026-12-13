@@ -5,6 +5,7 @@ WORKDIR /src/apps/helper-pv-curtail
 COPY apps/helper-pv-curtail/package*.json ./
 RUN npm ci
 COPY apps/helper-pv-curtail/ ./
+COPY libs/app-runtime/ /src/libs/app-runtime/
 COPY libs/ui/ /src/libs/ui/
 COPY libs/energy-prices/ /src/libs/energy-prices/
 RUN npm run build
