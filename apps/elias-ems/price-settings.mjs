@@ -1,14 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isSensorId } from "../../libs/home-assistant/entities.mjs";
 
-export function isSensorId(id) {
-  return (
-    typeof id === "string" &&
-    id.length <= 255 &&
-    /^sensor\.[a-z0-9_]+$/.test(id)
-  );
-}
+export { isSensorId };
 
 export function priceSettings(
   dataDir = process.env.ELIAS_EMS_DATA_DIR ?? "/data/elias-ems",

@@ -1,3 +1,4 @@
+import { historyRows, homeAssistantRequest } from "../../libs/home-assistant/client.mjs";
 import { epexHistoryPath } from "../../libs/energy-prices/epex.mjs";
 import { energyCommand, epexRegistryIds } from "./price-settings.mjs";
 
@@ -67,14 +68,7 @@ function describeError(error, label, timeoutMs) {
 
 async function fetchJson(fetchImpl, url, token, timeoutMs, label) {
   try {
-    const response = await fetchImpl(url, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-
+    const response = await fetchImpl(url, homeAssistantRequest(token, timeoutMs));
     let body = null;
     try {
       body = await response.json();
@@ -258,7 +252,7 @@ async function checkEpexPredictor({
         timeoutMs,
         "Home Assistant price history",
       );
-      return result.ok && Array.isArray(result.body?.[0]) ? result.body[0] : [];
+      return result.ok ? historyRows(result.body) : [];
     };
     onEnergyPrices?.(sensors, config.body.time_zone, configured, readHistory);
     if (sensors.length === 1) {

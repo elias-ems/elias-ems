@@ -14,3 +14,5 @@ apps/helper-pv-curtail/test
 !libs/energy-prices/**
 !libs/app-runtime/
 !libs/app-runtime/**
+!libs/home-assistant/
+!libs/home-assistant/**

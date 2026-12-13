@@ -13,3 +13,5 @@ apps/elias-ems/*.test.mjs
 !libs/energy-prices/**
 !libs/app-runtime/
 !libs/app-runtime/**
+!libs/home-assistant/
+!libs/home-assistant/**

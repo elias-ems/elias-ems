@@ -1,18 +1,11 @@
 import { evccAddress } from "../../../../libs/energy-prices/evcc.mjs";
+import { isSensorId as isPriceEntityId } from "../../../../libs/home-assistant/entities.mjs";
 
-export { evccAddress };
+export { evccAddress, isPriceEntityId };
 
 export type PriceConfig = { entityId?: string; evccUrl?: string };
 
 export const DEFAULT_PRICE_CONFIG: PriceConfig = {};
-
-export function isPriceEntityId(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length <= 255 &&
-    /^sensor\.[a-z0-9_]+$/.test(value)
-  );
-}
 
 export function normalizePriceConfig(
   stored: Record<string, unknown> | null,

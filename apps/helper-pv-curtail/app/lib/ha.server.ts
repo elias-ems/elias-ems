@@ -1,4 +1,8 @@
 import { epexHistoryPath } from "../../../../libs/energy-prices/epex.mjs";
+import {
+  historyRows,
+  homeAssistantRequest,
+} from "../../../../libs/home-assistant/client.mjs";
 
 const DEFAULT_SUPERVISOR_API = "http://supervisor/core/api";
 
@@ -92,13 +96,9 @@ async function haFetch<T>(
 ): Promise<{ ok: boolean; status: number; body: () => Promise<T> }> {
   try {
     const response = await fetch(`${supervisorApi()}${path}`, {
+      ...homeAssistantRequest(supervisorToken(), timeout),
       method: init?.method,
       body: init ? JSON.stringify(init.body) : undefined,
-      headers: {
-        Authorization: `Bearer ${supervisorToken()}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(timeout),
     });
 
     return {
@@ -135,8 +135,7 @@ export async function fetchHaHistory(
     epexHistoryPath(entityId, from, to),
   );
   if (!result.ok) return [];
-  const rows = (await result.body())?.[0];
-  return Array.isArray(rows) ? rows : [];
+  return historyRows(await result.body());
 }
 
 export async function fetchHaStates(): Promise<HaState[]> {
