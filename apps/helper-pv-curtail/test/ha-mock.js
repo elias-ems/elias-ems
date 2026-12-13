@@ -31,7 +31,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
-import { listen } from "./listen.js";
+import { listen } from "../../../libs/testing/listen.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 

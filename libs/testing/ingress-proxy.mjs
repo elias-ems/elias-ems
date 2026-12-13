@@ -26,7 +26,7 @@
  * Plain JavaScript on purpose — see the note in test/ha-mock.js.
  */
 import http from "node:http";
-import { listen } from "./listen.js";
+import { listen } from "./listen.mjs";
 
 /** Stands in for the per-session token HA mints; any opaque string will do. */
 export const DEFAULT_INGRESS_TOKEN =

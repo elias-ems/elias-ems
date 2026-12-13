@@ -16,8 +16,11 @@ import { existsSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  DEFAULT_INGRESS_TOKEN,
+  startIngressProxy,
+} from "../../../libs/testing/ingress-proxy.mjs";
 import { startHaMock } from "./ha-mock.js";
-import { DEFAULT_INGRESS_TOKEN, startIngressProxy } from "./ingress-proxy.js";
 
 const addonDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

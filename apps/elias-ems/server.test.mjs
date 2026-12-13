@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { readEnergyHistory } from "./energy-history.mjs";
 import { checkDependencies } from "./doctor.mjs";
 import { createApp } from "./server.js";
-import { startIngressProxy } from "../helper-pv-curtail/test/ingress-proxy.js";
+import { startIngressProxy } from "../../libs/testing/ingress-proxy.mjs";
 
 async function startMockSupervisor(handler, t) {
   const server = createServer((request, response) => {
