@@ -611,11 +611,20 @@ describe("syncControlLoop", () => {
     });
   });
 
-  it("ignores changes to entities it doesn't use", async () => {
+  async function startBetweenPriceChanges() {
     await subscribe();
     await curtailing(1);
+    // Keep scheduled price ticks outside the observation window.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: Date.parse("2026-11-25T12:05:00Z"),
+    });
     await syncControlLoop();
     await pendingControlTick();
+  }
+
+  it("ignores changes to entities it doesn't use", async () => {
+    await startBetweenPriceChanges();
 
     const before = decisionTicks();
     // A light in the hallway is a state change like any other. Every one of
@@ -631,10 +640,7 @@ describe("syncControlLoop", () => {
     // an output, not a reading. Watching it would mean every limit came back
     // as a change, provoked another tick and was published again — a feedback
     // loop with nothing damping it.
-    await subscribe();
-    await curtailing(1);
-    await syncControlLoop();
-    await pendingControlTick();
+    await startBetweenPriceChanges();
 
     const before = decisionTicks();
     ha.setState("number.inverter_limit", "40", { min: 0, max: 100 });
