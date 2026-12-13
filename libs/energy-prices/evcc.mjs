@@ -39,6 +39,16 @@ export async function fetchEvccJson(address, path, signal) {
   }
 }
 
+/** @param {string} address @param {AbortSignal} signal */
+export async function fetchEvccTariffs(address, signal) {
+  const [state, grid, feedin] = await Promise.all([
+    fetchEvccJson(address, "state?jq=.currency", signal),
+    fetchEvccJson(address, "tariff/grid", signal),
+    fetchEvccJson(address, "tariff/feedin", signal),
+  ]);
+  return { state, grid, feedin };
+}
+
 /** @param {unknown} payload */
 export function evccCurrency(payload) {
   const { currency, result } = record(payload);

@@ -1,5 +1,20 @@
 import { priceInstant, QUARTER_HOUR_MS, record } from "./intervals.mjs";
 
+/** @param {unknown} registry */
+export function enabledEpexEntries(registry) {
+  return Array.isArray(registry)
+    ? registry.filter(
+        (entry) => entry?.platform === "epexpredictor" && !entry.disabled_by,
+      )
+    : null;
+}
+
+// An empty registry result is authoritative. Only fall back when unavailable.
+/** @param {string} id @param {Set<string> | null} ids */
+export function isEpexEntity(id, ids) {
+  return ids?.has(id) ?? id.startsWith("sensor.epexpredictor_");
+}
+
 /**
  * @param {unknown} state
  * @returns {state is {attributes: Record<string, unknown> & {prices: unknown[]}}}

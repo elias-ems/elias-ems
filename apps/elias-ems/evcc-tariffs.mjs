@@ -1,6 +1,7 @@
 import {
   evccCurrency,
   fetchEvccJson,
+  fetchEvccTariffs,
   mergeEvccHistory,
   parseEvccRates,
 } from "../../libs/energy-prices/evcc.mjs";
@@ -10,22 +11,16 @@ export { evccAddress } from "../../libs/energy-prices/evcc.mjs";
 export async function readEvccTariffs(address) {
   if (!address) return {};
   const signal = AbortSignal.timeout(3000);
-  async function get(path) {
-    const response = await fetchEvccJson(address, path, signal);
-    return response.ok ? response.value : null;
-  }
-
-  const [state, grid, feedin, history] = await Promise.all([
-    get("state?jq=.currency"),
-    get("tariff/grid"),
-    get("tariff/feedin"),
-    get("history/tariffs"),
+  const [{ state, grid, feedin }, history] = await Promise.all([
+    fetchEvccTariffs(address, signal),
+    fetchEvccJson(address, "history/tariffs", signal),
   ]);
-  if (evccCurrency(state) !== "EUR") return {};
+  if (!state.ok || evccCurrency(state.value) !== "EUR") return {};
 
   function series(response, key) {
-    const byStart = new Map(parseEvccRates(response).map((rate) => [rate.start, rate]));
-    return mergeEvccHistory([...byStart.values()], history, key);
+    const rates = response.ok ? parseEvccRates(response.value) : [];
+    const byStart = new Map(rates.map((rate) => [rate.start, rate]));
+    return mergeEvccHistory([...byStart.values()], history.ok ? history.value : null, key);
   }
 
   return { import: series(grid, "grid"), export: series(feedin, "feedin") };

@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 
+import { enabledEpexEntries, isEpexEntity } from "../../libs/energy-prices/epex.mjs";
 import { readEnergyHistory } from "./energy-history.mjs";
 import { checkDependencies } from "./doctor.mjs";
 import { createApp } from "./server.js";
@@ -812,4 +813,20 @@ test("ingress keeps route assets and allowed hosts isolated per session", () => 
   assert.deepEqual(request("/one", "other.example").allowedActionOrigins, ["other.example"]);
   assert.equal(request("", "public.example"), build);
   assert.equal(build.assets.entry.module, "/entry.js");
+});
+
+test("EPEX discovery respects disabled and renamed registry entries", () => {
+  const original = "sensor.epexpredictor_price";
+  const renamed = "sensor.rooftop_market";
+  const entries = enabledEpexEntries([
+    { platform: "epexpredictor", entity_id: original, disabled_by: "user" },
+    { platform: "epexpredictor", entity_id: renamed },
+    { platform: "other", entity_id: "sensor.other" },
+  ]);
+  const ids = new Set(entries.map((entry) => entry.entity_id));
+  assert.deepEqual([...ids], [renamed]);
+  assert.equal(isEpexEntity(renamed, ids), true);
+  assert.equal(isEpexEntity(original, ids), false);
+  assert.equal(isEpexEntity(original, new Set()), false);
+  assert.equal(isEpexEntity(original, enabledEpexEntries(null)), true);
 });

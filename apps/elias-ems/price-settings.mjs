@@ -1,3 +1,4 @@
+import { enabledEpexEntries } from "../../libs/energy-prices/epex.mjs";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -71,18 +72,8 @@ export async function epexRegistryIds(options) {
   const entries = await energyCommand(options, {
     type: "config/entity_registry/list",
   });
-  return Array.isArray(entries)
-    ? new Set(
-        entries
-          .filter(
-            (entry) =>
-              entry.platform === "epexpredictor" &&
-              !entry.disabled_by &&
-              isSensorId(entry.entity_id),
-          )
-          .map((entry) => entry.entity_id),
-      )
-    : null;
+  const enabled = enabledEpexEntries(entries);
+  return enabled && new Set(enabled.map((entry) => entry.entity_id).filter(isSensorId));
 }
 
 export function energyCommand(

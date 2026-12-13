@@ -1,5 +1,5 @@
 import { historyRows, homeAssistantRequest } from "../../libs/home-assistant/client.mjs";
-import { epexHistoryPath } from "../../libs/energy-prices/epex.mjs";
+import { epexHistoryPath, isEpexEntity } from "../../libs/energy-prices/epex.mjs";
 import { energyCommand, epexRegistryIds } from "./price-settings.mjs";
 
 const DEFAULT_SUPERVISOR_URL = "http://supervisor";
@@ -238,8 +238,7 @@ async function checkEpexPredictor({
     const sensors = states.body.filter(
       (entity) =>
         typeof entity?.entity_id === "string" &&
-        (registry?.has(entity.entity_id) ??
-          entity.entity_id.startsWith("sensor.epexpredictor_")),
+        isEpexEntity(entity.entity_id, registry),
     );
     const configured = states.body.find(
       (entity) => entity?.entity_id === configuredSensor,

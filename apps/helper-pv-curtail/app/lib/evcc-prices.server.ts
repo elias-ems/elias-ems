@@ -2,6 +2,7 @@ import {
   type EvccResponse,
   evccCurrency,
   fetchEvccJson,
+  fetchEvccTariffs,
   mergeEvccHistory,
   parseEvccRates,
 } from "../../../../libs/energy-prices/evcc.mjs";
@@ -72,11 +73,9 @@ export async function refreshEvccPrices(
   entry.pending = (async () => {
     const now = Date.now();
     const signal = AbortSignal.timeout(REQUEST_MS);
-    const [timeZone, state, grid, feedin] = await Promise.all([
+    const [timeZone, { state, grid, feedin }] = await Promise.all([
       entry.snapshot?.timeZone ?? readHaPriceTimeZone(),
-      fetchEvccJson(address, "state?jq=.currency", signal),
-      fetchEvccJson(address, "tariff/grid", signal),
-      fetchEvccJson(address, "tariff/feedin", signal),
+      fetchEvccTariffs(address, signal),
     ]);
     const zone = timeZone ?? defaultZone;
     const { start } = forecastWindow(now, zone);

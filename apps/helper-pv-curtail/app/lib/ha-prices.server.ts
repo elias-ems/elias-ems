@@ -1,5 +1,7 @@
 import {
+  enabledEpexEntries,
   hasEpexPrices,
+  isEpexEntity,
   parseRecordedEpexPrices,
   selectEpexSensor,
 } from "../../../../libs/energy-prices/epex.mjs";
@@ -32,19 +34,11 @@ async function loadHaPriceSensors() {
       fetchHaStates(),
       readHaEntityRegistry(),
     ]);
-    const entries = Array.isArray(registry)
-      ? registry.filter(
-          (entry) => entry?.platform === "epexpredictor" && !entry.disabled_by,
-        )
-      : null;
+    const entries = enabledEpexEntries(registry);
     const ids = entries && new Set(entries.map((entry) => entry.entity_id));
-    const sensors = states
+    const candidates = states
       .filter(isEpexPriceSensor)
-      .filter(
-        ({ entity_id }) =>
-          ids?.has(entity_id) ?? entity_id.startsWith("sensor.epexpredictor_"),
-      );
-    const candidates = sensors;
+      .filter(({ entity_id }) => isEpexEntity(entity_id, ids));
     const metadata = candidates
       .map(({ entity_id }) => {
         const uniqueId = entries?.find(
