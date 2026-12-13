@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { readEnergyHistory } from "./energy-history.mjs";
 import { checkDependencies } from "./doctor.mjs";
 import { createApp } from "./server.js";
+import { ingressHandler } from "../../libs/app-runtime/ingress.mjs";
 import { startIngressProxy } from "../../libs/testing/ingress-proxy.mjs";
 
 async function startMockSupervisor(handler, t) {
@@ -781,4 +782,34 @@ test("household usage uses available Recorder readings and prefers a home meter"
     [3, 2],
   ]);
   assert.deepEqual(actual.map(({ kwh }) => kwh), [0.5]);
+});
+
+test("ingress keeps route assets and allowed hosts isolated per session", () => {
+  const build = {
+    publicPath: "/",
+    assets: {
+      entry: { module: "/entry.js" },
+      routes: { home: { clientLoaderModule: "/loader.js", css: ["relative.css"] } },
+    },
+  };
+  const handle = ingressHandler({
+    build,
+    createRequestHandler: ({ build }) => () => build,
+  });
+  const request = (prefix, host) => handle({
+    headers: { "x-ingress-path": prefix, "x-forwarded-host": host },
+    method: "GET",
+    url: "/",
+    originalUrl: "/",
+  });
+  const first = request("/one/", "public.example, proxy");
+  const second = request("/two", "other.example");
+  assert.equal(first.basename, "/one/");
+  assert.deepEqual(first.allowedActionOrigins, ["public.example"]);
+  assert.equal(first.assets.routes.home.clientLoaderModule, "/one/loader.js");
+  assert.deepEqual(first.assets.routes.home.css, ["relative.css"]);
+  assert.equal(second.assets.entry.module, "/two/entry.js");
+  assert.deepEqual(request("/one", "other.example").allowedActionOrigins, ["other.example"]);
+  assert.equal(request("", "public.example"), build);
+  assert.equal(build.assets.entry.module, "/entry.js");
 });

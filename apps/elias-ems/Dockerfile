@@ -17,6 +17,7 @@ RUN apk add --no-cache su-exec
 COPY apps/elias-ems/package*.json ./
 RUN npm ci --omit=dev
 COPY apps/elias-ems/server.js apps/elias-ems/start.sh ./
+COPY libs/app-runtime/ingress.mjs /libs/app-runtime/ingress.mjs
 COPY --from=build /src/apps/elias-ems/build ./build
 EXPOSE 3000
 CMD ["sh", "start.sh"]
