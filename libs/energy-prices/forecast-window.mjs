@@ -33,7 +33,23 @@ export function midnight(day, timeZone) {
           60_000
       : 0;
   };
-  return day - offset(day - offset(day));
+  const before = offset(day - dayMs);
+  const first = day - before;
+  if (offset(first) === before) return first;
+
+  const after = offset(day + dayMs);
+  const second = day - after;
+  if (offset(second) === after) return second;
+
+  // Skipped midnight starts at the offset change between the two candidates.
+  let low = second;
+  let high = first;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (offset(middle) === before) low = middle;
+    else high = middle;
+  }
+  return high;
 }
 
 /** @param {number} date */

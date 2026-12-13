@@ -9,7 +9,9 @@
     "dev": "react-router dev",
     "build": "react-router build",
     "start": "node server.js",
-    "test": "npm run build && node --test server.test.mjs"
+    "test": "npm run build && node --test server.test.mjs",
+    "test:oracles": "node test/run-oracles.mjs",
+    "lint:oracles": "cd ../.. && apps/ems/node_modules/.bin/eslint --config apps/ems/eslint.oracle.config.mjs apps/ems/test/*.oracle.test.mjs apps/ems/energy-prices.mjs libs/energy-prices/*.mjs"
   },
   "dependencies": {
     "@react-router/express": "^8.5.4",
@@ -22,7 +24,12 @@
   },
   "devDependencies": {
     "@react-router/dev": "^8.5.4",
-    "vite": "^8.4.2"
+    "@tanstack/eslint-plugin-oracles": "^0.0.1",
+    "@tanstack/oracles": "^0.0.7",
+    "eslint": "^10.17.0",
+    "fast-check": "^4.11.0",
+    "vite": "^8.4.2",
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=24.0.0"
