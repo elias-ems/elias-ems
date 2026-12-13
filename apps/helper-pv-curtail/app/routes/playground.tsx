@@ -1,3 +1,4 @@
+import TitledCard from "@ui/TitledCard";
 import { useState } from "react";
 import DiagnosticsBox from "../components/DiagnosticsBox";
 import Field from "../components/Field";
@@ -6,7 +7,6 @@ import { formStyle, hintStyle, pageTitleStyle } from "../components/form";
 import HomeDeviceStatus from "../components/HomeDeviceStatus";
 import EventNameField from "../components/settings/EventNameField";
 import Section from "../components/settings/Section";
-import TitledCard from "../components/TitledCard";
 import type { HomeStatus } from "../lib/home-status";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import { pvLimitEventType } from "../lib/pv-entities";

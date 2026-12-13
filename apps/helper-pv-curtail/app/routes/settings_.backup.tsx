@@ -1,9 +1,7 @@
 import { data, Form, Link, useHref, useNavigation } from "react-router";
 import {
-  cardStyle,
   fieldStyle,
   formStyle,
-  headingStyle,
   labelStyle,
   pageTitleStyle,
 } from "../components/form";
@@ -129,8 +127,8 @@ export default function SettingsBackup({ actionData }: Route.ComponentProps) {
       <h1 style={{ ...pageTitleStyle, marginBlock: "1rem" }}>
         Settings backup
       </h1>
-      <section style={{ ...cardStyle, maxWidth: "42rem" }}>
-        <h2 style={headingStyle}>Export settings</h2>
+      <section className="card" style={{ maxWidth: "42rem" }}>
+        <h2>Export settings</h2>
         <p>
           Download your device mappings, prices and control settings as a JSON
           file.
@@ -139,8 +137,11 @@ export default function SettingsBackup({ actionData }: Route.ComponentProps) {
           Download settings backup
         </a>
       </section>
-      <section style={{ ...cardStyle, marginTop: "1rem", maxWidth: "42rem" }}>
-        <h2 style={headingStyle}>Restore settings</h2>
+      <section
+        className="card"
+        style={{ marginTop: "1rem", maxWidth: "42rem" }}
+      >
+        <h2>Restore settings</h2>
         <p>Choose a backup to review before replacing your current settings.</p>
         <Form method="post" encType="multipart/form-data" style={formStyle}>
           <label style={fieldStyle}>

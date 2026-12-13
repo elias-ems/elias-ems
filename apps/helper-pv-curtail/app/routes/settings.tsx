@@ -1,3 +1,4 @@
+import TitledCard from "@ui/TitledCard";
 import { useEffect, useRef } from "react";
 import { data, Link, useLocation } from "react-router";
 import { pageTitleStyle } from "../components/form";
@@ -7,7 +8,6 @@ import GridSection from "../components/settings/GridSection";
 import PricesSection from "../components/settings/PricesSection";
 import PvDoctorChecks from "../components/settings/PvDoctorChecks";
 import PvSection from "../components/settings/PvSection";
-import TitledCard from "../components/TitledCard";
 import { parseBattery } from "../lib/batteries";
 import {
   addBattery,

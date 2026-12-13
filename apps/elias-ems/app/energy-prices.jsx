@@ -1,3 +1,4 @@
+import TitledCard from "@ui/TitledCard";
 import { ForecastNavigation } from "@ui/ForecastNavigation";
 import { usePriceMode } from "@ui/usePriceMode";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -125,44 +126,43 @@ export function EnergyPrices({ forecast: initialForecast }) {
   }, [displayedWindow, key, loading]);
 
   return (
-    <section className="energy-prices" aria-labelledby="energy-prices-heading">
-      <div className="card-header">
-        <h2 id="energy-prices-heading">Energy</h2>
+    <TitledCard
+      className="energy-prices"
+      headingId="energy-prices-heading"
+      title="Energy"
+    >
+      <p className="visually-hidden" data-price-announcement role="status">
+        {announcement}
+      </p>
+      <p
+        className="price-note"
+        data-price-error
+        role="status"
+        hidden={!failed}
+      >
+        Could not load this energy forecast window. Try again.
+      </p>
+      <div data-price-views ref={views}>
+        <PriceView
+          forecast={forecast}
+          windowInfo={displayedWindow}
+          loading={loading}
+          preferredMode={preferredMode}
+          view="wide"
+          onNavigate={changeWindow}
+          onModeChange={changePriceMode}
+        />
+        <PriceView
+          onNavigate={changeWindow}
+          onModeChange={changePriceMode}
+          forecast={forecast}
+          windowInfo={{ ...mobile, next: mobileNext }}
+          loading={loading}
+          view="mobile"
+          preferredMode={preferredMode}
+        />
       </div>
-      <div className="card">
-        <p className="visually-hidden" data-price-announcement role="status">
-          {announcement}
-        </p>
-        <p
-          className="price-note"
-          data-price-error
-          role="status"
-          hidden={!failed}
-        >
-          Could not load this energy forecast window. Try again.
-        </p>
-        <div data-price-views ref={views}>
-          <PriceView
-            forecast={forecast}
-            windowInfo={displayedWindow}
-            loading={loading}
-            preferredMode={preferredMode}
-            view="wide"
-            onNavigate={changeWindow}
-            onModeChange={changePriceMode}
-          />
-          <PriceView
-            onNavigate={changeWindow}
-            onModeChange={changePriceMode}
-            forecast={forecast}
-            windowInfo={{ ...mobile, next: mobileNext }}
-            loading={loading}
-            view="mobile"
-            preferredMode={preferredMode}
-          />
-        </div>
-      </div>
-    </section>
+    </TitledCard>
   );
 }
 

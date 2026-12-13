@@ -71,8 +71,6 @@ export const rowStyle: CSSProperties = {
   borderBottom: "1px solid var(--color-border)",
 };
 
-export const headingStyle: CSSProperties = { margin: 0, fontSize: "1.1rem" };
-
 /**
  * A page's own `h1`. Sized down from the browser's 2em default, which was
  * picked for a document rather than for a panel sitting under a top app bar.
@@ -81,19 +79,4 @@ export const pageTitleStyle: CSSProperties = {
   margin: 0,
   fontSize: "1.5rem",
   fontWeight: 700,
-};
-
-/**
- * The card a settings section is drawn as, matching the dashboard's.
- *
- * Kept here rather than imported from the dashboard's `chrome.ts`: that file
- * describes the look of a *reading*, and the two happen to agree today. Both
- * go through the same tokens, so they stay in step where it matters.
- */
-export const cardStyle: CSSProperties = {
-  background: "var(--color-form)",
-  border: "1px solid var(--color-border)",
-  borderRadius: 10,
-  boxShadow: "var(--shadow-card)",
-  padding: "1.125rem 1.25rem 1.25rem",
 };

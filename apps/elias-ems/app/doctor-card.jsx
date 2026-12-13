@@ -1,3 +1,4 @@
+import TitledCard from "@ui/TitledCard";
 import { Link, useHref } from "react-router";
 
 export function isActionable(check) {
@@ -54,99 +55,100 @@ export function DoctorCard({
     : "epexpredictor";
 
   return (
-    <section className="card-section" aria-labelledby="doctor-heading">
-      <div className="card-header">
-        <h2 id="doctor-heading">Doctor</h2>
+    <TitledCard
+      className="card-section"
+      headingId="doctor-heading"
+      title="Doctor"
+      actions={
         <Link className="refresh-link" to="#doctor-heading" reloadDocument>
           Re-check
         </Link>
-      </div>
-      <div className="card">
-        <p className="doctor-summary" role="status">
-          {summarizeReport(report)}
-        </p>
-        <ul className="doctor-list">
-          {checks.map((check) => (
-            <li key={check.id}>
-              <div className="doctor-item-info">
-                <div className="doctor-item-title">
-                  {check.href ? (
-                    <a href={check.href} target="_blank" rel="noreferrer">
-                      <strong>{check.name}</strong>
-                    </a>
-                  ) : (
+      }
+    >
+      <p className="doctor-summary" role="status">
+        {summarizeReport(report)}
+      </p>
+      <ul className="doctor-list">
+        {checks.map((check) => (
+          <li key={check.id}>
+            <div className="doctor-item-info">
+              <div className="doctor-item-title">
+                {check.href ? (
+                  <a href={check.href} target="_blank" rel="noreferrer">
                     <strong>{check.name}</strong>
-                  )}
-                  <span className="doctor-item-kind">
-                    {checkKinds[check.kind]}
-                  </span>
-                </div>
-                <p className="doctor-item-detail">{check.detail}</p>
-                {check.status === "warn" && check.kind === "app" && (
-                  <p className="doctor-item-detail">
-                    Start {check.name} from the Home Assistant Apps page.
-                  </p>
+                  </a>
+                ) : (
+                  <strong>{check.name}</strong>
                 )}
-                {check.actionHref && (
-                  <p className="doctor-item-detail">
-                    {check.kind === "sensor" ? (
-                      <Link to="/settings#price-entity-id">
-                        {check.actionLabel}
-                      </Link>
-                    ) : (
-                      <a
-                        href={check.actionHref}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {check.actionLabel}
-                      </a>
-                    )}
-                  </p>
-                )}
-                {check.id === "evcc" && check.status === "ok" && (
-                  <p className="doctor-item-detail">
-                    <Link to="/settings#evcc-url">Set up evcc tariff prices</Link>
-                  </p>
-                )}
-                {check.id === suggestionCheckId &&
-                  candidates.map((candidate) =>
-                    candidate === entityId ? (
-                      <p key={candidate} className="doctor-item-detail">
-                        <code>{candidate}</code> · In use
-                      </p>
-                    ) : (
-                      <form
-                        key={candidate}
-                        className="price-settings-form"
-                        method="post"
-                        action={settingsHref}
-                      >
-                        <code>{candidate}</code>
-                        <input type="hidden" name="token" value={formToken} />
-                        <input
-                          type="hidden"
-                          name="entityId"
-                          value={candidate}
-                        />
-                        <button
-                          type="submit"
-                          name="from"
-                          value={diagnostics ? "diagnostics" : "doctor"}
-                        >
-                          Apply
-                        </button>
-                      </form>
-                    ),
-                  )}
+                <span className="doctor-item-kind">
+                  {checkKinds[check.kind]}
+                </span>
               </div>
-              <span className={`status-pill status-pill--${check.status}`}>
-                {check.label}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
+              <p className="doctor-item-detail">{check.detail}</p>
+              {check.status === "warn" && check.kind === "app" && (
+                <p className="doctor-item-detail">
+                  Start {check.name} from the Home Assistant Apps page.
+                </p>
+              )}
+              {check.actionHref && (
+                <p className="doctor-item-detail">
+                  {check.kind === "sensor" ? (
+                    <Link to="/settings#price-entity-id">
+                      {check.actionLabel}
+                    </Link>
+                  ) : (
+                    <a
+                      href={check.actionHref}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {check.actionLabel}
+                    </a>
+                  )}
+                </p>
+              )}
+              {check.id === "evcc" && check.status === "ok" && (
+                <p className="doctor-item-detail">
+                  <Link to="/settings#evcc-url">Set up evcc tariff prices</Link>
+                </p>
+              )}
+              {check.id === suggestionCheckId &&
+                candidates.map((candidate) =>
+                  candidate === entityId ? (
+                    <p key={candidate} className="doctor-item-detail">
+                      <code>{candidate}</code> · In use
+                    </p>
+                  ) : (
+                    <form
+                      key={candidate}
+                      className="price-settings-form"
+                      method="post"
+                      action={settingsHref}
+                    >
+                      <code>{candidate}</code>
+                      <input type="hidden" name="token" value={formToken} />
+                      <input
+                        type="hidden"
+                        name="entityId"
+                        value={candidate}
+                      />
+                      <button
+                        type="submit"
+                        name="from"
+                        value={diagnostics ? "diagnostics" : "doctor"}
+                      >
+                        Apply
+                      </button>
+                    </form>
+                  ),
+                )}
+            </div>
+            <span className={`status-pill status-pill--${check.status}`}>
+              {check.label}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </TitledCard>
   );
 }

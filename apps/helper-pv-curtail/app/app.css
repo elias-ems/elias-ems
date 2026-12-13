@@ -1,68 +1,9 @@
-@font-face {
-  font-family: Roboto;
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./assets/fonts/Roboto-Regular.woff2") format("woff2");
-}
+@import "@ui/theme.css";
 
-@font-face {
-  font-family: Roboto;
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./assets/fonts/Roboto-Medium.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: Roboto;
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("./assets/fonts/Roboto-Bold.woff2") format("woff2");
-}
-
-/*
- * Theme tokens.
- *
- * Home Assistant renders the add-on in an ingress iframe and its CSS custom
- * properties do not cross that boundary, so we cannot read HA's theme
- * variables. What does cross is `color-scheme`: the browser propagates the
- * embedding document's used color-scheme into the iframe, which is what makes
- * `light-dark()` below follow HA's light/dark setting rather than only the OS
- * preference.
- *
- * `light-dark()` is driven by the computed `color-scheme` rather than by the
- * `prefers-color-scheme` media query, so declaring `color-scheme: light dark`
- * once here is the single switch for the whole palette — forcing a theme later
- * only means overriding that one property.
- */
 :root {
-  color-scheme: light dark;
-
-  --brand-ink: #112f53;
-  --brand-paper: #f5f9ff;
-  --brand-cobalt: #3c84da;
-  --brand-apricot: #ffc08d;
-  --brand-soft: #e4efff;
-  --brand-deep-blue: #235991;
-
-  --color-bg: light-dark(var(--brand-paper), var(--brand-ink));
-  --color-surface: light-dark(#ffffff, #17283f);
-  --color-form: light-dark(var(--brand-soft), #1d3e64);
-  --color-surface-raised: light-dark(var(--brand-soft), #263f5e);
+  --color-form: var(--color-card);
   --color-surface-active: light-dark(#d6e6fb, #345273);
-  --color-text: light-dark(var(--brand-ink), var(--brand-paper));
-  --color-text-muted: light-dark(#49617e, #b9cbe1);
-  --color-heading: light-dark(var(--brand-deep-blue), #c9dfff);
-  --color-border: light-dark(#ccdcef, #395574);
-  --color-border-strong: light-dark(#7189a6, #829ebc);
   --color-field-bg: light-dark(var(--color-surface), #101e32);
-  --color-danger: light-dark(#ae1829, #ffabb3);
-  --color-warning: light-dark(#775500, #ffd682);
-  --color-success: light-dark(#0f6938, #76e5a8);
-  --color-focus: light-dark(var(--brand-deep-blue), #a4cdff);
-  --color-link: light-dark(var(--brand-deep-blue), #acd1ff);
 
   /* What each part of the house is drawn in on the dashboard. Same ramps as
      everything above, picked so each clears 4.5:1 as a number on the surface it
@@ -108,17 +49,10 @@
     rgba(240, 180, 41, 0.13)
   );
 
-  --color-header-bg: light-dark(var(--brand-ink), #0d2441);
-  --color-header-text: var(--brand-paper);
-
   --shadow-popover: light-dark(
     0 4px 12px rgba(0, 0, 0, 0.08),
     0 4px 12px rgba(0, 0, 0, 0.5)
   );
-
-  /* Dark needs no lift: the raised surface already separates a card from the
-     canvas, and a shadow on a dark ground only muddies the edge. */
-  --shadow-card: light-dark(0 1px 2px rgba(16, 24, 40, 0.05), none);
 
   /* Every reading on the dashboard is set in this, so that a column of numbers
      lines up and a value doesn't jitter sideways as it changes. Locally
@@ -126,17 +60,6 @@
      which rules out fetching a webfont at runtime. */
   --font-mono:
     ui-monospace, "Cascadia Mono", "Segoe UI Mono", "SF Mono", Menlo, monospace;
-}
-
-body {
-  margin: 0;
-  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
-  background: var(--color-bg);
-  color: var(--color-text);
-}
-
-a {
-  color: var(--color-link);
 }
 
 h1,

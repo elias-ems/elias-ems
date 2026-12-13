@@ -10,6 +10,7 @@ import {
   priceModes,
 } from "@ui/PriceModeSelector";
 import { ChartSvg, PricePlot, timeScale } from "@ui/PricePlot";
+import TitledCard from "@ui/TitledCard";
 import { usePriceMode } from "@ui/usePriceMode";
 import { formatMoney } from "../lib/formatters";
 import type {
@@ -18,7 +19,6 @@ import type {
   TariffSeries,
 } from "../lib/price-forecast";
 import { hintStyle } from "./form";
-import TitledCard from "./TitledCard";
 
 export default function ForecastChart({
   forecast,

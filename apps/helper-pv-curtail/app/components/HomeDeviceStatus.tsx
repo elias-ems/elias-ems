@@ -1,9 +1,8 @@
+import TitledCard from "@ui/TitledCard";
 import { formatWatts } from "../lib/formatters";
 import type { HomeDevice, HomeStatus } from "../lib/home-status";
-
 import AppPageLink from "./AppPageLink";
 import { hintStyle } from "./form";
-import TitledCard from "./TitledCard";
 
 function deviceReading({ reading }: HomeDevice): string {
   if (reading === null) return "Unavailable";

@@ -1,0 +1,86 @@
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/Roboto-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/Roboto-Medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/Roboto-Bold.woff2") format("woff2");
+}
+
+/* The ingress iframe inherits the host color scheme. */
+:root {
+  color-scheme: light dark;
+  --brand-ink: #112f53;
+  --brand-paper: #f5f9ff;
+  --brand-cobalt: #3c84da;
+  --brand-apricot: #ffc08d;
+  --brand-soft: #e4efff;
+  --brand-deep-blue: #235991;
+  --color-bg: light-dark(var(--brand-paper), var(--brand-ink));
+  --color-surface: light-dark(#ffffff, #17283f);
+  --color-surface-raised: light-dark(var(--brand-soft), #263f5e);
+  --color-text: light-dark(var(--brand-ink), var(--brand-paper));
+  --color-text-muted: light-dark(#49617e, #b9cbe1);
+  --color-border: light-dark(#ccdcef, #395574);
+  --color-border-strong: light-dark(#7189a6, #829ebc);
+  --color-danger: light-dark(#ae1829, #ffabb3);
+  --color-warning: light-dark(#775500, #ffd682);
+  --color-success: light-dark(#0f6938, #76e5a8);
+  --color-focus: light-dark(var(--brand-deep-blue), #a4cdff);
+  --color-link: light-dark(var(--brand-deep-blue), #acd1ff);
+  --color-header-bg: light-dark(var(--brand-ink), #0d2441);
+  --color-header-text: var(--brand-paper);
+  --color-heading: light-dark(var(--brand-deep-blue), #c9dfff);
+  --shadow-card: light-dark(0 1px 2px rgba(16, 24, 40, 0.05), none);
+  --color-card: light-dark(var(--brand-soft), #1d3e64);
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+
+a {
+  color: var(--color-link);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.card-header h2,
+.card > h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  padding: 1.125rem 1.25rem 1.25rem;
+}

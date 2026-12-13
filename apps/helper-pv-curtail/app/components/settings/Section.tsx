@@ -1,6 +1,6 @@
+import TitledCard from "@ui/TitledCard";
 import type { ReactNode } from "react";
 import { hintStyle } from "../form";
-import TitledCard from "../TitledCard";
 
 type SectionProps = {
   id?: string;

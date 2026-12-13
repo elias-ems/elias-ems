@@ -1,8 +1,8 @@
+import TitledCard from "@ui/TitledCard";
 import AppPageLink from "../components/AppPageLink";
 import { pageTitleStyle } from "../components/form";
 import HomeDeviceStatus from "../components/HomeDeviceStatus";
 import HomeForecast from "../components/HomeForecast";
-import TitledCard from "../components/TitledCard";
 import type { HomeStatus } from "../lib/home-status";
 import { readHomeStatus } from "../lib/home-status.server";
 import { usePolledJson } from "../lib/json-fetch";

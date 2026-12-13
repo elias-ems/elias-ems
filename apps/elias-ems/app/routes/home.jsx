@@ -1,3 +1,4 @@
+import TitledCard from "@ui/TitledCard";
 import { Link } from "react-router";
 import { isActionable } from "../doctor-card.jsx";
 import { EnergyPrices } from "../energy-prices.jsx";
@@ -19,28 +20,27 @@ function FinishSetup({ report }) {
       : actionable.detail;
 
   return (
-    <section className="card-section" aria-labelledby="setup-heading">
-      <div className="card-header">
-        <h2 id="setup-heading">Finish setup</h2>
-      </div>
-      <div className="card">
-        <p>{detail}</p>
-        {required.length - ready > 1 && (
-          <p>
-            {ready} of {required.length} steps complete
-          </p>
-        )}
-        <Link
-          to={
-            sensorSettings
-              ? "/settings#price-entity-id"
-              : "/settings#doctor-heading"
-          }
-        >
-          {sensorSettings ? actionable.actionLabel : "Open setup in Settings"}
-        </Link>
-      </div>
-    </section>
+    <TitledCard
+      className="card-section"
+      headingId="setup-heading"
+      title="Finish setup"
+    >
+      <p>{detail}</p>
+      {required.length - ready > 1 && (
+        <p>
+          {ready} of {required.length} steps complete
+        </p>
+      )}
+      <Link
+        to={
+          sensorSettings
+            ? "/settings#price-entity-id"
+            : "/settings#doctor-heading"
+        }
+      >
+        {sensorSettings ? actionable.actionLabel : "Open setup in Settings"}
+      </Link>
+    </TitledCard>
   );
 }
 

@@ -1,10 +1,10 @@
+import TitledCard from "@ui/TitledCard";
 import { data } from "react-router";
 import DiagnosticsBox from "../components/DiagnosticsBox";
 import { errorStyle, pageTitleStyle } from "../components/form";
 import EnergyPriceDoctor from "../components/settings/EnergyPriceDoctor";
 import PvCurtailmentChecklist from "../components/settings/PvCurtailmentChecklist";
 import PvDoctorChecks from "../components/settings/PvDoctorChecks";
-import TitledCard from "../components/TitledCard";
 import { readDiagnostics } from "../lib/diagnostics.server";
 import { applyPowerSensor, applyPriceSensor } from "../lib/doctor.server";
 import { discoverHaPriceSensors } from "../lib/ha-prices.server";
