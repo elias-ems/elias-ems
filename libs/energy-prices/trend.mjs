@@ -18,7 +18,7 @@ export function priceTrend(now, timeZone, series, selectedDay) {
       (rates ?? []).map(({ end }) => end - 1),
     ),
   );
-  const { mobile } = forecastWindow(day(now), day(last), timeZone, selectedDay);
+  const { mobile, today, lastDay } = forecastWindow(day(now), day(last), timeZone, selectedDay);
   const { start, end } = mobile;
   const windowed = (/** @type {Rate[]} */ rates = []) =>
     rates
@@ -31,6 +31,8 @@ export function priceTrend(now, timeZone, series, selectedDay) {
       }));
   return {
     mobile,
+    today,
+    lastDay,
     now,
     timeZone,
     market: windowed(series.market),

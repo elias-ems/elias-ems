@@ -1,4 +1,4 @@
-const dayMs = 24 * 60 * 60 * 1000;
+export const dayMs = 24 * 60 * 60 * 1000;
 
 /** @param {string | null | undefined} zone */
 export function calendarFor(zone) {
@@ -36,6 +36,24 @@ export function midnight(day, timeZone) {
   return day - offset(day - offset(day));
 }
 
+/** @param {number} date */
+export function dayKey(date) {
+  return new Date(date).toISOString().slice(0, 10);
+}
+
+/**
+ * @param {number} date
+ * @param {number} today
+ * @param {number} last
+ */
+export function dayNavigation(date, today, last) {
+  const href = (target) => target <= today ? "./" : `?forecast=${dayKey(target)}`;
+  return {
+    previous: date > today ? href(date - dayMs) : null,
+    next: date < Math.max(today, last) ? href(date + dayMs) : null,
+  };
+}
+
 /**
  * @param {number} day
  * @param {number} lastDay
@@ -43,14 +61,7 @@ export function midnight(day, timeZone) {
  * @param {string | null} [selectedDay]
  */
 export function forecastWindow(day, lastDay, timeZone, selectedDay) {
-  const dateLabel = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
   const lastWindow = Math.max(day, lastDay - dayMs);
-  const dayKey = (date) => new Date(date).toISOString().slice(0, 10);
   const requested = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay ?? "")
     ? Date.parse(`${selectedDay}T00:00:00Z`)
     : NaN;
@@ -58,13 +69,6 @@ export function forecastWindow(day, lastDay, timeZone, selectedDay) {
   const mobileDay =
     requested >= day && requested <= lastMobileDay ? requested : day;
   const windowDay = Math.min(mobileDay, lastWindow);
-  const dayTitle = (date) => {
-    if (date === day) return "Today";
-    if (date === day + dayMs) return "Tomorrow";
-    return dateLabel.format(date);
-  };
-  const windowHref = (date) =>
-    date === day ? "./" : `?forecast=${dayKey(date)}`;
   const start = midnight(windowDay, timeZone);
   const tomorrow = midnight(windowDay + dayMs, timeZone);
   const end = midnight(windowDay + 2 * dayMs, timeZone);
@@ -76,16 +80,13 @@ export function forecastWindow(day, lastDay, timeZone, selectedDay) {
     timeZone,
     tomorrow,
     end,
-    days: [dayTitle(windowDay), dayTitle(windowDay + dayMs)],
+    date: windowDay,
     mobile: {
       start: midnight(mobileDay, timeZone),
       end: midnight(mobileDay + dayMs, timeZone),
-      days: [dayTitle(mobileDay)],
-      previous: mobileDay > day ? windowHref(mobileDay - dayMs) : null,
-      next: mobileDay < lastDay ? windowHref(mobileDay + dayMs) : null,
-      solarNext: mobileDay === day ? windowHref(day + dayMs) : null,
+      date: mobileDay,
+      ...dayNavigation(mobileDay, day, lastDay),
     },
-    previous: windowDay > day ? windowHref(windowDay - dayMs) : null,
-    next: windowDay < lastWindow ? windowHref(windowDay + dayMs) : null,
+    ...dayNavigation(windowDay, day, lastWindow),
   };
 }

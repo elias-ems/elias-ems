@@ -696,7 +696,9 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /aria-label="Next day" href="\/\?forecast=2026-03-30"/);
   assert.match(html, /aria-label="Price trend".*aria-label="Previous day" aria-disabled="true".*aria-label="Next day"><svg/s);
   const prices = await (await fetch(new URL("/api/energy-forecast?prices=2026-03-31", base))).json();
-  assert.deepEqual(prices.trend.mobile.days, ["Tue 31 Mar"]);
+  assert.equal(prices.trend.mobile.date, Date.parse("2026-03-31T00:00:00Z"));
+  assert.equal("days" in prices.trend.mobile, false);
+  assert.equal("days" in prices, false);
   assert.equal(prices.trend.mobile.next, null);
   assert.equal(prices.trend.mobile.previous, "?forecast=2026-03-30");
   assert.deepEqual(prices.trend.market.map(({ price }) => price), [9.99]);

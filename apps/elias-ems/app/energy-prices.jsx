@@ -1,10 +1,12 @@
+import { dayLabel } from "@ui/chartDates";
+import { useChartCalendar } from "@ui/useChartCalendar";
 import { chartCache } from "@ui/chartCache";
 import TitledCard from "@ui/TitledCard";
 import { ForecastNavigation } from "@ui/ForecastNavigation";
 import { usePriceMode } from "@ui/usePriceMode";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useHref, useLocation, useNavigate } from "react-router";
-import { forecastWindow } from "../../../libs/energy-prices/forecast-window.mjs";
+import { dayMs, dayNavigation, forecastWindow } from "../../../libs/energy-prices/forecast-window.mjs";
 import { priceClock } from "../energy-prices.mjs";
 import { CardError } from "@ui/CardError";
 import { ForecastSkeleton, loadingForecastDays, unloadedRanges } from "@ui/ForecastSkeleton";
@@ -36,14 +38,13 @@ export function EnergyPrices({ forecast: initialForecast }) {
   const forecast = committedWindow?.forecast ?? initialForecast;
   const loading = pendingWindow !== null && committedWindow?.search !== pendingWindow.search;
   const displayedWindow = loading ? pendingWindow.info : forecast;
-  const { mobile, timeZone } = displayedWindow;
-  const mobileNext =
-    mobile.next ??
-    (forecast.energy?.solar.some(
-      (hour) => hour.start < displayedWindow.end && hour.end > mobile.end,
-    )
-      ? mobile.solarNext
-      : null);
+  const { mobile, timeZone, date, lastDay } = displayedWindow;
+  const { today, locale } = useChartCalendar(forecast.today, timeZone);
+  const label = (day) => dayLabel(day, today, locale);
+  const solarTomorrow = mobile.date === today && forecast.energy?.solar.some(
+    (hour) => hour.start < displayedWindow.end && hour.end > mobile.end,
+  );
+  const mobileLast = solarTomorrow ? Math.max(lastDay, today + dayMs) : lastDay;
 
   useEffect(() => () => pendingRequest.current?.abort(), []);
 
@@ -88,7 +89,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
     if (!cached) {
       setPendingWindow({
         search: targetSearch,
-        info: forecastWindow(forecast.today, forecast.lastDay, timeZone, selectedDay),
+        info: forecastWindow(today, forecast.lastDay, timeZone, selectedDay),
       });
     }
     const controller = new AbortController();
@@ -146,7 +147,7 @@ export function EnergyPrices({ forecast: initialForecast }) {
     }
     const { loadingLabel, windowLabel } = view.dataset;
     setAnnouncement(loadingLabel ? `Loading ${loadingLabel}` : windowLabel);
-  }, [displayedWindow, key, loading]);
+  }, [displayedWindow, key, loading, today, locale]);
 
   return (
     <TitledCard
@@ -168,7 +169,11 @@ export function EnergyPrices({ forecast: initialForecast }) {
       <div data-price-views ref={views}>
         <PriceView
           forecast={forecast}
-          windowInfo={displayedWindow}
+          windowInfo={{
+            ...displayedWindow,
+            ...dayNavigation(date, today, lastDay - dayMs),
+            days: [label(date), label(date + dayMs)],
+          }}
           loading={loading}
           preferredMode={preferredMode}
           view="wide"
@@ -179,7 +184,11 @@ export function EnergyPrices({ forecast: initialForecast }) {
           onNavigate={changeWindow}
           onModeChange={changePriceMode}
           forecast={forecast}
-          windowInfo={{ ...mobile, next: mobileNext }}
+          windowInfo={{
+            ...mobile,
+            ...dayNavigation(mobile.date, today, mobileLast),
+            days: [label(mobile.date)],
+          }}
           loading={loading}
           view="mobile"
           preferredMode={preferredMode}
