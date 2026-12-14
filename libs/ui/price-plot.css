@@ -124,8 +124,11 @@
   outline-offset: 2px;
 }
 
-.price-arrow:not([aria-disabled="true"]):hover {
-  background: var(--color-surface-raised);
+@media (hover: hover) {
+  .price-arrow:not([aria-disabled="true"]):hover {
+    background: var(--color-surface);
+    border-color: currentColor;
+  }
 }
 
 .price-arrow[aria-disabled="true"] {

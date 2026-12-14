@@ -36,6 +36,11 @@
   outline: 2px solid var(--color-focus);
 }
 
+@media (hover: hover) {
+  .price-mode-selector label:hover input:enabled + span {
+    box-shadow: inset 0 0 0 1px var(--color-link);
+  }
+}
 
 .price-mode-selector input:disabled + span {
   color: var(--color-text-muted);
