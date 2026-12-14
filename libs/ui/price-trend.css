@@ -1,0 +1,98 @@
+.price-trend {
+  --trend: var(--color-text-muted);
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: clamp(0.65rem, 3vw, 1.15rem);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.price-trend[data-trend="import"] {
+  --trend: light-dark(#a64f00, var(--brand-apricot));
+}
+.price-trend[data-trend="export"] {
+  --trend: var(--color-link);
+}
+.trend-rates {
+  display: flex;
+  gap: 0.5rem;
+}
+.trend-rates > * {
+  flex: 1;
+  min-width: 0;
+}
+.trend-rates > div + div {
+  border-left: 1px solid var(--color-border);
+  padding-left: 1rem;
+}
+.trend-value {
+  display: block;
+}
+.trend-rates strong {
+  font-size: clamp(1.25rem, 5vw, 1.85rem);
+  font-weight: 500;
+  color: var(--color-text);
+}
+.trend-rates button {
+  appearance: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: 0.65rem;
+  padding: 0.5rem clamp(0.35rem, 2vw, 0.875rem);
+}
+.trend-rates button:disabled {
+  cursor: default;
+}
+.trend-rates button:enabled:hover {
+  background: var(--color-surface-raised);
+}
+.trend-rates button[aria-pressed="true"] {
+  border-color: var(--trend);
+  color: var(--trend);
+  background: color-mix(in srgb, var(--trend) 7%, transparent);
+}
+.trend-heading,
+.trend-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+.trend-heading {
+  margin-top: 0.85rem;
+  color: var(--trend);
+}
+.trend-axis span {
+  flex: 1;
+}
+.trend-axis span:nth-child(2) {
+  text-align: center;
+}
+.trend-axis span:last-child {
+  text-align: right;
+}
+.trend-key::before {
+  content: "";
+  display: inline-block;
+  width: 1.5rem;
+  border-top: 2px dotted;
+  margin: 0 0.4rem 0.2rem 0;
+}
+.price-trend .price-chart-plot svg {
+  height: clamp(6rem, 15vw, 9rem);
+  background: transparent;
+  color: var(--trend);
+}
+.price-trend .price-chart-active {
+  background: color-mix(in srgb, var(--trend) 14%, transparent);
+}
+.price-trend .price-chart-tooltip {
+  color: var(--color-text);
+  --price-tooltip-width: 100%;
+}

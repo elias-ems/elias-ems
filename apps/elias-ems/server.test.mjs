@@ -428,6 +428,11 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
         JSON.stringify([
           [
             {
+              state: "0.045",
+              last_updated: "2026-03-28T20:00:00Z",
+              attributes: { knownUntil: startsAt("29T08:00:00") },
+            },
+            {
               state: "0.07",
               last_updated: startsAt("29T06:00:00"),
               attributes: { knownUntil: startsAt("29T08:00:00") },
@@ -521,6 +526,10 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const base = await startMockSupervisor(handler, t);
   const page = await fetch(base);
   const html = await page.text();
+  assert.match(html, /data-trend="market"/);
+  assert.match(html, /Market 0.0450 €\/kWh/);
+  assert.match(html, /Market price, 12 hours before and after now/);
+  assert.match(html, /stroke-dasharray="0.1 5"/);
   assert.match(html, /id="energy-prices-heading">Energy<\/h2>/);
   assert.match(html, /price-chart-axis-price">€\/kWh/);
   assert.match(html, /price-chart-axis-energy">kWh/);
@@ -674,9 +683,12 @@ test("evcc tariffs are charted independently of the Home Assistant market series
         rates: hasImport ? [{ start: "2026-03-30T12:00:00Z", end: "2026-03-30T13:00:00Z", value: 0.31, estimate: true }] : [],
       },
       "/api/history/tariffs": [
+        { start: "2026-03-28T22:00:00Z", grid: 0.18, feedin: -0.01 },
         { start: "2026-03-29T08:00:00Z", grid: hasImport ? 0.21 : null, feedin: -0.02 },
       ],
-    }[request.url];
+    }[request.url.startsWith("/api/history/tariffs?")
+      ? "/api/history/tariffs"
+      : request.url];
     response.writeHead(payload === undefined ? 404 : 200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(payload ?? {}));
   }, t);
@@ -714,6 +726,9 @@ test("evcc tariffs are charted independently of the Home Assistant market series
   const response = await fetch(new URL("/api/energy-forecast", restarted));
   const forecast = await response.json();
   assert.equal(forecast.evccConfigured, true);
+  assert.deepEqual(forecast.trend.import.map(({ price }) => price), [0.18, 0.21]);
+  assert.equal(forecast.trend.import[0].start, forecast.trend.now - 12 * 3600_000);
+  assert.ok(forecast.trend.import[0].start < forecast.start);
   assert.deepEqual(forecast.points.map(({ price }) => price), [0.12]);
   assert.deepEqual(
     forecast.tariffs.import.map(({ price, published }) => [price, published]),
@@ -723,6 +738,7 @@ test("evcc tariffs are charted independently of the Home Assistant market series
   assert.equal(forecast.mobile.next, "?forecast=2026-03-30");
   const home = await (await fetch(restarted)).text();
   assert.match(home, /Energy price type/);
+  assert.match(home, /Market 0.1200 €\/kWh, Import Unavailable, Export Unavailable/);
   assert.match(home, /<input[^>]*checked=""[^>]*value="market"/);
   hasMarket = false;
   const importDefault = await (await fetch(restarted)).text();

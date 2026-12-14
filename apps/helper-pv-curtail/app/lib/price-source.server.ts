@@ -10,6 +10,7 @@ import {
   QUARTER_HOUR_MS as PRICE_SLOT_MS,
   type PriceInterval,
 } from "../../../../libs/energy-prices/intervals.mjs";
+import { priceTrend } from "../../../../libs/energy-prices/trend.mjs";
 import { appendDiagnostic } from "./diagnostics.server";
 import { evccPrices, refreshEvccPrices } from "./evcc-prices.server";
 import {
@@ -177,6 +178,12 @@ export async function readHomePriceForecast(
   return {
     window,
     navigation,
+    trend: config.evccUrl
+      ? priceTrend(now, timeZone, {
+          import: evcc?.import.chart,
+          export: evcc?.export.chart,
+        })
+      : undefined,
     points,
     issue:
       market.issue ??

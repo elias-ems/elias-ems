@@ -1,12 +1,13 @@
 import {
   type EvccResponse,
   evccCurrency,
-  fetchEvccJson,
+  fetchEvccHistory,
   fetchEvccTariffs,
   mergeEvccHistory,
   parseEvccRates,
 } from "../../../../libs/energy-prices/evcc.mjs";
 import type { PriceInterval } from "../../../../libs/energy-prices/intervals.mjs";
+import { historyStart } from "../../../../libs/energy-prices/trend.mjs";
 import { forecastWindow } from "./forecast-window.server";
 import { readHaPriceTimeZone } from "./ha-prices.server";
 
@@ -78,7 +79,7 @@ export async function refreshEvccPrices(
       fetchEvccTariffs(address, signal),
     ]);
     const zone = timeZone ?? defaultZone;
-    const { start } = forecastWindow(now, zone);
+    const start = Math.min(forecastWindow(now, zone).start, historyStart(now));
     const currency = state.ok ? evccCurrency(state.value) : null;
     const issue = !state.ok
       ? `Could not read EVCC currency${state.status ? ` (HTTP ${state.status})` : ""}. Check the EVCC URL and connection.`
@@ -90,17 +91,13 @@ export async function refreshEvccPrices(
     const exportTariff = issue ? unavailable : readRates(feedin, "feed-in");
     if (!issue) {
       if (entry.history?.from !== start || now >= entry.history.refreshAt) {
-        const query = new URLSearchParams({
-          from: new Date(start).toISOString(),
-          to: new Date(now).toISOString(),
-          aggregate: "15m",
-        });
         entry.history = {
           from: start,
           refreshAt: now + HISTORY_REFRESH_MS,
-          response: await fetchEvccJson(
+          response: await fetchEvccHistory(
             address,
-            `history/tariffs?${query}`,
+            start,
+            now,
             AbortSignal.timeout(REQUEST_MS),
           ),
         };

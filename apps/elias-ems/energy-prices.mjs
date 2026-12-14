@@ -1,3 +1,4 @@
+import { historyStart, priceTrend } from "../../libs/energy-prices/trend.mjs";
 import {
   hasEpexPrices,
   mergeEpexHistory,
@@ -28,9 +29,11 @@ export function priceClock(timeZone) {
 
 export function addRecordedPrices(forecast, history, now) {
   const time = priceClock(forecast.timeZone);
-  const recorded = parseRecordedEpexPrices(history, forecast.start, Math.min(now, forecast.end))
+  const recorded = parseRecordedEpexPrices(history, Math.min(historyStart(now), forecast.start), now);
+  forecast.trend.market = mergeEpexHistory(forecast.trend.market, recorded);
+  const visible = recorded.filter((slot) => slot.start >= forecast.start && slot.end <= forecast.end)
     .map((slot) => ({ ...slot, label: time.format(slot.start) }));
-  forecast.points = mergeEpexHistory(forecast.points, recorded);
+  forecast.points = mergeEpexHistory(forecast.points, visible);
 }
 
 export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tariffs = {}) {
@@ -54,6 +57,7 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
 
   return {
     ...windowInfo,
+    trend: priceTrend(now, timeZone, { ...tariffs, market: orderedSlots }),
     tariffs: Object.fromEntries(
       Object.entries(tariffs).map(([mode, rates]) => [
         mode,
