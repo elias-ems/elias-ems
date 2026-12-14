@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useHref } from "react-router";
 import { ForecastNavigation } from "./ForecastNavigation";
-import { ForecastSkeleton } from "./ForecastSkeleton";
 import type { PriceInterval } from "../energy-prices/intervals.mjs";
 import { HALF_DAY, type priceTrend } from "../energy-prices/trend.mjs";
 import { priceModes, type PriceMode } from "./PriceModeSelector";
@@ -232,20 +231,7 @@ export function PriceTrend({
       </div>
       {failedAt !== undefined && <div role="alert">Could not load prices. Try again.</div>}
       {loading ? (
-        <div className="trend-loading">
-          <PricePlot
-            slots={[]}
-            renderGraph={() => (
-              <ChartSvg label="Loading prices">
-                <ForecastSkeleton
-                  ranges={[{ start, end }]}
-                  x={x}
-                  samples={prices}
-                />
-              </ChartSvg>
-            )}
-          />
-        </div>
+        <TrendSkeleton />
       ) : slots.length ? (
         <>
           <div className="trend-heading">
@@ -320,5 +306,36 @@ export function PriceTrend({
         </div>
       )}
     </section>
+  );
+}
+
+function TrendSkeleton() {
+  const gradient = useId();
+  const line =
+    "M0 64 Q4 62 8 38 T16 31 L20 40 Q24 32 28 46 T36 60 Q42 70 48 52 T58 36 L62 42 Q66 34 71 54 T80 68 Q85 72 90 55 T100 46";
+
+  return (
+    <div className="trend-loading" aria-hidden="true">
+      <div className="trend-heading"><span /></div>
+      <div className="price-chart-plot">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id={gradient} x2="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".24" />
+              <stop offset="1" stopColor="currentColor" stopOpacity=".02" />
+            </linearGradient>
+          </defs>
+          <path d={`${line} V100 H0 Z`} fill={`url(#${gradient})`} />
+          <path
+            d={line}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
+      <div className="trend-axis"><span /><span /></div>
+    </div>
   );
 }
