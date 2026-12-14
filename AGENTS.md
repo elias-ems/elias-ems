@@ -10,6 +10,8 @@ See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md),
 
 ## Development
 
+Before finishing work, follow the [code review skill](.skills/code-review/SKILL.md).
+
 `mise install` installs the versions pinned in `mise.toml`.
 
 Run the Elias EMS route tests from the root:
