@@ -116,7 +116,7 @@ test("checkDependencies reports unavailable outside Home Assistant", async () =>
 
   assert.equal(report.supervisorAvailable, false);
   assert.equal(report.checkedAt, "2026-12-04T12:00:00.000Z");
-  assert.equal(report.checks.length, 4);
+  assert.equal(report.checks.length, 5);
   for (const check of report.checks) {
     assert.equal(check.status, "unknown");
     assert.equal(check.label, "Unavailable");
@@ -239,7 +239,13 @@ test("checkDependencies detects installed evcc, EpexPredictor, and PV helper", a
         id: "evcc-afternoon-fallback",
         status: "ok",
         label: "Imported",
-        detail: "Available for creating EVCC fallback automations.",
+        detail: "Available for creating automations.",
+      },
+      {
+        id: "evcc-charging-stalled",
+        status: "missing",
+        label: "Not imported",
+        detail: "Import this optional blueprint to create an automation.",
       },
     ],
   );
@@ -308,6 +314,24 @@ test("checkDependencies distinguishes store-only or uninstalled apps from API er
   assert.equal(report.checks[2].label, "Not installed");
 });
 
+test("Doctor recognizes the raw charging blueprint URL after a rename", async () => {
+  const report = await checkDependencies({
+    token: "test-token",
+    fetchImpl: async () => new Response(null, { status: 404 }),
+    blueprintCommand: async () => ({
+      "custom/alert.yaml": {
+        metadata: {
+          source_url: "https://raw.githubusercontent.com/elias-ems/elias-ems/main/blueprints/automation/evcc-charging-stalled.yaml",
+        },
+      },
+    }),
+  });
+  const check = report.checks.find(({ id }) => id === "evcc-charging-stalled");
+  assert.equal(check.status, "ok");
+  assert.equal(new URL(check.href).searchParams.get("blueprint_url"),
+    "https://github.com/elias-ems/elias-ems/blob/main/blueprints/automation/evcc-charging-stalled.yaml");
+});
+
 test("Doctor distinguishes a missing optional blueprint from an unavailable lookup", async () => {
   for (const [result, status] of [[{}, "missing"], [null, "unknown"]]) {
     const report = await checkDependencies({
@@ -315,10 +339,13 @@ test("Doctor distinguishes a missing optional blueprint from an unavailable look
       fetchImpl: async () => new Response(null, { status: 404 }),
       blueprintCommand: async () => result,
     });
-    const check = report.checks.find(({ kind }) => kind === "blueprint");
-    assert.equal(check.status, status);
-    assert.equal(check.optional, true);
-    assert.match(check.href, /blueprint_import/);
+    const checks = report.checks.filter(({ kind }) => kind === "blueprint");
+    assert.equal(checks.length, 2);
+    for (const check of checks) {
+      assert.equal(check.status, status);
+      assert.equal(check.optional, true);
+      assert.match(check.href, /blueprint_import/);
+    }
   }
 });
 

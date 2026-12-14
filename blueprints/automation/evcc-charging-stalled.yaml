@@ -1,0 +1,105 @@
+blueprint:
+  name: EVCC charging stalled
+  description: >
+    Alert a phone when EVCC enables charging but the connected vehicle
+    isn't charging. Optionally try to wake the vehicle once per stall.
+    Create one automation per charge point.
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  source_url: https://github.com/elias-ems/elias-ems/blob/main/blueprints/automation/evcc-charging-stalled.yaml
+  input:
+    connected:
+      name: EVCC connected
+      selector:
+        entity:
+          domain: binary_sensor
+    enabled:
+      name: EVCC enabled
+      selector:
+        entity:
+          domain: binary_sensor
+    charging:
+      name: EVCC charging
+      selector:
+        entity:
+          domain: binary_sensor
+    phone:
+      name: Phone running the Home Assistant Companion App
+      selector:
+        device:
+          integration: mobile_app
+    stall_duration:
+      name: Stall duration
+      description: All three signals must indicate a stall for this long.
+      default:
+        minutes: 5
+      selector:
+        duration: {}
+    vehicle_soc:
+      name: Vehicle battery percentage
+      description: Optionally include the current charge level in the alert.
+      default: []
+      selector:
+        entity:
+          domain: sensor
+    wake_conditions:
+      name: Wake-up conditions
+      description: Extra checks before waking the vehicle. Alerts always run.
+      default: []
+      selector:
+        condition: {}
+    wake_actions:
+      name: Wake-up actions
+      description: Leave empty for alerts only. Use short actions without retries.
+      default: []
+      selector:
+        action: {}
+
+mode: single
+trigger_variables:
+  connected: !input connected
+  enabled: !input enabled
+  charging: !input charging
+variables:
+  soc: !input vehicle_soc
+  tag: "evcc-stalled-{{ charging }}"
+triggers:
+  - trigger: template
+    value_template: &stalled >-
+      {{ is_state(connected, 'on') and is_state(enabled, 'on')
+         and is_state(charging, 'off') }}
+    for: !input stall_duration
+actions:
+  - condition: template
+    value_template: *stalled
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: EVCC charging stalled
+    message: >-
+      EVCC enabled charging, but the connected vehicle isn't drawing power.
+      {% if soc and is_number(states(soc)) %}Battery at {{ states(soc) }}%.{% endif %}
+    data:
+      tag: "{{ tag }}"
+      priority: high
+      ttl: 0
+  - alias: Try to wake the vehicle once
+    continue_on_error: true
+    if:
+      - condition: and
+        conditions: !input wake_conditions
+      - condition: template
+        value_template: *stalled
+    then: !input wake_actions
+  - wait_template: >-
+      {{ is_state(charging, 'on') or is_state(connected, 'off')
+         or is_state(enabled, 'off') }}
+    timeout:
+      hours: 12
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    message: clear_notification
+    data:
+      tag: "{{ tag }}"

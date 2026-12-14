@@ -5,45 +5,57 @@ import { energyCommand, epexRegistryIds } from "./price-settings.mjs";
 const DEFAULT_SUPERVISOR_URL = "http://supervisor";
 const DEFAULT_TIMEOUT_MS = 5_000;
 
-const FALLBACK_BLUEPRINT_URL =
-  "https://github.com/elias-ems/elias-ems/blob/main/blueprints/automation/evcc-afternoon-fallback.yaml";
-const FALLBACK_BLUEPRINT = {
-  id: "evcc-afternoon-fallback",
-  name: "EVCC afternoon fallback",
-  kind: "blueprint",
-  optional: true,
-  href: `https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=${encodeURIComponent(FALLBACK_BLUEPRINT_URL)}`,
-};
+const BLUEPRINTS = [
+  { id: "evcc-afternoon-fallback", name: "EVCC afternoon fallback" },
+  { id: "evcc-charging-stalled", name: "EVCC charging stalled" },
+];
 
-async function checkFallbackBlueprint(command, options) {
+function blueprintUrl(id) {
+  return `https://github.com/elias-ems/elias-ems/blob/main/blueprints/automation/${id}.yaml`;
+}
+
+function blueprintDependency({ id, name }) {
+  return {
+    id,
+    name,
+    kind: "blueprint",
+    optional: true,
+    href: `https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=${encodeURIComponent(blueprintUrl(id))}`,
+  };
+}
+
+async function checkBlueprints(command, options) {
   const entries = await command(options, {
     type: "blueprint/list",
     domain: "automation",
   });
-  const result = (status, label, detail) => ({
-    ...FALLBACK_BLUEPRINT,
-    status,
-    label,
-    detail,
+  const sources = entries && typeof entries === "object" && !Array.isArray(entries)
+    ? new Set(Object.values(entries).map((entry) => entry?.metadata?.source_url))
+    : null;
+
+  return BLUEPRINTS.map((blueprint) => {
+    const dependency = blueprintDependency(blueprint);
+    if (!sources) {
+      return {
+        ...dependency,
+        status: "unknown",
+        label: "Unavailable",
+        detail: "Could not read the Home Assistant blueprint list.",
+      };
+    }
+    const url = blueprintUrl(blueprint.id);
+    const rawUrl = url.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/");
+    const imported = sources.has(url) || sources.has(rawUrl);
+    return {
+      ...dependency,
+      status: imported ? "ok" : "missing",
+      label: imported ? "Imported" : "Not imported",
+      detail: imported
+        ? "Available for creating automations."
+        : "Import this optional blueprint to create an automation.",
+    };
   });
-
-  if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
-    return result(
-      "unknown", "Unavailable", "Could not read the Home Assistant blueprint list.",
-    );
-  }
-
-  const rawUrl = FALLBACK_BLUEPRINT_URL
-    .replace("github.com", "raw.githubusercontent.com")
-    .replace("/blob/", "/");
-  const imported = Object.values(entries).some((entry) =>
-    [FALLBACK_BLUEPRINT_URL, rawUrl].includes(entry?.metadata?.source_url),
-  );
-  return imported
-    ? result("ok", "Imported", "Available for creating EVCC fallback automations.")
-    : result("missing", "Not imported", "Import this optional blueprint to set up an EVCC fallback automation.");
 }
-
 
 export const EVCC_SLUGS = [
   "49686a9f_evcc",
@@ -315,7 +327,7 @@ export async function checkDependencies(options = {}) {
       kind: "app",
       href: "https://github.com/elias-ems/elias-ems",
     },
-    FALLBACK_BLUEPRINT,
+    ...BLUEPRINTS.map(blueprintDependency),
   ];
 
   if (!token) {
@@ -342,7 +354,7 @@ export async function checkDependencies(options = {}) {
   );
   const selfSlug = selfInfo.ok ? selfInfo.body?.data?.slug : null;
 
-  const [evcc, epexPredictor, pvHelper, fallbackBlueprint] = await Promise.all([
+  const [evcc, epexPredictor, pvHelper, blueprints] = await Promise.all([
     probeSupervisorApp({
       fetchImpl,
       supervisorUrl,
@@ -371,7 +383,7 @@ export async function checkDependencies(options = {}) {
         "Install Elias-ems PV Curtailment from the Elias EMS app repository.",
       meta: dependencies[2],
     }),
-    checkFallbackBlueprint(options.blueprintCommand ?? energyCommand, {
+    checkBlueprints(options.blueprintCommand ?? energyCommand, {
       supervisorUrl,
       token,
       timeoutMs,
@@ -381,6 +393,6 @@ export async function checkDependencies(options = {}) {
   return {
     checkedAt: now().toISOString(),
     supervisorAvailable: true,
-    checks: [evcc, epexPredictor, pvHelper, fallbackBlueprint],
+    checks: [evcc, epexPredictor, pvHelper, ...blueprints],
   };
 }
