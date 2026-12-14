@@ -142,7 +142,7 @@ async function savePrices(formData: FormData) {
             recordId: null,
             errors: {
               evccUrl:
-                "Could not release PV limits. Check Diagnostics before changing EVCC.",
+                "Could not release PV limits. Check Health before changing EVCC.",
             },
           });
         }

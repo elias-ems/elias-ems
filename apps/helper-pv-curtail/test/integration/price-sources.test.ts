@@ -98,9 +98,7 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
         (await (
           await fetch(url(`api/price-forecast${search}`))
         ).json()) as HomePriceForecast;
-      expect(await (await fetch(url("diagnostics"))).text()).toContain(
-        entityId,
-      );
+      expect(await (await fetch(url("health"))).text()).toContain(entityId);
       expect((await forecast()).marketSensor).toBe(entityId);
       const fields = {
         intent: "prices-save",
@@ -149,8 +147,7 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
         true,
       );
       expect(
-        (await post("diagnostics", { intent: "apply-price-sensor", entityId }))
-          .ok,
+        (await post("health", { intent: "apply-price-sensor", entityId })).ok,
       ).toBe(true);
       stack.ha.setState(entityId, "unavailable");
       expect(await forecast()).toMatchObject({

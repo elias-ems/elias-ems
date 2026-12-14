@@ -75,7 +75,7 @@ export default function CurtailmentSection({
       title="PV curtailment"
       description="When enabled, the arrays are held back to roughly what the house and its battery can absorb while a kWh put on the grid earns less than the threshold below. Everything else generates freely."
     >
-      <AppPageLink to="/diagnostics">Review automation templates</AppPageLink>
+      <AppPageLink to="/health">Review automation templates</AppPageLink>
       <TrackedSettingsForm
         method="post"
         style={{ ...formStyle, marginTop: "1rem" }}

@@ -62,9 +62,7 @@ export default function DiagnosticsBox({
 }) {
   const [open, setOpen] = useState(defaultOpen);
 
-  const href = origin
-    ? `/api/diagnostics?origin=${origin}`
-    : "/api/diagnostics";
+  const href = origin ? `/api/health?origin=${origin}` : "/api/health";
 
   // Not `useFetcher`: a failed poll there is a route error, which would take
   // the whole page down over a log nobody had to be able to read. See

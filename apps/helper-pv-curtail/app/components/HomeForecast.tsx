@@ -1,3 +1,4 @@
+import HomeOverview from "@ui/HomeOverview";
 import { PriceTrend } from "@ui/PriceTrend";
 import { useEffect, useRef, useState } from "react";
 import { useHref } from "react-router";
@@ -7,14 +8,19 @@ import type {
   ForecastNavigation,
   HomePriceForecast,
 } from "../lib/price-forecast";
+import AppPageLink from "./AppPageLink";
 import ForecastChart from "./ForecastChart";
 
 const forecastPath = "/api/price-forecast";
 
 export default function HomeForecast({
   initialForecast,
+  ready,
+  total,
 }: {
   initialForecast: HomePriceForecast;
+  ready: number;
+  total: number;
 }) {
   const endpoint = useHref(forecastPath);
   const request = useRef<AbortController | null>(null);
@@ -80,7 +86,17 @@ export default function HomeForecast({
 
   return (
     <>
-      {forecast.trend && <PriceTrend variant="tariff" trend={forecast.trend} />}
+      <HomeOverview
+        prices={
+          forecast.trend && (
+            <PriceTrend variant="tariff" trend={forecast.trend} />
+          )
+        }
+        ready={ready}
+        total={total}
+      >
+        <AppPageLink to="/health">View health</AppPageLink>
+      </HomeOverview>
       <ForecastChart
         forecast={forecast}
         pending={pending}

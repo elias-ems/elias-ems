@@ -26,7 +26,7 @@ Applies to the Doctor card in Elias EMS and the PV curtailment helper.
   Give the user a direct way to take that step.
 - Hide the card from Settings once the last actionable required check is
   resolved. Optional items and checks the user cannot advance do not trigger it.
-- Always show the full Doctor card in Diagnostics, including optional and
+- Always show the full Doctor card in Health, including optional and
   waiting checks and the all-clear state.
 
 ## HA-ONBOARDING-001 · Guide initial setup from Home

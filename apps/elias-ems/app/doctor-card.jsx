@@ -43,13 +43,13 @@ export function DoctorCard({
   candidates,
   entityId,
   formToken,
-  diagnostics = false,
+  health = false,
 }) {
   const settingsHref = useHref("/settings");
-  const checks = diagnostics
+  const checks = health
     ? report.checks
     : report.checks.filter((check) => !check.optional && isActionable(check));
-  if (!diagnostics && !checks.length) return null;
+  if (!health && !checks.length) return null;
   const suggestionCheckId = checks.some((check) => check.kind === "sensor")
     ? "price-sensor"
     : "epexpredictor";
@@ -135,7 +135,7 @@ export function DoctorCard({
                       <button
                         type="submit"
                         name="from"
-                        value={diagnostics ? "diagnostics" : "doctor"}
+                        value={health ? "health" : "doctor"}
                       >
                         Apply
                       </button>

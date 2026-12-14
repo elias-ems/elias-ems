@@ -1,13 +1,13 @@
 /**
  * The whole diagnostics log as a text file, for pasting into an issue. Served at
- * `/api/diagnostics.txt`.
+ * `/api/health.txt`.
  *
- * A route of its own rather than a flag on `/api/diagnostics`, so that one can
+ * A route of its own rather than a flag on `/api/health`, so that one can
  * keep answering JSON to a fetcher and this one can answer a `Response` with the
  * headers that make a browser save it.
  *
  * The `[.]` in the filename is flat-routes escaping: a bare dot would be a path
- * separator, which would make this a *child* of `api.diagnostics` — and a
+ * separator, which would make this a *child* of `api.health` — and a
  * resource route with a parent that has a loader is no longer a resource route.
  * React Router would try to render it as a page instead of handing the Response
  * back untouched.

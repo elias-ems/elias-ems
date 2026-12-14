@@ -74,13 +74,19 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       const page = async (path: string) =>
         (await fetch(new URL(path, stack.baseUrl))).text();
       expect(html).toContain("Finish setup");
+      expect(html).toContain("Current prices are unavailable");
+      expect(html).toMatch(/>Prices<\/h2>.*>Health<\/h2>.*>View health<\/a>/s);
+      expect(JSON.parse(await page("api/health"))).toHaveProperty("entries");
+      expect(
+        (await fetch(new URL("api/health.txt", stack.baseUrl))).status,
+      ).toBe(200);
       expect(html).not.toContain("Check live readings");
-      const initialDiagnostics = await page("diagnostics");
-      expect(initialDiagnostics).toContain(">Doctor</h2>");
-      expect(initialDiagnostics).toContain("Activity log");
-      expect(initialDiagnostics).toContain("Check live readings");
-      expect(initialDiagnostics).toContain("Choose a grid power sensor.");
-      expect(initialDiagnostics).toContain("Find a power sensor for the grid");
+      const initialHealth = await page("health");
+      expect(initialHealth).toContain(">Doctor</h2>");
+      expect(initialHealth).toContain("Diagnostics");
+      expect(initialHealth).toContain("Check live readings");
+      expect(initialHealth).toContain("Choose a grid power sensor.");
+      expect(initialHealth).toContain("Find a power sensor for the grid");
       const initialSettings = await page("settings");
       expect(initialSettings.indexOf(">Doctor</h2>")).toBeGreaterThan(-1);
       expect(initialSettings.indexOf(">Doctor</h2>")).toBeLessThan(
@@ -104,7 +110,7 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
         previous: string,
         entityId: string,
       ) =>
-        fetch(new URL("diagnostics", stack.baseUrl), {
+        fetch(new URL("health", stack.baseUrl), {
           method: "POST",
           headers: { Origin: stack.origin },
           body: new URLSearchParams({
@@ -114,14 +120,14 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
             entityId,
           }),
         });
-      expect(initialDiagnostics).toContain("Enter an EVCC URL in Settings.");
+      expect(initialHealth).toContain("Enter an EVCC URL in Settings.");
       expect(html).toContain(
         "Choose a grid power sensor before enabling PV curtailment.",
       );
-      expect(initialDiagnostics).toContain("Set up Home Assistant automations");
-      expect(initialDiagnostics).toContain("No curtailable arrays configured.");
-      expect(initialDiagnostics).toContain("🟡");
-      expect(initialDiagnostics).toContain("Settings needed");
+      expect(initialHealth).toContain("Set up Home Assistant automations");
+      expect(initialHealth).toContain("No curtailable arrays configured.");
+      expect(initialHealth).toContain("🟡");
+      expect(initialHealth).toContain("Settings needed");
       const setupLink = html.match(/<a [^>]+>Configure grid power<\/a>/)?.[0];
       expect(setupLink).toContain(
         `href="${new URL("settings", stack.baseUrl).pathname}#grid-settings"`,
@@ -140,13 +146,13 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       expect(html).toContain("No limits sent since the app started.");
       expect(html).not.toContain("nothing logged yet");
       const nav = html.match(/<nav[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-      expect(nav.match(/>(Home|Diagnostics|Settings)<\/a>/g)).toEqual([
+      expect(nav.match(/>(Home|Health|Settings)<\/a>/g)).toEqual([
         ">Home</a>",
-        ">Diagnostics</a>",
+        ">Health</a>",
         ">Settings</a>",
       ]);
       expect(nav).toContain(
-        `href="${new URL("diagnostics", stack.baseUrl).pathname}"`,
+        `href="${new URL("health", stack.baseUrl).pathname}"`,
       );
       expect(nav).not.toContain("playground");
       const playground = await fetch(new URL("playground", stack.baseUrl));
@@ -155,9 +161,9 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       expect(examples).toContain("Component playground");
       expect(examples).toContain("0.12 EUR/kWh");
       expect(examples).toContain("Released");
-      const diagnostics = await fetch(new URL("diagnostics", stack.baseUrl));
-      expect(diagnostics.status).toBe(200);
-      expect(await diagnostics.text()).toContain("nothing logged yet");
+      const health = await fetch(new URL("health", stack.baseUrl));
+      expect(health.status).toBe(200);
+      expect(await health.text()).toContain("nothing logged yet");
       const asset = html.match(/href="([^"]+\/assets\/[^"]+\.css)"/)?.[1];
       expect(asset).toBeDefined();
       const stylesheetUrl = new URL(asset ?? "", stack.baseUrl);
@@ -307,19 +313,17 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       const readyToEnable = await page("./");
       expect(readyToEnable).toContain("Finish setup");
       expect(readyToEnable).toContain("#curtailment-settings");
-      const readyDiagnostics = await page("diagnostics");
-      expect(readyDiagnostics).toContain("South roof automation YAML");
-      expect(readyDiagnostics).toContain("✅");
-      expect(readyDiagnostics).toContain(eventType);
-      expect(readyDiagnostics).not.toContain(
-        "No curtailable arrays configured.",
-      );
-      expect(readyDiagnostics).toContain("trigger.event.data.released");
-      expect(readyDiagnostics).toContain("trigger.event.data.limit_percent");
+      const readyHealth = await page("health");
+      expect(readyHealth).toContain("South roof automation YAML");
+      expect(readyHealth).toContain("✅");
+      expect(readyHealth).toContain(eventType);
+      expect(readyHealth).not.toContain("No curtailable arrays configured.");
+      expect(readyHealth).toContain("trigger.event.data.released");
+      expect(readyHealth).toContain("trigger.event.data.limit_percent");
       await save({ ...curtailment, enabled: "on" });
       expect(await page("./")).not.toContain("Finish setup");
       expect(await page("settings")).not.toContain(">Doctor</h2>");
-      expect(await page("diagnostics")).toContain(">Doctor</h2>");
+      expect(await page("health")).toContain(">Doctor</h2>");
       expect(
         (
           await applySensor(

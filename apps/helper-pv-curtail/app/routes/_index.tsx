@@ -57,7 +57,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </AppPageLink>
           {nextStep.section === "curtailment-settings" && (
             <p>
-              <AppPageLink to="/diagnostics">
+              <AppPageLink to="/health">
                 Review automation templates
               </AppPageLink>
             </p>
@@ -71,7 +71,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             curtailment.
           </p>
           {loaderData.evccConfigured ? (
-            <AppPageLink to="/diagnostics">Check feed-in rate</AppPageLink>
+            <AppPageLink to="/health">Check feed-in rate</AppPageLink>
           ) : (
             <AppPageLink to="/settings" section="price-settings">
               Configure EVCC
@@ -79,7 +79,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           )}
         </TitledCard>
       )}
-      <HomeForecast initialForecast={loaderData.forecast} />
+      <HomeForecast
+        initialForecast={loaderData.forecast}
+        ready={completeSteps}
+        total={totalSteps}
+      />
       <HomeDeviceStatus
         status={status.data ?? loaderData.status}
         failing={status.failing}
