@@ -1,3 +1,4 @@
+import { chartCache } from "@ui/chartCache";
 import TitledCard from "@ui/TitledCard";
 import { ForecastNavigation } from "@ui/ForecastNavigation";
 import { usePriceMode } from "@ui/usePriceMode";
@@ -19,6 +20,7 @@ function money(value, digits = 2) {
 export function EnergyPrices({ forecast: initialForecast }) {
   const { key, search, state } = useLocation();
   const forecastEndpoint = useHref("/api/energy-forecast");
+  const cache = chartCache(forecastEndpoint, "energy");
   const navigate = useNavigate();
   const pendingRequest = useRef(null);
   const views = useRef(null);
@@ -26,10 +28,11 @@ export function EnergyPrices({ forecast: initialForecast }) {
   const [announcement, setAnnouncement] = useState("");
   const [loadedWindow, setLoadedWindow] = useState(null);
   const [pendingWindow, setPendingWindow] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState(null);
   const [preferredMode, changePriceMode] = usePriceMode(priceModeKey);
   const committedWindow =
-    state?.energyWindow && loadedWindow?.search === search ? loadedWindow : null;
+    state?.energyWindow && loadedWindow?.search === search &&
+    loadedWindow.base === initialForecast ? loadedWindow : null;
   const forecast = committedWindow?.forecast ?? initialForecast;
   const loading = pendingWindow !== null && committedWindow?.search !== pendingWindow.search;
   const displayedWindow = loading ? pendingWindow.info : forecast;
@@ -60,20 +63,41 @@ export function EnergyPrices({ forecast: initialForecast }) {
 
     pendingRequest.current?.abort();
     pendingRequest.current = null;
-    setFailed(false);
+    setFailure(null);
     if (targetSearch === search) {
       setPendingWindow(null);
       return;
     }
 
     const selectedDay = new URLSearchParams(targetSearch).get("forecast");
-    setPendingWindow({
-      search: targetSearch,
-      info: forecastWindow(forecast.today, forecast.lastDay, timeZone, selectedDay),
-    });
+    const cached = cache.read(selectedDay);
+    function showWindow(data, changeLocation) {
+      setLoadedWindow({
+        search: targetSearch,
+        forecast: data,
+        base: initialForecast,
+      });
+      if (!changeLocation) return;
+      return navigate(targetSearch || "/", {
+        replace: true,
+        preventScrollReset: true,
+        defaultShouldRevalidate: false,
+        state: { energyWindow: true },
+      });
+    }
+    if (!cached) {
+      setPendingWindow({
+        search: targetSearch,
+        info: forecastWindow(forecast.today, forecast.lastDay, timeZone, selectedDay),
+      });
+    }
     const controller = new AbortController();
     pendingRequest.current = controller;
     try {
+      if (cached) {
+        setPendingWindow(null);
+        await showWindow(cached, true);
+      }
       const response = await fetch(forecastEndpoint + targetSearch, {
         signal: controller.signal,
       });
@@ -82,17 +106,16 @@ export function EnergyPrices({ forecast: initialForecast }) {
       if (controller.signal.aborted) return;
       if (!nextForecast) throw new Error("Forecast unavailable");
 
-      setLoadedWindow({ search: targetSearch, forecast: nextForecast });
-      await navigate(targetSearch || "/", {
-        replace: true,
-        preventScrollReset: true,
-        // The forecast resource has already loaded this window.
-        defaultShouldRevalidate: false,
-        state: { energyWindow: true },
-      });
+      const { trend, ...chart } = nextForecast;
+      cache.write(chart);
+      await showWindow(chart, !cached);
     } catch {
       if (!controller.signal.aborted) {
-        setFailed(true);
+        setFailure(
+          cached
+            ? "Could not refresh this window. Showing saved data."
+            : "Could not load this energy forecast window. Try again.",
+        );
         setPendingWindow(null);
       }
     } finally {
@@ -138,9 +161,9 @@ export function EnergyPrices({ forecast: initialForecast }) {
         className="price-note"
         data-price-error
         role="status"
-        hidden={!failed}
+        hidden={!failure}
       >
-        Could not load this energy forecast window. Try again.
+        {failure}
       </p>
       <div data-price-views ref={views}>
         <PriceView

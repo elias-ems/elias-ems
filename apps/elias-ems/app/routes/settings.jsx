@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { data, useFetcher } from "react-router";
+import { chartCache } from "@ui/chartCache";
+import { useEffect, useState } from "react";
+import { data, useFetcher, useHref } from "react-router";
 import { SaveButton } from "@ui/SaveButton";
 import { DoctorCard } from "../doctor-card.jsx";
 import { previewContext } from "../preview.server.js";
@@ -44,6 +45,12 @@ function PriceSettings({ savedValue, formToken, evcc = false }) {
   const field = evcc ? "evcc-url" : "price-entity-id";
   const heading = evcc ? "evcc-settings-heading" : "price-settings-heading";
   const fetcher = useFetcher();
+  const endpoint = useHref("/api/energy-forecast");
+  useEffect(() => {
+    if (fetcher.data?.value === undefined) return;
+    chartCache(endpoint, "prices").clear();
+    chartCache(endpoint, "energy").clear();
+  }, [endpoint, fetcher.data]);
   const [value, setValue] = useState(savedValue);
   const [showStatus, setShowStatus] = useState(false);
   const saving = fetcher.state !== "idle";

@@ -1,5 +1,7 @@
+import { chartCache } from "@ui/chartCache";
 import { SaveButton } from "@ui/SaveButton";
-import { useNavigation } from "react-router";
+import { useEffect } from "react";
+import { useHref, useNavigation } from "react-router";
 import type { PriceConfig } from "../../lib/prices";
 import type { SettingsActionData } from "../../lib/settings-form";
 import { failureFor, succeededFor } from "../../lib/settings-form";
@@ -23,6 +25,10 @@ export default function PricesSection({
   const navigation = useNavigation();
   const errors = failureFor(actionData, "prices")?.errors ?? {};
   const saved = succeededFor(actionData, "prices");
+  const endpoint = useHref("/api/price-forecast");
+  useEffect(() => {
+    if (saved) chartCache(endpoint, "prices").clear();
+  }, [endpoint, saved]);
   const isSaving =
     navigation.state !== "idle" &&
     navigation.formData?.get("intent") === "prices-save";
