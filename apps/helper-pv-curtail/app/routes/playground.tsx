@@ -2,31 +2,12 @@ import TitledCard from "@ui/TitledCard";
 import { useState } from "react";
 import DiagnosticsBox from "../components/DiagnosticsBox";
 import Field from "../components/Field";
-import ForecastChart from "../components/ForecastChart";
 import { formStyle, hintStyle, pageTitleStyle } from "../components/form";
 import HomeDeviceStatus from "../components/HomeDeviceStatus";
 import EventNameField from "../components/settings/EventNameField";
 import Section from "../components/settings/Section";
 import type { HomeStatus } from "../lib/home-status";
-import type { HomePriceForecast } from "../lib/price-forecast";
 import { pvLimitEventType } from "../lib/pv-entities";
-
-const start = Date.UTC(2026, 5, 1);
-const hour = 3_600_000;
-const forecast: HomePriceForecast = {
-  window: { start, tomorrow: start + 24 * hour, end: start + 48 * hour },
-  issue: null,
-  points: Array.from({ length: 48 }, (_, index) => {
-    const market = 0.09 + 0.11 * Math.cos(((index + 5) / 12) * Math.PI);
-    return {
-      start: start + index * hour,
-      end: start + (index + 1) * hour,
-      price: market,
-      verified: index < 24,
-      label: `${index < 24 ? "Today" : "Tomorrow"} ${String(index % 24).padStart(2, "0")}:00`,
-    };
-  }),
-};
 
 const status: HomeStatus = {
   running: true,
@@ -94,7 +75,6 @@ export default function Playground() {
       <p style={hintStyle}>
         These examples use sample data and save no settings.
       </p>
-      <ForecastChart forecast={forecast} />
       <HomeDeviceStatus status={status} />
       <Section
         title="Settings fields"

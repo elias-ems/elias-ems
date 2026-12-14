@@ -1,12 +1,4 @@
 import { calendarFor, forecastWindow } from "./forecast-window.mjs";
-import { QUARTER_HOUR_MS } from "./intervals.mjs";
-
-export const HALF_DAY = 12 * 60 * 60_000;
-
-/** @param {number} now */
-export function historyStart(now) {
-  return Math.floor((now - HALF_DAY) / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
-}
 
 /** @typedef {import("./intervals.mjs").PriceInterval} Rate */
 
@@ -27,9 +19,7 @@ export function priceTrend(now, timeZone, series, selectedDay) {
     ),
   );
   const { mobile } = forecastWindow(day(now), day(last), timeZone, selectedDay);
-  const start = mobile.previous ? mobile.start : now - HALF_DAY;
-  const end = mobile.previous ? mobile.end : now + HALF_DAY + QUARTER_HOUR_MS;
-  // Keep the next interval for the clock ticks between server refreshes.
+  const { start, end } = mobile;
   const windowed = (/** @type {Rate[]} */ rates = []) =>
     rates
       .filter((rate) => rate.end > start && rate.start < end)

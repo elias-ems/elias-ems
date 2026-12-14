@@ -1,4 +1,3 @@
-import { historyStart } from "../../../libs/energy-prices/trend.mjs";
 import { selectEpexSensor } from "../../../libs/energy-prices/epex.mjs";
 import { randomUUID } from "node:crypto";
 import { createContext } from "react-router";
@@ -90,7 +89,7 @@ export function createPreview(options = {}) {
         new URL(request.url).searchParams.get("prices"),
       );
       forecast.evccConfigured = Boolean(configuredEvcc);
-      const from = Math.min(historyStart(now), forecast.start);
+      const from = Math.min(forecast.trend.mobile.start, forecast.start);
       const [energy, recorded] = await Promise.allSettled([
         readEnergyHistory(options.doctor ?? {}, forecast, now, options.energyCommand),
         source && readHistory
