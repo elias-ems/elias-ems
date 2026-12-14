@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useHref } from "react-router";
+import { chartCache } from "./chartCache";
 import { ForecastNavigation } from "./ForecastNavigation";
 import type { PriceInterval } from "../energy-prices/intervals.mjs";
 import type { priceTrend } from "../energy-prices/trend.mjs";
@@ -38,6 +39,7 @@ export function PriceTrend({
   variant: "market" | "tariff";
 }) {
   const url = useHref(endpoint);
+  const cache = chartCache<Trend>(url, "prices");
   const [target, setTarget] = useState("./");
   const [loaded, setLoaded] = useState<{ href: string; trend: Trend }>();
   const [failedAt, setFailedAt] = useState<number>();
@@ -49,7 +51,12 @@ export function PriceTrend({
   function changeDay(href: string) {
     setFailedAt(undefined);
     setTarget(href);
-    if (href === "./") setLoaded(undefined);
+    if (href === "./") {
+      setLoaded(undefined);
+    } else {
+      const cached = cache.read(new URLSearchParams(href).get("forecast"));
+      if (cached) setLoaded({ href, trend: cached });
+    }
   }
 
   useEffect(() => {
@@ -69,6 +76,7 @@ export function PriceTrend({
           changeDay("./");
           return;
         }
+        cache.write(result.trend);
         setLoaded({ href: target, trend: result.trend });
         setFailedAt(undefined);
       } catch {
@@ -228,7 +236,7 @@ export function PriceTrend({
           onDayChange={changeDay}
         />
       </div>
-      {failedAt !== undefined && <div role="alert">Could not load prices. Try again.</div>}
+      {failedAt !== undefined && <div role="alert">Could not update prices. Try again.</div>}
       {loading ? (
         <TrendSkeleton />
       ) : slots.length ? (

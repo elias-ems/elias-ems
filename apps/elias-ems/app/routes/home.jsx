@@ -82,12 +82,15 @@ export default function Home({ loaderData }) {
     <>
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
-      {data ? <HomeContent {...data} /> : <HomeSkeleton energy />}
+      {data ? <HomeContent {...data} /> : <HomeSkeleton endpoint="/api/energy-forecast" variant="market" />}
+      <HomeEnergy title="Energy" className="energy-prices" forecast={data?.forecast ?? null}>
+        {(data) => <EnergyPrices forecast={data} />}
+      </HomeEnergy>
     </>
   );
 }
 
-function HomeContent({ health, forecast, trend }) {
+function HomeContent({ health, trend }) {
   return (
     <>
       <Suspense fallback={null}>
@@ -111,9 +114,6 @@ function HomeContent({ health, forecast, trend }) {
       >
         <Link to="/health">View health</Link>
       </HomeOverview>
-      <HomeEnergy title="Energy" className="energy-prices" forecast={forecast}>
-        {(data) => <EnergyPrices forecast={data} />}
-      </HomeEnergy>
     </>
   );
 }

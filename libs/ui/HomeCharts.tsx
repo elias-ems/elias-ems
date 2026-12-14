@@ -1,11 +1,14 @@
 import {
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { Await, useRevalidator } from "react-router";
+import { chartCache, type ChartDay } from "./chartCache";
+import { Await, useHref, useLocation, useRevalidator } from "react-router";
 import HomeOverview from "./HomeOverview";
 import { CardError } from "./CardError";
 import { ForecastSkeleton } from "./ForecastSkeleton";
@@ -15,6 +18,51 @@ import TitledCard from "./TitledCard";
 
 type TrendProps = ComponentProps<typeof PriceTrend>;
 type Trend = TrendProps["trend"] | undefined;
+
+function ChartPreview<T extends ChartDay>({
+  endpoint,
+  chart,
+  fallback,
+  children,
+}: {
+  endpoint: string;
+  chart: "prices" | "energy";
+  fallback: ReactNode;
+  children: (data: T) => ReactNode;
+}) {
+  const url = useHref(endpoint);
+  const { search } = useLocation();
+  const day =
+    chart === "energy" ? new URLSearchParams(search).get("forecast") : null;
+  const [cached, setCached] = useState<T>();
+  useLayoutEffect(() => {
+    setCached(chartCache<T>(url, chart).read(day));
+  }, [url, chart, day]);
+  if (!cached) return fallback;
+  return (
+    <div inert aria-busy="true">
+      {children(cached)}
+    </div>
+  );
+}
+
+function FreshChart<T extends ChartDay>({
+  endpoint,
+  chart,
+  data,
+  children,
+}: {
+  endpoint: string;
+  chart: "prices" | "energy";
+  data: T;
+  children: (data: T) => ReactNode;
+}) {
+  const url = useHref(endpoint);
+  useEffect(() => {
+    chartCache<T>(url, chart).write(data);
+  }, [url, chart, data]);
+  return children(data);
+}
 
 function LoadingPrices() {
   return (
@@ -33,13 +81,32 @@ export function HomePrices({
   trend,
   ...props
 }: Omit<TrendProps, "trend"> & {
-  trend: Promise<Trend> | Trend;
+  trend: Promise<Trend> | Trend | null;
 }) {
+  const render = (data: TrendProps["trend"]) => (
+    <PriceTrend {...props} trend={data} />
+  );
+  const fallback = (
+    <ChartPreview
+      endpoint={props.endpoint}
+      chart="prices"
+      fallback={<LoadingPrices />}
+    >
+      {render}
+    </ChartPreview>
+  );
+  if (trend === null) return fallback;
   return (
-    <Suspense fallback={<LoadingPrices />}>
+    <Suspense fallback={fallback}>
       <Await resolve={trend} errorElement={<PricesUnavailable />}>
         {(data) =>
-          data ? <PriceTrend {...props} trend={data} /> : <PricesUnavailable />
+          data ? (
+            <FreshChart endpoint={props.endpoint} chart="prices" data={data}>
+              {render}
+            </FreshChart>
+          ) : (
+            <PricesUnavailable />
+          )
         }
       </Await>
     </Suspense>
@@ -71,7 +138,7 @@ function LoadingEnergy({
   );
 }
 
-export function HomeEnergy<T>({
+export function HomeEnergy<T extends ChartDay>({
   title,
   className,
   forecast,
@@ -79,11 +146,22 @@ export function HomeEnergy<T>({
 }: {
   title: string;
   className?: string;
-  forecast: Promise<T> | T;
+  forecast: Promise<T> | T | null;
   children: (data: T) => ReactNode;
 }) {
+  const endpoint = "/api/energy-forecast";
+  const fallback = (
+    <ChartPreview
+      endpoint={endpoint}
+      chart="energy"
+      fallback={<LoadingEnergy title={title} className={className} />}
+    >
+      {children}
+    </ChartPreview>
+  );
+  if (forecast === null) return fallback;
   return (
-    <Suspense fallback={<LoadingEnergy title={title} className={className} />}>
+    <Suspense fallback={fallback}>
       <Await
         resolve={forecast}
         errorElement={
@@ -94,7 +172,11 @@ export function HomeEnergy<T>({
           </TitledCard>
         }
       >
-        {children}
+        {(data) => (
+          <FreshChart endpoint={endpoint} chart="energy" data={data}>
+            {children}
+          </FreshChart>
+        )}
       </Await>
     </Suspense>
   );
@@ -108,7 +190,7 @@ export function isIngressDocument(request: Request) {
   );
 }
 
-export function HomeSkeleton({ energy = false }: { energy?: boolean }) {
+export function HomeSkeleton({ endpoint, variant }: Omit<TrendProps, "trend">) {
   const { revalidate } = useRevalidator();
   const started = useRef(false);
   useEffect(() => {
@@ -118,9 +200,9 @@ export function HomeSkeleton({ energy = false }: { energy?: boolean }) {
   }, [revalidate]);
 
   return (
-    <>
-      <HomeOverview prices={<LoadingPrices />} health="Checking health…" />
-      {energy && <LoadingEnergy title="Energy" className="energy-prices" />}
-    </>
+    <HomeOverview
+      prices={<HomePrices endpoint={endpoint} variant={variant} trend={null} />}
+      health="Checking health…"
+    />
   );
 }

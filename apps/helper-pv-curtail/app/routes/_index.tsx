@@ -45,7 +45,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <main className="page" style={{ display: "grid", gap: "1rem" }}>
       <h1 style={pageTitleStyle}>Home</h1>
-      {loaderData ? <HomeContent loaderData={loaderData} /> : <HomeSkeleton />}
+      {loaderData ? (
+        <HomeContent loaderData={loaderData} />
+      ) : (
+        <HomeSkeleton endpoint="/api/price-forecast" variant="tariff" />
+      )}
     </main>
   );
 }
