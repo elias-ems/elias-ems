@@ -529,8 +529,11 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const html = await page.text();
   assert.match(html, />Prices<\/h2>.*>Health<\/h2>.*>View health<\/a>/s);
   assert.match(html, /data-trend="market"/);
-  assert.match(html, /Market 0.0450 €\/kWh/);
-  assert.match(html, /Market price, 12 hours before and after now/);
+  assert.doesNotMatch(html, /Market 0.0450 €\/kWh/);
+  assert.match(html, /Market 0.0700 €\/kWh/);
+  assert.match(html, /Market price, Today/);
+  const nowPosition = (100 * 9) / 23;
+  assert.ok(html.includes(`<line x1="${nowPosition}" x2="${nowPosition}"`));
   assert.match(html, /stroke-dasharray="0.1 5"/);
   assert.match(html, /id="energy-prices-heading">Energy<\/h2>/);
   assert.match(html, /price-chart-axis-price">€\/kWh/);
@@ -734,9 +737,8 @@ test("evcc tariffs are charted independently of the Home Assistant market series
   const response = await fetch(new URL("/api/energy-forecast", restarted));
   const forecast = await response.json();
   assert.equal(forecast.evccConfigured, true);
-  assert.deepEqual(forecast.trend.import.map(({ price }) => price), [0.18, 0.21]);
-  assert.equal(forecast.trend.import[0].start, forecast.trend.now - 12 * 3600_000);
-  assert.ok(forecast.trend.import[0].start < forecast.start);
+  assert.deepEqual(forecast.trend.import.map(({ price }) => price), [0.21]);
+  assert.ok(forecast.trend.import[0].start >= forecast.start);
   assert.deepEqual(forecast.points.map(({ price }) => price), [0.12]);
   assert.deepEqual(
     forecast.tariffs.import.map(({ price, published }) => [price, published]),

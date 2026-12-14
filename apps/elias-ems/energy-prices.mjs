@@ -1,4 +1,4 @@
-import { historyStart, priceTrend } from "../../libs/energy-prices/trend.mjs";
+import { priceTrend } from "../../libs/energy-prices/trend.mjs";
 import {
   hasEpexPrices,
   mergeEpexHistory,
@@ -29,7 +29,7 @@ export function priceClock(timeZone) {
 
 export function addRecordedPrices(forecast, history, now) {
   const time = priceClock(forecast.timeZone);
-  const recorded = parseRecordedEpexPrices(history, Math.min(historyStart(now), forecast.start), now);
+  const recorded = parseRecordedEpexPrices(history, Math.min(forecast.trend.mobile.start, forecast.start), now);
   if (!forecast.trend.mobile.previous) {
     forecast.trend.market = mergeEpexHistory(forecast.trend.market, recorded);
   }

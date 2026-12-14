@@ -7,7 +7,6 @@ import {
   parseEvccRates,
 } from "../../../../libs/energy-prices/evcc.mjs";
 import type { PriceInterval } from "../../../../libs/energy-prices/intervals.mjs";
-import { historyStart } from "../../../../libs/energy-prices/trend.mjs";
 import { forecastWindow } from "./forecast-window.server";
 import { readHaPriceTimeZone } from "./ha-prices.server";
 
@@ -79,7 +78,7 @@ export async function refreshEvccPrices(
       fetchEvccTariffs(address, signal),
     ]);
     const zone = timeZone ?? defaultZone;
-    const start = Math.min(forecastWindow(now, zone).start, historyStart(now));
+    const start = forecastWindow(now, zone).start;
     const currency = state.ok ? evccCurrency(state.value) : null;
     const issue = !state.ok
       ? `Could not read EVCC currency${state.status ? ` (HTTP ${state.status})` : ""}. Check the EVCC URL and connection.`

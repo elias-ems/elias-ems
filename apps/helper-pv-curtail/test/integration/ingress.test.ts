@@ -74,7 +74,7 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       const page = async (path: string) =>
         (await fetch(new URL(path, stack.baseUrl))).text();
       expect(html).toContain("Finish setup");
-      expect(html).toContain("Current prices are unavailable");
+      expect(html).toContain('data-trend="market"');
       expect(html).toMatch(/>Prices<\/h2>.*>Health<\/h2>.*>View health<\/a>/s);
       expect(JSON.parse(await page("api/health"))).toHaveProperty("entries");
       expect(
@@ -133,12 +133,7 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
         `href="${new URL("settings", stack.baseUrl).pathname}#grid-settings"`,
       );
       expect(html).toContain("Curtailment is disabled.");
-      expect(html.indexOf("Energy prices")).toBeLessThan(
-        html.indexOf("Curtailment is disabled."),
-      );
-      expect(html.indexOf("Energy prices")).toBeLessThan(
-        html.indexOf(">PV Curtailment</h2>"),
-      );
+      expect(html).not.toContain("Energy prices");
       expect(html.indexOf(">PV Curtailment</h2>")).toBeLessThan(
         html.indexOf(">Linked devices</h2>"),
       );
@@ -159,7 +154,6 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       expect(playground.status).toBe(200);
       const examples = await playground.text();
       expect(examples).toContain("Component playground");
-      expect(examples).toContain("0.12 EUR/kWh");
       expect(examples).toContain("Released");
       const health = await fetch(new URL("health", stack.baseUrl));
       expect(health.status).toBe(200);
@@ -274,9 +268,8 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
         .poll(async () => (await readForecast()).control?.price)
         .toBe(-9.8);
       const chart = await (await fetch(stack.baseUrl)).text();
-      expect(chart).toContain(
-        "Market prices in EUR per kWh for today and tomorrow",
-      );
+      expect(chart).toContain("Export price, Today");
+      expect(chart).toMatch(/Market 0\.2000 €\/kWh[^"]*Export -9\.8000 €\/kWh/);
       expect(chart).toContain("Forecast");
 
       const curtailment: Record<string, string> = {

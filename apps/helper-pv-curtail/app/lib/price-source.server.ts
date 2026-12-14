@@ -171,25 +171,17 @@ export async function readHomePriceForecast(
     issue: evcc?.[mode].issue ?? (evcc ? null : "Waiting for EVCC tariffs."),
   });
   const current = cachedPrices(config, now);
-  const points = chartPoints(
-    mergeEpexHistory(parsed?.intervals ?? [], history),
-    window,
-    formatter,
-  );
+  const rates = mergeEpexHistory(parsed?.intervals ?? [], history);
+  const points = chartPoints(rates, window, formatter);
   return {
     window,
     navigation,
-    trend: config.evccUrl
-      ? priceTrend(
-          now,
-          timeZone,
-          {
-            import: evcc?.import.chart,
-            export: evcc?.export.chart,
-          },
-          priceDay,
-        )
-      : undefined,
+    trend: priceTrend(
+      now,
+      timeZone,
+      { market: rates, import: evcc?.import.chart, export: evcc?.export.chart },
+      priceDay,
+    ),
     points,
     issue:
       market.issue ??
