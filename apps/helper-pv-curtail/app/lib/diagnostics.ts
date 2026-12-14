@@ -57,7 +57,7 @@ export type DiagnosticEntry = {
 };
 
 /**
- * What `/api/diagnostics` answers with, and what the diagnostics box renders.
+ * What `/api/health` answers with, and what the diagnostics box renders.
  * Declared here rather than in the route because both ends of that request need
  * it and neither may import the other: a component reaching into a route module
  * would cross the boundary the wrong way, and a route importing a component's

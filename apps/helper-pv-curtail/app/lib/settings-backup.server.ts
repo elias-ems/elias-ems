@@ -313,7 +313,7 @@ export async function restoreSettings(incoming: Settings, revision: string) {
             )
           ) {
             throw new SettingsBackupError(
-              "Home Assistant could not release one or more arrays. Settings are unchanged. Some arrays may already have been released. Check Diagnostics before retrying.",
+              "Home Assistant could not release one or more arrays. Settings are unchanged. Some arrays may already have been released. Check Health before retrying.",
             );
           }
 

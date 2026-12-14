@@ -10,7 +10,7 @@
  */
 import { type DiagnosticsData, isDiagnosticsOrigin } from "../lib/diagnostics";
 import { readDiagnostics } from "../lib/diagnostics.server";
-import type { Route } from "./+types/api.diagnostics";
+import type { Route } from "./+types/api.health";
 
 export async function loader({
   request,

@@ -1,6 +1,6 @@
 # Elias EMS
 
-A Home Assistant preview with Home, Diagnostics, and Settings screens.
+A Home Assistant preview with Home, Health, and Settings screens.
 It does not run battery or PV controllers. For price-based PV control,
 install Elias-ems PV Curtailment from the same app store repository.
 
@@ -19,7 +19,7 @@ can use the full card width. Use the **Previous day** and **Next day** arrows to
 window one day at a time without refreshing Home. Gaps stay blank, including the hours
 outside a partial forecast day.
 
-Open **Diagnostics → Doctor** to review dependency checks and discover EPEX
+Open **Health → Doctor** to review dependency checks and discover EPEX
 Predictor sensors through Home Assistant's entity
 registry, including sensors with renamed entity IDs. Select **Apply** beside
 a discovered price sensor to save it. You can also enter its entity ID in

@@ -1,3 +1,4 @@
+import HomeOverview from "@ui/HomeOverview";
 import { PriceTrend } from "@ui/PriceTrend";
 import TitledCard from "@ui/TitledCard";
 import { useEffect } from "react";
@@ -62,7 +63,13 @@ export default function Home({
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
       {!setupComplete && <FinishSetup report={doctorReport} />}
-      {forecast && <PriceTrend variant="market" trend={forecast.trend} />}
+      <HomeOverview
+        prices={forecast && <PriceTrend variant="market" trend={forecast.trend} />}
+        ready={doctorReport.checks.filter((check) => check.status === "ok").length}
+        total={doctorReport.checks.length}
+      >
+        <Link to="/health">View health</Link>
+      </HomeOverview>
       {forecast && <EnergyPrices forecast={forecast} />}
     </>
   );

@@ -14,7 +14,7 @@ import {
   useNavigate,
 } from "react-router";
 
-const appPages = ["/", "/diagnostics", "/settings", "/playground"] as const;
+const appPages = ["/", "/health", "/settings", "/playground"] as const;
 type AppPage = (typeof appPages)[number];
 
 const settingsSections = [

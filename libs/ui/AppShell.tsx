@@ -3,7 +3,7 @@ import { Links, Scripts, ScrollRestoration } from "react-router";
 import "./app-shell.css";
 
 type PageLinkProps = {
-  to: "/" | "/diagnostics" | "/settings";
+  to: "/" | "/health" | "/settings";
   end?: boolean;
   children: ReactNode;
 };
@@ -28,7 +28,7 @@ export function AppHeader({
         <PageLink to="/" end>
           Home
         </PageLink>
-        <PageLink to="/diagnostics">Diagnostics</PageLink>
+        <PageLink to="/health">Health</PageLink>
         <PageLink to="/settings">Settings</PageLink>
       </nav>
     </header>

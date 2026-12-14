@@ -68,9 +68,7 @@ export default function PricesSection({
         {saved && <p role="status">Price settings saved.</p>}
         {marketIssue && <p style={hintStyle}>{marketIssue}</p>}
         <p style={hintStyle}>{feedInDetail}</p>
-        <AppPageLink to="/diagnostics">
-          Check price sources in Doctor
-        </AppPageLink>
+        <AppPageLink to="/health">Check price sources in Doctor</AppPageLink>
       </TrackedSettingsForm>
     </Section>
   );

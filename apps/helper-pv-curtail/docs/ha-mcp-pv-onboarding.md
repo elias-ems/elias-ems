@@ -18,7 +18,7 @@ In the app, keep **Enable PV curtailment** off until you've tested the inverter 
 
 ## Stage an array
 
-1. In the app's **Settings**, select a signed grid power sensor in watts, with positive values for import. Save the **EVCC URL** and check the current feed-in rate in **Diagnostics → Doctor**. The Home Assistant EPEX Predictor sensor supplies the optional Market chart.
+1. In the app's **Settings**, select a signed grid power sensor in watts, with positive values for import. Save the **EVCC URL** and check the current feed-in rate in **Health → Doctor**. The Home Assistant EPEX Predictor sensor supplies the optional Market chart.
 2. Gather your PV power sensor entity ID, the inverter's rated AC output in watts, and the entity or action that sets its generation limit. The example below uses a stepped inverter and a Home Assistant `number.*` entity that accepts 0–100%, with 100% releasing the limit. Choose a fixed percentage appropriate for your inverter in stepped mode. Omit `stepLimitPercent` in modulating mode.
 3. Discover the app slug, read the current revision, then preview with your inverter values. Review the diff and automation before applying. For an existing array, include its `arrayId` in both requests and send only the fields you want to edit.
 
@@ -74,7 +74,7 @@ The event's `limit_percent` is the requested limit. `released: true` means the a
    ```
 
 3. Remove `initial_state: false` from the finished automation, save it, and confirm it's enabled. Home Assistant will then restore its enabled state after restart. [Home Assistant automation initial state](https://www.home-assistant.io/docs/automation/yaml/#automation-initial-state)
-4. In **Elias-ems PV Curtailment → Settings**, enable curtailment on the array and save it. Return to **Home**, review the live readings and confirm the inverter checks in **Set up PV curtailment**, then select **Enable PV curtailment**. The card disappears when setup is complete. When prices meet your strategy's conditions, check **Diagnostics** for the app's decision and event delivery, then confirm the corresponding Home Assistant trace and inverter limit.
+4. In **Elias-ems PV Curtailment → Settings**, enable curtailment on the array and save it. Return to **Home**, review the live readings and confirm the inverter checks in **Set up PV curtailment**, then select **Enable PV curtailment**. The card disappears when setup is complete. When prices meet your strategy's conditions, check **Health** for the app's decision and event delivery, then confirm the corresponding Home Assistant trace and inverter limit.
 
 ## Verify the API on a test installation
 

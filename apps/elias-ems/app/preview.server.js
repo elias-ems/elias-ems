@@ -170,8 +170,8 @@ export function createPreview(options = {}) {
         status: 303,
         entityId,
         location:
-          form.get("from") === "diagnostics"
-            ? "../diagnostics#doctor-heading"
+          form.get("from") === "health"
+            ? "../health#doctor-heading"
             : "../settings",
       };
     },

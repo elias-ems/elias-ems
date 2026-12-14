@@ -22,6 +22,10 @@ function amount(rate?: PriceInterval) {
     : "Unavailable";
 }
 
+export function PricesUnavailable() {
+  return <div className="card">Current prices are unavailable.</div>;
+}
+
 export function PriceTrend({
   trend,
   variant,
@@ -49,7 +53,7 @@ export function PriceTrend({
   const available = (mode: PriceMode) =>
     trend[mode].some((p) => p.end > start && p.start < end);
   const hasTariffs = tariffs.some(available);
-  if (!hasTariffs && !available("market")) return null;
+  if (!hasTariffs && !available("market")) return <PricesUnavailable />;
   const mode =
     variant === "market"
       ? "market"

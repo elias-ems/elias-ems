@@ -35,7 +35,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
   let stylesheetHref;
   for (const [path, title, heading] of [
     ["", "Home", '<h1 class="page-title">Home</h1>'],
-    ["diagnostics", "Diagnostics", '<h1 class="page-title">Diagnostics</h1>'],
+    ["health", "Health", '<h1 class="page-title">Health</h1>'],
     ["settings", "Settings", '<h1 class="page-title">Settings</h1>'],
   ]) {
     const url = new URL(path, home);
@@ -48,14 +48,15 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     assert(html.includes(heading));
     assert.match(html, new RegExp(`aria-current="page"[^>]*>${title}<`));
 
-    if (path === "diagnostics") {
+    if (!path) assert.match(html, /Current prices are unavailable/);
+    if (path === "health") {
       assert.match(html, /<h2 id="doctor-heading">Doctor<\/h2>/);
       assert.match(html, /evcc/);
       assert.match(html, /EpexPredictor/);
       assert.match(html, /Elias-ems PV Curtailment/);
     }
 
-    if (path !== "diagnostics") assert.doesNotMatch(html, /doctor-heading|Finish setup/);
+    if (path !== "health") assert.doesNotMatch(html, /doctor-heading|Finish setup/);
 
     if (path === "settings") {
       assert.match(html, /<button type="submit" hidden="">Save<\/button>/);
@@ -98,12 +99,12 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
       "X-Forwarded-Host": forwardedHost,
       Origin: origin,
     },
-    body: new URLSearchParams({ token, from: "diagnostics", entityId: "" }),
+    body: new URLSearchParams({ token, from: "health", entityId: "" }),
     redirect: "manual",
   });
   const result = await postSettings("home.example:8443, intermediate", "https://home.example:8443");
   assert.equal(result.status, 303);
-  assert.equal(result.headers.get("location"), prefix + "diagnostics#doctor-heading");
+  assert.equal(result.headers.get("location"), prefix + "health#doctor-heading");
   assert.equal((await postSettings("home.example:8443", "https://unrelated.example")).status, 400);
 });
 
@@ -384,14 +385,14 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
   assert.match(settings, /id="doctor-heading"/);
   assert(settings.indexOf('id="doctor-heading"') < settings.indexOf('id="price-settings-heading"'));
   assert.doesNotMatch(settings, /Not imported/);
-  const diagnostics = await htmlOf("diagnostics");
-  assert.match(diagnostics, /2 of 3 ready \(1 not installed\)\./);
-  assert.match(diagnostics, /status-pill--ok">Running</);
-  assert.match(diagnostics, /status-pill--missing">Not installed</);
-  assert.match(diagnostics, /status-pill--missing">Not imported</);
-  assert.match(diagnostics, /doctor-item-kind">Blueprint</);
-  assert(!diagnostics.includes("<script>alert(1)</script>"));
-  assert(diagnostics.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  const health = await htmlOf("health");
+  assert.match(health, /2 of 3 ready \(1 not installed\)\./);
+  assert.match(health, /status-pill--ok">Running</);
+  assert.match(health, /status-pill--missing">Not installed</);
+  assert.match(health, /status-pill--missing">Not imported</);
+  assert.match(health, /doctor-item-kind">Blueprint</);
+  assert(!health.includes("<script>alert(1)</script>"));
+  assert(health.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
 
   const apiResponse = await fetch(new URL("api/doctor", base));
   assert.equal(apiResponse.status, 200);
@@ -403,7 +404,7 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
   status = "ok";
   assert.doesNotMatch(await htmlOf("./"), /Finish setup/);
   assert.doesNotMatch(await htmlOf("settings"), /doctor-heading/);
-  assert.match(await htmlOf("diagnostics"), /Not imported/);
+  assert.match(await htmlOf("health"), /Not imported/);
 
   status = "missing";
   const restarted = await startMockSupervisor(createApp(options), t);
@@ -526,6 +527,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const base = await startMockSupervisor(handler, t);
   const page = await fetch(base);
   const html = await page.text();
+  assert.match(html, />Prices<\/h2>.*>Health<\/h2>.*>View health<\/a>/s);
   assert.match(html, /data-trend="market"/);
   assert.match(html, /Market 0.0450 €\/kWh/);
   assert.match(html, /Market price, 12 hours before and after now/);
@@ -638,20 +640,20 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(expired, /€0\.19\/kWh, Forecast/);
   assert.doesNotMatch(expired, /9\.99 EUR\/kWh/);
 
-  const diagnostics = await (await fetch(new URL("diagnostics", base))).text();
-  assert.match(diagnostics, /name="entityId" value="sensor.electricity_prices"/);
-  const token = diagnostics.match(/name="token" value="([a-f0-9-]+)"/)?.[1];
+  const health = await (await fetch(new URL("health", base))).text();
+  assert.match(health, /name="entityId" value="sensor.electricity_prices"/);
+  const token = health.match(/name="token" value="([a-f0-9-]+)"/)?.[1];
   assert(token);
   const save = (entityId) =>
     fetch(new URL("settings", base), {
       method: "POST",
-      body: new URLSearchParams({ token, from: "diagnostics", entityId }),
+      body: new URLSearchParams({ token, from: "health", entityId }),
       redirect: "manual",
     });
   assert.equal((await save("switch.invalid")).status, 400);
   const applied = await save("sensor.electricity_prices");
   assert.equal(applied.status, 303);
-  assert.equal(applied.headers.get("location"), "/diagnostics#doctor-heading");
+  assert.equal(applied.headers.get("location"), "/health#doctor-heading");
 
   const restarted = await startMockSupervisor(createApp(options), t);
   const saved = await (await fetch(new URL("settings", restarted))).text();

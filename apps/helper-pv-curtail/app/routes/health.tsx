@@ -12,7 +12,7 @@ import { readHomeStatus } from "../lib/home-status.server";
 import { readHomePriceForecast } from "../lib/price-source.server";
 import { pvDoctorChecks } from "../lib/pv-onboarding";
 import { readSettings } from "../lib/settings-backup.server";
-import type { Route } from "./+types/diagnostics";
+import type { Route } from "./+types/health";
 
 export async function loader() {
   const [settings, status, prices, discovery] = await Promise.all([
@@ -46,7 +46,7 @@ export async function action({ request }: Route.ActionArgs) {
       : intent === "apply-price-sensor"
         ? applyPriceSensor
         : null;
-  if (!apply) throw data("Unknown Diagnostics action.", { status: 400 });
+  if (!apply) throw data("Unknown Health action.", { status: 400 });
   const error = await apply(form);
   return error
     ? data({ error }, { status: 400 })
@@ -59,13 +59,13 @@ export async function action({ request }: Route.ActionArgs) {
       };
 }
 
-export default function Diagnostics({
+export default function Health({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   return (
     <main className="page">
-      <h1 style={pageTitleStyle}>Diagnostics</h1>
+      <h1 style={pageTitleStyle}>Health</h1>
       <TitledCard title="Doctor">
         <PvDoctorChecks checks={loaderData.checks} />
         <EnergyPriceDoctor
@@ -89,11 +89,7 @@ export default function Diagnostics({
           <p role="status">{actionData.message}</p>
         )}
       </TitledCard>
-      <DiagnosticsBox
-        initialEntries={loaderData.entries}
-        label="Activity log"
-        defaultOpen
-      />
+      <DiagnosticsBox initialEntries={loaderData.entries} defaultOpen />
     </main>
   );
 }

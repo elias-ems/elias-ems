@@ -102,7 +102,7 @@ export async function action({ request }: Route.ActionArgs) {
       {
         status: "error" as const,
         error:
-          "The backup operation could not complete. Check Diagnostics for details.",
+          "The backup operation could not complete. Check Health for details.",
       },
       { status: 500 },
     );
@@ -168,7 +168,7 @@ export default function SettingsBackup({ actionData }: Route.ComponentProps) {
         {actionData?.status === "applied" && (
           <p role="status">
             {actionData.restartFailed
-              ? "Settings restored. PV control could not restart. Check Diagnostics."
+              ? "Settings restored. PV control could not restart. Check Health."
               : "Settings restored."}
           </p>
         )}

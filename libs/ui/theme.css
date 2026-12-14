@@ -94,3 +94,20 @@ button:enabled:not([aria-disabled="true"], [data-plot-slot]) {
   box-shadow: var(--shadow-card);
   padding: 1.125rem 1.25rem 1.25rem;
 }
+
+.home-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.home-overview p {
+  margin: 0 0 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  .home-overview {
+    grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+  }
+}
