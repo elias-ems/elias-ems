@@ -39,6 +39,21 @@ export async function fetchEvccJson(address, path, signal) {
   }
 }
 
+/**
+ * @param {string} address
+ * @param {number} from
+ * @param {number} to
+ * @param {AbortSignal} signal
+ */
+export function fetchEvccHistory(address, from, to, signal) {
+  const query = new URLSearchParams({
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    aggregate: "15m",
+  });
+  return fetchEvccJson(address, `history/tariffs?${query}`, signal);
+}
+
 /** @param {string} address @param {AbortSignal} signal */
 export async function fetchEvccTariffs(address, signal) {
   const [state, grid, feedin] = await Promise.all([

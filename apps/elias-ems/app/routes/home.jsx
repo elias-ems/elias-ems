@@ -1,5 +1,7 @@
+import { PriceTrend } from "@ui/PriceTrend";
 import TitledCard from "@ui/TitledCard";
-import { Link } from "react-router";
+import { useEffect } from "react";
+import { Link, useRevalidator } from "react-router";
 import { isActionable } from "../doctor-card.jsx";
 import { EnergyPrices } from "../energy-prices.jsx";
 import { previewContext } from "../preview.server.js";
@@ -47,11 +49,20 @@ function FinishSetup({ report }) {
 export default function Home({
   loaderData: { doctorReport, forecast, setupComplete },
 }) {
+  const { revalidate } = useRevalidator();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) revalidate();
+    }, 5 * 60_000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+
   return (
     <>
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
       {!setupComplete && <FinishSetup report={doctorReport} />}
+      {forecast && <PriceTrend variant="market" trend={forecast.trend} />}
       {forecast && <EnergyPrices forecast={forecast} />}
     </>
   );

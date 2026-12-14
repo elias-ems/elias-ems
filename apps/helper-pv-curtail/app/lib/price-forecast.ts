@@ -9,6 +9,9 @@ export type ForecastWindow = {
 export type ForecastNavigation = ReturnType<typeof forecastWindow>;
 
 export type HomePriceForecast = {
+  trend?: ReturnType<
+    typeof import("../../../../libs/energy-prices/trend.mjs").priceTrend
+  >;
   window: ForecastWindow;
   navigation?: ForecastNavigation;
   points: TariffSeries["points"];

@@ -1,3 +1,4 @@
+import { PriceTrend } from "@ui/PriceTrend";
 import { useEffect, useRef, useState } from "react";
 import { useHref } from "react-router";
 import { forecastWindow } from "../../../../libs/energy-prices/forecast-window.mjs";
@@ -78,13 +79,16 @@ export default function HomeForecast({
   }
 
   return (
-    <ForecastChart
-      forecast={forecast}
-      pending={pending}
-      onDayChange={changeDay}
-      failing={polled.failing}
-      failedDayChange={failed}
-      storageKey="elias-ems-pv-curtailment.price-type"
-    />
+    <>
+      {forecast.trend && <PriceTrend variant="tariff" trend={forecast.trend} />}
+      <ForecastChart
+        forecast={forecast}
+        pending={pending}
+        onDayChange={changeDay}
+        failing={polled.failing}
+        failedDayChange={failed}
+        storageKey="elias-ems-pv-curtailment.price-type"
+      />
+    </>
   );
 }

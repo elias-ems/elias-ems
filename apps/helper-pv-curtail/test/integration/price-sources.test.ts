@@ -130,6 +130,10 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
         },
         control: { price: -0.07, source: "EVCC feed-in tariff" },
       });
+      const home = await (await fetch(stack.baseUrl)).text();
+      expect(home).toContain('data-trend="export"');
+      expect(home).toContain('stroke-dasharray="0.1 5"');
+      expect(home).toContain("Import Unavailable, Export -0.0700 €/kWh");
       const currentForecast = await forecast();
       expect(currentForecast.points.some(({ price }) => price === 0.34)).toBe(
         false,

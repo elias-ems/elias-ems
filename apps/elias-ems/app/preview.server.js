@@ -1,3 +1,4 @@
+import { historyStart } from "../../../libs/energy-prices/trend.mjs";
 import { selectEpexSensor } from "../../../libs/energy-prices/epex.mjs";
 import { randomUUID } from "node:crypto";
 import { createContext } from "react-router";
@@ -30,8 +31,11 @@ export function createPreview(options = {}) {
     ]);
     const home = path === "/";
     const configuredEvcc = evccAddress(address);
-    const tariffs = home ? readEvccTariffs(configuredEvcc) : null;
-    const now = options.now?.() ?? Date.now();
+    const now = Number(options.now?.() ?? Date.now());
+    // Fetch in parallel with zone discovery and cover a 25-hour local day.
+    const tariffs = home
+      ? readEvccTariffs(configuredEvcc, now - 25 * 60 * 60_000, now)
+      : null;
     let source;
     let zone;
     let readHistory;
@@ -85,10 +89,11 @@ export function createPreview(options = {}) {
         await tariffs,
       );
       forecast.evccConfigured = Boolean(configuredEvcc);
+      const from = Math.min(historyStart(now), forecast.start);
       const [energy, recorded] = await Promise.allSettled([
         readEnergyHistory(options.doctor ?? {}, forecast, now, options.energyCommand),
-        source && readHistory && forecast.start < now
-          ? readHistory(source.entity_id, forecast.start, now)
+        source && readHistory
+          ? readHistory(source.entity_id, from, now)
           : null,
       ]);
       if (energy.status === "fulfilled") forecast.energy = energy.value;
