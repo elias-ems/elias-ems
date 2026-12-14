@@ -463,10 +463,6 @@ h2 {
   font: inherit;
 }
 
-.price-settings-form button {
-  cursor: pointer;
-}
-
 .price-settings-editor {
   display: grid;
   justify-items: start;

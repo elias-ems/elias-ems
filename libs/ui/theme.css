@@ -61,6 +61,16 @@ a {
   color: var(--color-link);
 }
 
+button:enabled:not([aria-disabled="true"], [data-plot-slot]) {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  button:enabled:not([aria-disabled="true"], [data-plot-slot], .price-arrow):hover {
+    box-shadow: inset 0 0 0 2px var(--color-border-strong);
+  }
+}
+
 .card-header {
   display: flex;
   align-items: center;
