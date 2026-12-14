@@ -1,5 +1,8 @@
 import { useEffect, useId, useState } from "react";
-import { useHref } from "react-router";
+import { useHref, useRevalidator } from "react-router";
+import { dayNavigation } from "../energy-prices/forecast-window.mjs";
+import { dayLabel } from "./chartDates";
+import { useChartCalendar } from "./useChartCalendar";
 import { chartCache } from "./chartCache";
 import { ForecastNavigation } from "./ForecastNavigation";
 import type { PriceInterval } from "../energy-prices/intervals.mjs";
@@ -103,7 +106,11 @@ export function PriceTrend({
     return () => clearTimeout(timer);
   }, []);
   const now = Math.max(live.now, clock);
-  const { start, end, days } = trend.mobile;
+  const { start, end, date } = trend.mobile;
+  const { revalidate } = useRevalidator();
+  const { today, locale } = useChartCalendar(live.today, live.timeZone, revalidate);
+  const title = dayLabel(date, today, locale);
+  const navigation = dayNavigation(date, today, trend.lastDay);
   const x = timeScale(start, end);
   const available = (mode: PriceMode) =>
     trend[mode].some((p) => p.end > start && p.start < end);
@@ -228,11 +235,11 @@ export function PriceTrend({
       </div>
       <div className="trend-navigation">
         <span role="status">
-          {loading ? "Loading prices…" : days[0]}
+          {loading ? "Loading prices…" : title}
         </span>
         <ForecastNavigation
           label="Price trend"
-          window={loading ? {} : trend.mobile}
+          window={loading ? {} : navigation}
           onDayChange={changeDay}
         />
       </div>
@@ -250,7 +257,7 @@ export function PriceTrend({
             hoverScope={mode + start}
             renderGraph={() => (
               <ChartSvg
-                label={`${priceModes[mode]} price, ${days[0]} in EUR per kWh`}
+                label={`${priceModes[mode]} price, ${title} in EUR per kWh`}
               >
                 <defs>
                   <linearGradient
