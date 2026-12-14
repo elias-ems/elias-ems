@@ -1,14 +1,34 @@
-import HomeOverview from "@ui/HomeOverview";
-import { PriceTrend } from "@ui/PriceTrend";
+import HomeOverview, { CheckCount } from "@ui/HomeOverview";
+import { HomeEnergy, HomePrices } from "@ui/HomeCharts";
 import TitledCard from "@ui/TitledCard";
-import { useEffect } from "react";
-import { Link, useRevalidator } from "react-router";
+import { Suspense, useDeferredValue, useEffect } from "react";
+import { Await, Link, useRevalidator } from "react-router";
 import { isActionable } from "../doctor-card.jsx";
 import { EnergyPrices } from "../energy-prices.jsx";
 import { previewContext } from "../preview.server.js";
 
 export function loader({ request, context }) {
-  return context.get(previewContext).load(request, "/");
+  const home = context.get(previewContext).load(request, "/");
+
+  async function health() {
+    const { doctorReport, setupComplete } = await home;
+    return { doctorReport, setupComplete };
+  }
+
+  async function trend() {
+    const { prices } = await home;
+    const { forecast } = await prices;
+    return forecast.trend;
+  }
+
+  async function energyForecast() {
+    const { prices } = await home;
+    const { forecast, energy } = await prices;
+    const { trend, ...chart } = forecast;
+    return { ...chart, energy: await energy };
+  }
+
+  return { health: health(), trend: trend(), forecast: energyForecast() };
 }
 
 function FinishSetup({ report }) {
@@ -47,9 +67,8 @@ function FinishSetup({ report }) {
   );
 }
 
-export default function Home({
-  loaderData: { doctorReport, forecast, setupComplete },
-}) {
+export default function Home({ loaderData }) {
+  const { health, forecast, trend } = useDeferredValue(loaderData);
   const { revalidate } = useRevalidator();
   useEffect(() => {
     const timer = setInterval(() => {
@@ -62,15 +81,30 @@ export default function Home({
     <>
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
-      {!setupComplete && <FinishSetup report={doctorReport} />}
+      <Suspense fallback={null}>
+        <Await resolve={health} errorElement={<></>}>
+          {({ setupComplete, doctorReport }) =>
+            !setupComplete && <FinishSetup report={doctorReport} />
+          }
+        </Await>
+      </Suspense>
       <HomeOverview
-        prices={forecast && <PriceTrend endpoint="/api/energy-forecast" variant="market" trend={forecast.trend} />}
-        ready={doctorReport.checks.filter((check) => check.status === "ok").length}
-        total={doctorReport.checks.length}
+        prices={<HomePrices endpoint="/api/energy-forecast" variant="market" trend={trend} />}
+        health={
+          <Suspense fallback="Checking health…">
+            <Await resolve={health} errorElement="Checks unavailable">
+              {({ doctorReport: { checks } }) => (
+                <CheckCount ready={checks.filter((check) => check.status === "ok").length} total={checks.length} />
+              )}
+            </Await>
+          </Suspense>
+        }
       >
         <Link to="/health">View health</Link>
       </HomeOverview>
-      {forecast && <EnergyPrices forecast={forecast} />}
+      <HomeEnergy title="Energy" className="energy-prices" forecast={forecast}>
+        {(data) => <EnergyPrices forecast={data} />}
+      </HomeEnergy>
     </>
   );
 }

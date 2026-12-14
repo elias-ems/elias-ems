@@ -7,7 +7,8 @@ import { renderToPipeableStream } from "react-dom/server";
 import type { EntryContext, RouterContextProvider } from "react-router";
 import { ServerRouter } from "react-router";
 
-export const streamTimeout = 5_000;
+// Discovery and subsequent history reads each have their own timeout.
+export const streamTimeout = 30_000;
 
 export default function handleRequest(
   request: Request,

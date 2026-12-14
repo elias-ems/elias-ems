@@ -1,4 +1,6 @@
 import TitledCard from "@ui/TitledCard";
+import { Suspense } from "react";
+import { Await } from "react-router";
 import AppPageLink from "../components/AppPageLink";
 import { pageTitleStyle } from "../components/form";
 import HomeDeviceStatus from "../components/HomeDeviceStatus";
@@ -12,18 +14,21 @@ import { pvDoctorChecks } from "../lib/pv-onboarding";
 import { readSettings } from "../lib/settings-backup.server";
 import type { Route } from "./+types/_index";
 
+async function readHomeTrend() {
+  const { trend } = await readHomePriceForecast();
+  return trend;
+}
+
 export async function loader() {
-  const [forecast, status, settings, confirmed] = await Promise.all([
-    readHomePriceForecast(),
-    readHomeStatus(),
+  const [settings, confirmed] = await Promise.all([
     readSettings(),
     hasConfirmedEvccFeedIn(),
   ]);
   const setupComplete = Boolean(settings.curtailment.setupComplete);
   const checks = pvDoctorChecks(settings, setupComplete);
   return {
-    forecast,
-    status,
+    trend: readHomeTrend(),
+    status: readHomeStatus(),
     needsFeedInCheck: setupComplete && !confirmed,
     evccConfigured: Boolean(settings.prices.evccUrl),
     nextStep: setupComplete
@@ -80,14 +85,20 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </TitledCard>
       )}
       <HomeForecast
-        initialForecast={loaderData.forecast}
+        initialTrend={loaderData.trend}
         ready={completeSteps}
         total={totalSteps}
       />
-      <HomeDeviceStatus
-        status={status.data ?? loaderData.status}
-        failing={status.failing}
-      />
+      <Suspense fallback={<p>Loading devices…</p>}>
+        <Await
+          resolve={status.data ?? loaderData.status}
+          errorElement={<p>Devices unavailable.</p>}
+        >
+          {(data) => (
+            <HomeDeviceStatus status={data} failing={status.failing} />
+          )}
+        </Await>
+      </Suspense>
     </main>
   );
 }

@@ -80,26 +80,33 @@ export function createPreview(options = {}) {
       setupComplete = true;
     }
     if (home) {
-      const forecast = epexForecast(
-        source ? [source] : [],
-        zone,
-        now,
-        new URL(request.url).searchParams.get("forecast"),
-        await tariffs,
-        new URL(request.url).searchParams.get("prices"),
-      );
-      forecast.evccConfigured = Boolean(configuredEvcc);
-      const from = Math.min(forecast.trend.mobile.start, forecast.start);
-      const [energy, recorded] = await Promise.allSettled([
-        readEnergyHistory(options.doctor ?? {}, forecast, now, options.energyCommand),
-        source && readHistory
-          ? readHistory(source.entity_id, from, now)
-          : null,
-      ]);
-      if (energy.status === "fulfilled") forecast.energy = energy.value;
-      if (recorded.status === "fulfilled" && recorded.value)
-        addRecordedPrices(forecast, recorded.value, now);
-      return { doctorReport: { checks: required }, forecast, setupComplete };
+      async function loadPrices() {
+        const params = new URL(request.url).searchParams;
+        const forecast = epexForecast(
+          source ? [source] : [],
+          zone,
+          now,
+          params.get("forecast"),
+          await tariffs,
+          params.get("prices"),
+        );
+        forecast.evccConfigured = Boolean(configuredEvcc);
+        const energy = readEnergyHistory(
+          options.doctor ?? {}, forecast, now, options.energyCommand,
+        ).catch(() => undefined);
+        if (source && readHistory) {
+          const from = Math.min(forecast.trend.mobile.start, forecast.start);
+          const recorded = await readHistory(source.entity_id, from, now).catch(() => null);
+          if (recorded) addRecordedPrices(forecast, recorded, now);
+        }
+        return { forecast, energy };
+      }
+
+      return {
+        doctorReport: { checks: required },
+        setupComplete,
+        prices: loadPrices(),
+      };
     }
     return {
       doctorReport,

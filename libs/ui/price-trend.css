@@ -105,6 +105,13 @@
   align-items: center;
   justify-content: space-between;
   margin-top: 0.5rem;
+  min-height: 2.75rem;
+}
+.trend-rate-placeholder {
+  height: calc(1lh + clamp(1.25rem, 5vw, 1.85rem) * 1.2);
+  background: linear-gradient(var(--trend) 0 0) 0 0.2rem / 3rem 0.55rem no-repeat,
+    linear-gradient(var(--trend) 0 0) 0 bottom / min(85%, 7rem) 55% no-repeat;
+  opacity: 0.2;
 }
 .trend-navigation .price-arrow {
   transition: background-color 150ms, border-color 150ms, opacity 150ms;
