@@ -41,6 +41,12 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
                 value: 0.1,
                 estimate: true,
               },
+              {
+                start: new Date(laterDay).toISOString(),
+                end: new Date(laterDay + 900_000).toISOString(),
+                value: 0.32,
+                estimate: true,
+              },
             ],
           }),
         );
@@ -136,6 +142,17 @@ it("discovers and applies a renamed HA sensor and reads EVCC feed-in independent
       expect(currentForecast.points.some(({ price }) => price === 0.34)).toBe(
         false,
       );
+      const tomorrow = currentForecast.trend?.mobile.next;
+      expect(tomorrow).toBeTruthy();
+      const prices = await forecast(tomorrow?.replace("forecast", "prices"));
+      expect(prices.trend?.mobile.previous).toBe("./");
+      const last = await forecast(
+        prices.trend?.mobile.next?.replace("forecast", "prices"),
+      );
+      expect(last.trend?.export).toEqual([
+        expect.objectContaining({ start: laterDay, price: 0.32 }),
+      ]);
+      expect(last.control?.price).toBe(-0.07);
       const next = currentForecast.navigation?.next;
       expect(next).toMatch(/^\?forecast=\d{4}-\d{2}-\d{2}$/);
       const laterForecast = await forecast(next ?? "");

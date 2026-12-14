@@ -96,3 +96,20 @@
   color: var(--color-text);
   --price-tooltip-width: 100%;
 }
+.trend-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+.trend-navigation .price-arrow {
+  transition: background-color 150ms, border-color 150ms, opacity 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trend-navigation .price-arrow {
+    transition: none;
+  }
+}
+.trend-loading {
+  padding-block: 1.8rem 1rem;
+}

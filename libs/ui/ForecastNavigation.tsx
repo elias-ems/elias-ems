@@ -2,6 +2,7 @@ import type { MouseEvent } from "react";
 import { useHref } from "react-router";
 
 type Navigation = {
+  label?: string;
   window: { previous?: string | null; next?: string | null };
 } & (
   | { onNavigate: (event: MouseEvent<HTMLAnchorElement>, href: string) => void }
@@ -10,7 +11,7 @@ type Navigation = {
 
 export function ForecastNavigation(props: Navigation) {
   return (
-    <nav className="price-window" aria-label="Forecast window">
+    <nav className="price-window" aria-label={props.label ?? "Forecast window"}>
       {(["previous", "next"] as const).map((direction) => (
         <DayArrow key={direction} direction={direction} {...props} />
       ))}

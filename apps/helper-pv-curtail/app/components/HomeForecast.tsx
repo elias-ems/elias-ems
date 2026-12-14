@@ -89,7 +89,11 @@ export default function HomeForecast({
       <HomeOverview
         prices={
           forecast.trend && (
-            <PriceTrend variant="tariff" trend={forecast.trend} />
+            <PriceTrend
+              endpoint={forecastPath}
+              variant="tariff"
+              trend={forecast.trend}
+            />
           )
         }
         ready={ready}

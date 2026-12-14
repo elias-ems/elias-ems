@@ -1,4 +1,7 @@
 import { useEffect, useId, useState } from "react";
+import { useHref } from "react-router";
+import { ForecastNavigation } from "./ForecastNavigation";
+import { ForecastSkeleton } from "./ForecastSkeleton";
 import type { PriceInterval } from "../energy-prices/intervals.mjs";
 import { HALF_DAY, type priceTrend } from "../energy-prices/trend.mjs";
 import { priceModes, type PriceMode } from "./PriceModeSelector";
@@ -27,14 +30,60 @@ export function PricesUnavailable() {
 }
 
 export function PriceTrend({
-  trend,
+  trend: live,
+  endpoint,
   variant,
 }: {
+  endpoint: string;
   trend: Trend;
   variant: "market" | "tariff";
 }) {
+  const url = useHref(endpoint);
+  const [target, setTarget] = useState("./");
+  const [loaded, setLoaded] = useState<{ href: string; trend: Trend }>();
+  const [failedAt, setFailedAt] = useState<number>();
+  const day = loaded?.trend;
+  const trend = day ?? live;
+  const current = loaded?.href ?? "./";
+  const loading = target !== current;
+
+  function changeDay(href: string) {
+    setFailedAt(undefined);
+    setTarget(href);
+    if (href === "./") setLoaded(undefined);
+  }
+
+  useEffect(() => {
+    if (target === "./" || failedAt === live.now) return;
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const date = new URLSearchParams(target).get("forecast");
+        const response = await fetch(`${url}?prices=${date}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (!result?.trend) throw new Error();
+        if (controller.signal.aborted) return;
+        if (!result.trend.mobile.previous) {
+          changeDay("./");
+          return;
+        }
+        setLoaded({ href: target, trend: result.trend });
+        setFailedAt(undefined);
+      } catch {
+        if (controller.signal.aborted) return;
+        setFailedAt(live.now);
+        setTarget(current);
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [target, url, live.now, failedAt]);
+
   const [selected, select] = useState<Tariff>();
-  const [clock, setClock] = useState(trend.now);
+  const [clock, setClock] = useState(live.now);
   const gradient = useId();
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -46,23 +95,27 @@ export function PriceTrend({
     tick();
     return () => clearTimeout(timer);
   }, []);
-  const now = Math.max(trend.now, clock);
-  const start = now - HALF_DAY;
-  const end = now + HALF_DAY;
+  const now = Math.max(live.now, clock);
+  const start = day?.mobile.start ?? now - HALF_DAY;
+  const end = day?.mobile.end ?? now + HALF_DAY;
   const x = timeScale(start, end);
   const available = (mode: PriceMode) =>
     trend[mode].some((p) => p.end > start && p.start < end);
   const hasTariffs = tariffs.some(available);
-  if (!hasTariffs && !available("market")) return <PricesUnavailable />;
+  if (!day && !hasTariffs && !available("market") && !live.mobile.next)
+    return <PricesUnavailable />;
   const mode =
     variant === "market"
       ? "market"
       : selected && available(selected)
         ? selected
-        : (tariffs.find((key) => rateAt(trend[key], now)) ??
+        : (tariffs.find((key) => available(key) && rateAt(live[key], now)) ??
           tariffs.find(available) ??
           "import");
-  const labels: PriceMode[] = hasTariffs ? tariffs : ["market"];
+  const labels: PriceMode[] =
+    live.import.length || live.export.length || variant === "tariff"
+      ? tariffs
+      : ["market"];
   const format = new Intl.DateTimeFormat("en-GB", {
     timeZone: trend.timeZone,
     weekday: "short",
@@ -133,10 +186,11 @@ export function PriceTrend({
     >
       <div className="trend-rates">
         {labels.map((key) => {
-          const current = rateAt(trend[key], now);
+          const current = rateAt(live[key], now);
           const content = (
             <>
               <span>
+                {day && "Now · "}
                 {priceModes[key]}{" "}
                 {current && !current.published && "· Forecast"}
               </span>
@@ -166,7 +220,33 @@ export function PriceTrend({
           );
         })}
       </div>
-      {slots.length ? (
+      <div className="trend-navigation">
+        <span role="status">
+          {loading ? "Loading prices…" : (day?.mobile.days[0] ?? "Live")}
+        </span>
+        <ForecastNavigation
+          label="Price trend"
+          window={loading ? {} : trend.mobile}
+          onDayChange={changeDay}
+        />
+      </div>
+      {failedAt !== undefined && <div role="alert">Could not load prices. Try again.</div>}
+      {loading ? (
+        <div className="trend-loading">
+          <PricePlot
+            slots={[]}
+            renderGraph={() => (
+              <ChartSvg label="Loading prices">
+                <ForecastSkeleton
+                  ranges={[{ start, end }]}
+                  x={x}
+                  samples={prices}
+                />
+              </ChartSvg>
+            )}
+          />
+        </div>
+      ) : slots.length ? (
         <>
           <div className="trend-heading">
             <span>{priceModes[mode]} trend</span>
@@ -174,10 +254,10 @@ export function PriceTrend({
           </div>
           <PricePlot
             slots={slots}
-            hoverScope={mode}
+            hoverScope={mode + (day?.mobile.start ?? "")}
             renderGraph={() => (
               <ChartSvg
-                label={`${priceModes[mode]} price, 12 hours before and after now in EUR per kWh`}
+                label={`${priceModes[mode]} price, ${day?.mobile.days[0] ?? "12 hours before and after now"} in EUR per kWh`}
               >
                 <defs>
                   <linearGradient
@@ -195,14 +275,16 @@ export function PriceTrend({
                   </linearGradient>
                 </defs>
                 <path d={paths.area} fill={`url(#${gradient})`} />
-                <line
-                  x1="50"
-                  x2="50"
-                  y2="100"
-                  stroke="currentColor"
-                  opacity=".55"
-                  vectorEffect="non-scaling-stroke"
-                />
+                {!day && (
+                  <line
+                    x1="50"
+                    x2="50"
+                    y2="100"
+                    stroke="currentColor"
+                    opacity=".55"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
                 {Object.entries({
                   solid: paths.solid,
                   dotted: paths.dotted,
@@ -227,9 +309,9 @@ export function PriceTrend({
             )}
           />
           <div className="trend-axis">
-            <span>−12 h</span>
-            <span>Now</span>
-            <span>+12 h</span>
+            <span>{day ? "00:00" : "−12 h"}</span>
+            <span>{day ? "" : "Now"}</span>
+            <span>{day ? "24:00" : "+12 h"}</span>
           </div>
         </>
       ) : (
