@@ -8,7 +8,7 @@ export default function HomeOverview({
 }: {
   prices: ReactNode;
   health: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="home-overview">
