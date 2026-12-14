@@ -68,6 +68,14 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
       ],
     });
     try {
+      const document = await fetch(stack.baseUrl, {
+        headers: { Accept: "text/html,application/xhtml+xml" },
+      });
+      const shell = await document.text();
+      expect(shell).toContain('class="trend-loading"');
+      expect(shell).not.toContain("data-trend=");
+      expect(shell).not.toContain("Finish setup");
+
       const home = await fetch(stack.baseUrl);
       expect(home.status).toBe(200);
       const html = await home.text();

@@ -1,5 +1,5 @@
 import HomeOverview, { CheckCount } from "@ui/HomeOverview";
-import { HomeEnergy, HomePrices } from "@ui/HomeCharts";
+import { HomeEnergy, HomePrices, HomeSkeleton, isIngressDocument } from "@ui/HomeCharts";
 import TitledCard from "@ui/TitledCard";
 import { Suspense, useDeferredValue, useEffect } from "react";
 import { Await, Link, useRevalidator } from "react-router";
@@ -8,6 +8,7 @@ import { EnergyPrices } from "../energy-prices.jsx";
 import { previewContext } from "../preview.server.js";
 
 export function loader({ request, context }) {
+  if (isIngressDocument(request)) return null;
   const home = context.get(previewContext).load(request, "/");
 
   async function health() {
@@ -68,7 +69,7 @@ function FinishSetup({ report }) {
 }
 
 export default function Home({ loaderData }) {
-  const { health, forecast, trend } = useDeferredValue(loaderData);
+  const data = useDeferredValue(loaderData);
   const { revalidate } = useRevalidator();
   useEffect(() => {
     const timer = setInterval(() => {
@@ -81,6 +82,14 @@ export default function Home({ loaderData }) {
     <>
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
+      {data ? <HomeContent {...data} /> : <HomeSkeleton energy />}
+    </>
+  );
+}
+
+function HomeContent({ health, forecast, trend }) {
+  return (
+    <>
       <Suspense fallback={null}>
         <Await resolve={health} errorElement={<></>}>
           {({ setupComplete, doctorReport }) =>

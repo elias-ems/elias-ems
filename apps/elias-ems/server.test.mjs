@@ -439,7 +439,7 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
   assert.match(await htmlOf("settings", restarted), /doctor-heading/);
 });
 
-test("Home streams the shell and prices before Energy history through ingress", async (t) => {
+test("Ingress HTML finishes before discovery and Home can still stream prices", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "ems-stream-"));
   const doctor = Promise.withResolvers();
   const history = Promise.withResolvers();
@@ -455,6 +455,15 @@ test("Home streams the shell and prices before Energy history through ingress", 
   }), t);
   const proxy = await startIngressProxy({ target });
   t.after(() => proxy.close());
+  const document = await fetch(proxy.baseUrl, {
+    headers: { Accept: "text/html,application/xhtml+xml" },
+    signal: AbortSignal.timeout(4000),
+  });
+  const shell = await document.text();
+  assert.match(shell, /class="trend-loading"/);
+  assert.match(shell, /class="price-chart-skeleton"/);
+  assert.doesNotMatch(shell, /data-price-views/);
+
   const response = await fetch(proxy.baseUrl, {
     headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" },
     signal: AbortSignal.timeout(4000),

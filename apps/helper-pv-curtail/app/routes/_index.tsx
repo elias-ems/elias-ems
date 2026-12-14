@@ -1,3 +1,4 @@
+import { HomeSkeleton, isIngressDocument } from "@ui/HomeCharts";
 import TitledCard from "@ui/TitledCard";
 import { Suspense } from "react";
 import { Await } from "react-router";
@@ -19,7 +20,8 @@ async function readHomeTrend() {
   return trend;
 }
 
-export async function loader() {
+export async function loader({ request }: Route.LoaderArgs) {
+  if (isIngressDocument(request)) return null;
   const [settings, confirmed] = await Promise.all([
     readSettings(),
     hasConfirmedEvccFeedIn(),
@@ -40,6 +42,19 @@ export async function loader() {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
+  return (
+    <main className="page" style={{ display: "grid", gap: "1rem" }}>
+      <h1 style={pageTitleStyle}>Home</h1>
+      {loaderData ? <HomeContent loaderData={loaderData} /> : <HomeSkeleton />}
+    </main>
+  );
+}
+
+function HomeContent({
+  loaderData,
+}: {
+  loaderData: NonNullable<Route.ComponentProps["loaderData"]>;
+}) {
   const { nextStep, completeSteps, totalSteps } = loaderData;
   const status = usePolledJson<HomeStatus>("/api/home-status", {
     intervalMs: 5_000,
@@ -47,8 +62,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     leading: false,
   });
   return (
-    <main className="page" style={{ display: "grid", gap: "1rem" }}>
-      <h1 style={pageTitleStyle}>Home</h1>
+    <>
       {nextStep && (
         <TitledCard title="Finish setup">
           <p>{nextStep.detail}</p>
@@ -99,6 +113,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           )}
         </Await>
       </Suspense>
-    </main>
+    </>
   );
 }
