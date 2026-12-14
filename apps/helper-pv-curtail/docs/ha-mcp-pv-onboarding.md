@@ -8,13 +8,13 @@ In the app, keep **Enable PV curtailment** off until you've tested the inverter 
 
 ## Supported commands
 
-| What you want to do | HA-MCP command | What it returns or changes |
-| --- | --- | --- |
-| Find the installed app slug | `ha_get_app` with `source: "installed"` | The installed apps and their slugs. |
-| Read saved settings | `ha_manage_app` · `GET /api/v1/settings` | Saved settings without credentials, plus a revision. |
-| Check PV setup | `ha_manage_app` · `GET /api/v1/onboarding/pv-curtailment` | Missing inputs, saved arrays, and each array's exact event name. |
-| Preview an array | `ha_manage_app` · `POST /api/v1/onboarding/pv-curtailment/preview` | The proposed diff, automation, and preview token. Settings stay as they are. |
-| Save the reviewed array | `ha_manage_app` · `POST /api/v1/onboarding/pv-curtailment/apply` | Saves the reviewed fields and returns the updated revision and array ID. New arrays start with curtailment off. |
+| What you want to do         | HA-MCP command                                                     | What it returns or changes                                                                                      |
+| --------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Find the installed app slug | `ha_get_app` with `source: "installed"`                            | The installed apps and their slugs.                                                                             |
+| Read saved settings         | `ha_manage_app` · `GET /api/v1/settings`                           | Saved settings without credentials, plus a revision.                                                            |
+| Check PV setup              | `ha_manage_app` · `GET /api/v1/onboarding/pv-curtailment`          | Missing inputs, saved arrays, and each array's exact event name.                                                |
+| Preview an array            | `ha_manage_app` · `POST /api/v1/onboarding/pv-curtailment/preview` | The proposed diff, automation, and preview token. Settings stay as they are.                                    |
+| Save the reviewed array     | `ha_manage_app` · `POST /api/v1/onboarding/pv-curtailment/apply`   | Saves the reviewed fields and returns the updated revision and array ID. New arrays start with curtailment off. |
 
 ## Stage an array
 

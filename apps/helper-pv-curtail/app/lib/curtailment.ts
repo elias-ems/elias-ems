@@ -26,9 +26,7 @@
  * already on disk needing to change.
  */
 export type CurtailmentStrategyId =
-  | "threshold"
-  | "soft-ceiling"
-  | "graded-export";
+  "threshold" | "soft-ceiling" | "graded-export";
 
 /**
  * One step of the marginal region, ordered by how far above the threshold it

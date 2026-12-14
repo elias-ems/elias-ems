@@ -11,11 +11,7 @@ import type { PriceErrors } from "./prices";
 import type { PvEntityErrors } from "./pv-entities";
 
 export type SettingsSection =
-  | "pv"
-  | "grid"
-  | "battery"
-  | "curtailment"
-  | "prices";
+  "pv" | "grid" | "battery" | "curtailment" | "prices";
 
 export type SettingsActionData =
   | { section: SettingsSection; ok: true }
