@@ -49,6 +49,18 @@
   background: var(--color-bg);
 }
 
+.forecast-loading {
+  display: grid;
+  place-items: center;
+  height: 5rem;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.forecast-loading + .price-chart-plot {
+  margin-bottom: 1.5rem;
+}
+
 .price-skeleton-background {
   fill: var(--color-text-muted);
   opacity: 0.045;

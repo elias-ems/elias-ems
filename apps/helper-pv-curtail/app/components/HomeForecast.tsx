@@ -1,5 +1,5 @@
-import HomeOverview from "@ui/HomeOverview";
-import { PriceTrend } from "@ui/PriceTrend";
+import { HomePrices } from "@ui/HomeCharts";
+import HomeOverview, { CheckCount } from "@ui/HomeOverview";
 import { usePolledJson } from "../lib/json-fetch";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import AppPageLink from "./AppPageLink";
@@ -7,11 +7,11 @@ import AppPageLink from "./AppPageLink";
 const forecastPath = "/api/price-forecast";
 
 export default function HomeForecast({
-  initialForecast,
+  initialTrend,
   ready,
   total,
 }: {
-  initialForecast: HomePriceForecast;
+  initialTrend: Promise<HomePriceForecast["trend"]>;
   ready: number;
   total: number;
 }) {
@@ -19,22 +19,18 @@ export default function HomeForecast({
     intervalMs: 60_000,
     leading: false,
   });
-  const forecast = polled.data ?? initialForecast;
 
   return (
     <>
       <HomeOverview
         prices={
-          forecast.trend && (
-            <PriceTrend
-              endpoint={forecastPath}
-              variant="tariff"
-              trend={forecast.trend}
-            />
-          )
+          <HomePrices
+            endpoint={forecastPath}
+            variant="tariff"
+            trend={polled.data ? polled.data.trend : initialTrend}
+          />
         }
-        ready={ready}
-        total={total}
+        health={<CheckCount ready={ready} total={total} />}
       >
         <AppPageLink to="/health">View health</AppPageLink>
       </HomeOverview>

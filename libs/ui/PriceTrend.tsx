@@ -307,7 +307,7 @@ export function PriceTrend({
   );
 }
 
-function TrendSkeleton() {
+export function TrendSkeleton() {
   const gradient = useId();
   const line =
     "M0 64 Q4 62 8 38 T16 31 L20 40 Q24 32 28 46 T36 60 Q42 70 48 52 T58 36 L62 42 Q66 34 71 54 T80 68 Q85 72 90 55 T100 46";

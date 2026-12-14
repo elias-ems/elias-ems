@@ -412,6 +412,47 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
   assert.match(await htmlOf("settings", restarted), /doctor-heading/);
 });
 
+test("Home streams the shell and prices before Energy history through ingress", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "ems-stream-"));
+  const doctor = Promise.withResolvers();
+  const history = Promise.withResolvers();
+  t.after(() => {
+    doctor.resolve({ checks: [] });
+    history.resolve({});
+    return rm(dataDir, { recursive: true, force: true });
+  });
+  const target = await startMockSupervisor(createApp({
+    dataDir,
+    checkDependencies: () => doctor.promise,
+    energyCommand: () => history.promise,
+  }), t);
+  const proxy = await startIngressProxy({ target });
+  t.after(() => proxy.close());
+  const response = await fetch(proxy.baseUrl, {
+    headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" },
+    signal: AbortSignal.timeout(4000),
+  });
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let html = "";
+  async function readUntil(marker) {
+    while (!html.includes(marker)) {
+      const { value, done } = await reader.read();
+      assert.ok(!done, `Missing ${marker}`);
+      html += value;
+    }
+  }
+
+  await readUntil('class="price-chart-skeleton"');
+  assert.match(html, /class="trend-loading"/);
+  assert.doesNotMatch(html, /Current prices are unavailable/);
+  doctor.resolve({ checks: [] });
+  await readUntil("Current prices are unavailable");
+  assert.doesNotMatch(html, /data-price-views/);
+  history.resolve({});
+  await readUntil("data-price-views");
+  while (!(await reader.read()).done) continue;
+});
+
 test("Home charts the EPEX price sensor and keeps diagnostic attributes private", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "ems-price-test-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
@@ -610,7 +651,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(html, /€0\.19\/kWh, Forecast/);
   assert.match(html, /48\.93617\d+fr/);
   assert.doesNotMatch(html, /9\.99|secret-test-token/);
-  assert.equal((wide.match(/<rect /g) ?? []).length, 3);
+  assert.equal((wide.match(/<rect class="energy-/g) ?? []).length, 3);
 
   const script = html.match(/href="(\/assets\/entry\.client-[^"]+\.js)"/)?.[1];
   assert(script);
@@ -632,7 +673,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   assert.match(later, /€9\.99\/kWh, Forecast/);
   assert.match(later, /€0\.19\/kWh, Forecast/);
   assert.doesNotMatch(later, /0\.12 EUR\/kWh/);
-  assert.doesNotMatch(later, /<rect /);
+  assert.doesNotMatch(later, /<rect class="energy-/);
   const finalDay = await (
     await fetch(new URL("?forecast=2026-03-31", base))
   ).text();
