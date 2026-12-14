@@ -64,7 +64,7 @@ export default function Home({
       <h1 className="page-title">Home</h1>
       {!setupComplete && <FinishSetup report={doctorReport} />}
       <HomeOverview
-        prices={forecast && <PriceTrend variant="market" trend={forecast.trend} />}
+        prices={forecast && <PriceTrend endpoint="/api/energy-forecast" variant="market" trend={forecast.trend} />}
         ready={doctorReport.checks.filter((check) => check.status === "ok").length}
         total={doctorReport.checks.length}
       >

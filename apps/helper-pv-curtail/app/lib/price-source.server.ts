@@ -127,6 +127,7 @@ function chartPoints(
 export async function readHomePriceForecast(
   now = Date.now(),
   selectedDay?: string | null,
+  priceDay?: string | null,
 ): Promise<HomePriceForecast> {
   const config = await readPriceConfig();
   const [zone, market] = await Promise.all([
@@ -179,10 +180,15 @@ export async function readHomePriceForecast(
     window,
     navigation,
     trend: config.evccUrl
-      ? priceTrend(now, timeZone, {
-          import: evcc?.import.chart,
-          export: evcc?.export.chart,
-        })
+      ? priceTrend(
+          now,
+          timeZone,
+          {
+            import: evcc?.import.chart,
+            export: evcc?.export.chart,
+          },
+          priceDay,
+        )
       : undefined,
     points,
     issue:

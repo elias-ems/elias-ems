@@ -87,6 +87,7 @@ export function createPreview(options = {}) {
         now,
         new URL(request.url).searchParams.get("forecast"),
         await tariffs,
+        new URL(request.url).searchParams.get("prices"),
       );
       forecast.evccConfigured = Boolean(configuredEvcc);
       const from = Math.min(historyStart(now), forecast.start);

@@ -30,13 +30,15 @@ export function priceClock(timeZone) {
 export function addRecordedPrices(forecast, history, now) {
   const time = priceClock(forecast.timeZone);
   const recorded = parseRecordedEpexPrices(history, Math.min(historyStart(now), forecast.start), now);
-  forecast.trend.market = mergeEpexHistory(forecast.trend.market, recorded);
+  if (!forecast.trend.mobile.previous) {
+    forecast.trend.market = mergeEpexHistory(forecast.trend.market, recorded);
+  }
   const visible = recorded.filter((slot) => slot.start >= forecast.start && slot.end <= forecast.end)
     .map((slot) => ({ ...slot, label: time.format(slot.start) }));
   forecast.points = mergeEpexHistory(forecast.points, visible);
 }
 
-export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tariffs = {}) {
+export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tariffs = {}, priceDay) {
   const source = priceSources(sensors)[0];
   const calendar = calendarFor(zone);
   const timeZone = calendar.resolvedOptions().timeZone;
@@ -57,7 +59,7 @@ export function epexForecast(sensors, zone, now = Date.now(), selectedDay, tarif
 
   return {
     ...windowInfo,
-    trend: priceTrend(now, timeZone, { ...tariffs, market: orderedSlots }),
+    trend: priceTrend(now, timeZone, { ...tariffs, market: orderedSlots }, priceDay),
     tariffs: Object.fromEntries(
       Object.entries(tariffs).map(([mode, rates]) => [
         mode,
