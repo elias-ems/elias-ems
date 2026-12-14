@@ -4,8 +4,8 @@ description: Review completed Elias EMS changes for project guidelines and recur
 ---
 
 Review the full change, including staged, unstaged, and new files. Check the
-applicable guidance in [AGENTS.md](../../AGENTS.md) and confirm that the
-relevant checks passed.
+repository guidance in [AGENTS.md](../../AGENTS.md) and work through the
+[coding guidelines](coding-guidelines.md). Confirm that the relevant checks passed.
 
 For changes that affect either app's interface, work through the
 [UI checklist](ui.md) in the affected views. For shared UI changes, check
