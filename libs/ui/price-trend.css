@@ -1,4 +1,6 @@
 .price-trend {
+  position: relative;
+  overflow: clip;
   --trend: var(--color-text-muted);
   min-width: 0;
   background: var(--color-surface);
@@ -69,14 +71,12 @@
   margin-top: 0.85rem;
   color: var(--trend);
 }
-.trend-axis span {
-  flex: 1;
-}
-.trend-axis span:nth-child(2) {
-  text-align: center;
-}
-.trend-axis span:last-child {
-  text-align: right;
+.trend-axis {
+  position: absolute;
+  inset: auto var(--trend-padding) 0.4rem;
+  pointer-events: none;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--color-surface);
 }
 .trend-key::before {
   content: "";
@@ -86,10 +86,10 @@
   margin: 0 0.4rem 0.2rem 0;
 }
 .price-trend .price-chart-plot {
-  margin-inline: calc(-1 * var(--trend-padding));
+  margin: 0 calc(-1 * var(--trend-padding)) calc(-1 * var(--trend-padding));
 }
 .price-trend .price-chart-plot svg {
-  height: clamp(6rem, 15vw, 9rem);
+  height: clamp(7.5rem, 17vw, 10.5rem);
   background: transparent;
   color: var(--trend);
 }
