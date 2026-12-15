@@ -1,3 +1,4 @@
+import { parseBackup } from "./backup.js";
 import { selectEpexSensor } from "../../../libs/energy-prices/epex.mjs";
 import { randomUUID } from "node:crypto";
 import { createContext } from "react-router";
@@ -24,10 +25,7 @@ export function createPreview(options = {}) {
       }));
 
   async function load(request, path) {
-    const [entityId, address] = await Promise.all([
-      settings.read(),
-      settings.readEvccAddress(),
-    ]);
+    const { entityId, evccUrl: address } = await settings.snapshot();
     const home = path === "/";
     const configuredEvcc = evccAddress(address);
     const now = Number(options.now?.() ?? Date.now());
@@ -133,6 +131,7 @@ export function createPreview(options = {}) {
   return {
     load,
     getDoctorReport,
+    snapshot: settings.snapshot,
     async save(request) {
       let body = "";
       if (request.body) {
@@ -146,13 +145,24 @@ export function createPreview(options = {}) {
       const form = new URLSearchParams(body);
       const entityId = form.get("entityId")?.trim() ?? "";
       const evccEditor = form.get("from") === "evcc";
-      const editor = evccEditor || form.get("from") === "editor";
+      const importing = form.get("from") === "backup";
+      const editor = importing || evccEditor || form.get("from") === "editor";
       if (form.get("token") !== formToken) {
         return {
           editor,
           status: 403,
           message: "Reload the app and try again.",
         };
+      }
+      if (importing) {
+        const backup = parseBackup(form.get("backup"));
+        if (!backup) return { editor, status: 400, message: "Invalid EMS backup." };
+        try {
+          await settings.update(backup);
+          return { status: 303, location: "../settings" };
+        } catch {
+          return { editor, status: 500, message: "Could not restore settings." };
+        }
       }
       if (evccEditor) {
         const input = form.get("evccUrl")?.trim() ?? "";
@@ -161,7 +171,7 @@ export function createPreview(options = {}) {
           return { editor, status: 400, message: "Enter an HTTP or HTTPS address for evcc." };
         }
         try {
-          await settings.saveEvccAddress(address);
+          await settings.update({ evccUrl: address });
           return { editor, status: 200, evccUrl: address };
         } catch {
           return { editor, status: 500, message: "Could not save settings. Try again." };
@@ -176,7 +186,7 @@ export function createPreview(options = {}) {
         };
       }
       try {
-        await settings.save(entityId);
+        await settings.update({ entityId });
       } catch (error) {
         console.error("Could not save price settings:", error);
         return {

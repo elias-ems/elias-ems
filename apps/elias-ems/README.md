@@ -34,3 +34,11 @@ that exposes evcc on that address. The Energy chart's **Export** and **Import**
 views read evcc's configured feed-in and grid tariffs in EUR/kWh. **Market**
 uses the Home Assistant price integration. The browser remembers which view
 you select. Slots missing from a source appear as gaps.
+
+## Moving settings
+
+Open Settings → Settings backup and select **Export saved settings**. Keep the
+JSON file private because it can contain a local evcc address. On the destination,
+choose the file in Settings, check both values and select **Restore settings**.
+Blank values restore automatic sensor discovery and disable evcc. Home Assistant
+health checks determine setup completion. Browser preferences stay on the device.

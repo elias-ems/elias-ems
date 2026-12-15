@@ -975,3 +975,38 @@ test("EPEX discovery respects disabled and renamed registry entries", () => {
   assert.equal(isEpexEntity(original, new Set()), false);
   assert.equal(isEpexEntity(original, enabledEpexEntries(null)), true);
 });
+
+test("EMS backups round-trip through ingress and reject invalid replacements", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "ems-backup-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const target = await startMockSupervisor(createApp({ dataDir, doctor: { token: null } }), t);
+  const proxy = await startIngressProxy({ target });
+  t.after(() => proxy.close());
+  const url = new URL("settings", proxy.baseUrl);
+  const page = async () => (await fetch(url)).text();
+  const token = (await page()).match(/name="token" value="([^"]+)"/)[1];
+  const download = async () => {
+    const response = await fetch(new URL("api/settings-backup.json", proxy.baseUrl));
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    return response.json();
+  };
+  const restore = (backup, key = token) => fetch(url, {
+    method: "POST",
+    body: new URLSearchParams({ token: key, from: "backup", backup: JSON.stringify(backup) }),
+    redirect: "manual",
+  });
+  const empty = await download();
+  const saved = { ...empty, entityId: "sensor.price", evccUrl: "http://evcc.local:7070" };
+  assert.equal((await restore(saved, "wrong")).status, 403);
+  const restored = await restore(saved);
+  assert.equal(restored.status, 303);
+  assert.equal(new URL(restored.headers.get("location"), url).href, url.href);
+  assert.deepEqual(await download(), saved);
+  for (const invalid of [{ version: 2 }, { format: "helper" }, { entityId: "switch.bad" },
+    { evccUrl: "file:///tmp" }, { evccUrl: null }]) {
+    assert.equal((await restore({ ...empty, ...invalid })).status, 400);
+    assert.deepEqual(await download(), saved);
+  }
+  assert.equal((await restore(empty)).status, 303);
+  assert.deepEqual(await download(), empty);
+});
