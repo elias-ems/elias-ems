@@ -11,7 +11,37 @@ export function priceSettings(
 ) {
   const file = join(dataDir, "price-settings.json");
   const evccFile = join(dataDir, "evcc-settings.json");
-  async function writeSettings(destination, settings) {
+  const destination = join(dataDir, "settings.json");
+
+  async function readJson(path) {
+    try {
+      return JSON.parse(await readFile(path, "utf8"));
+    } catch (error) {
+      if (error.code === "ENOENT") return undefined;
+      throw error;
+    }
+  }
+
+  async function snapshot() {
+    const saved = await readJson(destination);
+    if (saved) return saved;
+    const [price, evcc] = await Promise.all([readJson(file), readJson(evccFile)]);
+    return {
+      entityId: isSensorId(price?.entityId) ? price.entityId : "",
+      evccUrl: typeof evcc?.address === "string" ? evcc.address : "",
+    };
+  }
+
+  let pending = Promise.resolve();
+  function update(fields) {
+    const next = pending.then(async () => {
+      await writeSettings({ ...await snapshot(), ...fields });
+    });
+    pending = next.catch(() => {});
+    return next;
+  }
+
+  async function writeSettings(settings) {
     await mkdir(dataDir, { recursive: true });
     const temporary = `${destination}.${randomUUID()}.tmp`;
     try {
@@ -24,15 +54,8 @@ export function priceSettings(
 
   const setupMarker = join(dataDir, "setup-complete");
   return {
-    async read() {
-      try {
-        const { entityId } = JSON.parse(await readFile(file, "utf8"));
-        return isSensorId(entityId) ? entityId : "";
-      } catch (error) {
-        if (error.code === "ENOENT") return "";
-        throw error;
-      }
-    },
+    snapshot,
+    update,
     async setupComplete() {
       try {
         await readFile(setupMarker);
@@ -49,21 +72,6 @@ export function priceSettings(
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
       }
-    },
-    save(entityId) {
-      return writeSettings(file, { entityId });
-    },
-    async readEvccAddress() {
-      try {
-        const { address } = JSON.parse(await readFile(evccFile, "utf8"));
-        return typeof address === "string" ? address : "";
-      } catch (error) {
-        if (error.code === "ENOENT") return "";
-        throw error;
-      }
-    },
-    saveEvccAddress(address) {
-      return writeSettings(evccFile, { address });
     },
   };
 }

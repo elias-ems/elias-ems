@@ -493,3 +493,17 @@ h2 {
   display: grid;
   justify-items: start;
 }
+
+.price-settings-editor {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.price-settings-editor input[type="file"]::file-selector-button,
+.price-settings-editor :is(a, button:enabled) {
+  cursor: pointer;
+}
+
+.price-settings-editor :is(a, button:enabled):hover {
+  text-decoration: underline;
+}

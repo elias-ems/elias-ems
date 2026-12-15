@@ -1,3 +1,4 @@
+import { exportBackup, parseBackup } from "../backup.js";
 import { chartCache } from "@ui/chartCache";
 import { useEffect, useState } from "react";
 import { data, useFetcher, useHref } from "react-router";
@@ -115,6 +116,56 @@ export default function Settings({ loaderData }) {
         formToken={loaderData.formToken}
       />
       <PriceSettings evcc savedValue={loaderData.evccUrl} formToken={loaderData.formToken} />
+      <SettingsBackup settings={loaderData} />
     </>
+  );
+}
+function SettingsBackup({ settings }) {
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState("");
+  const endpoint = useHref("/settings");
+
+  async function selectFile(event) {
+    const input = event.target;
+    const file = input.files[0];
+    setPreview(null);
+    setError("");
+    if (!file) return;
+    try {
+      const parsed = file.size <= 4096 && parseBackup(await file.text());
+      if (input.files[0] !== file) return;
+      if (parsed) setPreview(parsed);
+      else setError("Choose a valid EMS settings backup.");
+    } catch {
+      setError("Could not read the backup.");
+    }
+  }
+
+  return (
+    <section className="card-section" aria-labelledby="backup-heading">
+      <div className="card-header">
+        <h2 id="backup-heading">Settings backup</h2>
+      </div>
+      <form className="card price-settings-form price-settings-editor" action={endpoint} method="post">
+        <a download="ems-settings.json" href={useHref("/api/settings-backup.json")}>
+          Export saved settings
+        </a>
+        <label htmlFor="backup-file">Import an EMS backup</label>
+        <input id="backup-file" type="file" accept=".json,application/json" onChange={selectFile} />
+        {error && <p role="alert">{error}</p>}
+        {preview && (
+          <>
+            <p role="status">
+              Replace both settings with sensor <code>{preview.entityId || "Automatic"}</code> and
+              evcc URL <code>{preview.evccUrl || "None"}</code>?
+            </p>
+            <input type="hidden" name="token" value={settings.formToken} />
+            <input type="hidden" name="from" value="backup" />
+            <input type="hidden" name="backup" value={exportBackup(preview)} />
+            <button type="submit">Restore settings</button>
+          </>
+        )}
+      </form>
+    </section>
   );
 }
