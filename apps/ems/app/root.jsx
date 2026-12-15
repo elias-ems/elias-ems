@@ -32,7 +32,7 @@ export function ErrorBoundary() {
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
     <>
-      <title>Elias EMS</title>
+      <title>Elias-ems</title>
       <h1>{missing ? "Page not found" : "Internal Server Error"}</h1>
       <button
         className="diagnostic-action"

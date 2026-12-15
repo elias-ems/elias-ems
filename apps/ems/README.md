@@ -1,8 +1,8 @@
-# Elias EMS
+# Elias-ems
 
 A Home Assistant preview with Home, Health, and Settings screens.
 It does not run battery or PV controllers. For price-based PV control,
-install Elias EMS PV Curtailment Helper from the same app store repository.
+install Elias-ems PV curtailment from the same app store repository.
 
 ## Energy
 

@@ -1,9 +1,9 @@
-# Elias EMS
+# Elias-ems
 
 The root `repository.yaml` describes the Home Assistant catalog. Each app owns
-its manifest, Dockerfile, and tests under `apps/`. Keep the catalog URL stable. Use `ems` and
-`pv-curtail-helper` for directories, slugs, image names and release tag prefixes.
-Release workflows switch catalog identities after verifying published images.
+its manifest, Dockerfile, and tests under `apps/`. Use the names and paths in
+[Brand](docs/brand.md). Keep the catalog URL, app slugs, image names and
+release tag prefixes stable.
 
 See [architecture](docs/architecture.md), [roadmap](docs/roadmap.md),
 [app releases](docs/app-releases.md), and
@@ -15,7 +15,7 @@ Before finishing work, follow the [code review skill](.skills/code-review/SKILL.
 
 `mise install` installs the versions pinned in `mise.toml`.
 
-Run the Elias EMS route tests from the root:
+Run the Elias-ems route tests from the root:
 
 ```sh
 npm --prefix apps/ems ci
@@ -26,7 +26,7 @@ docker build -f apps/ems/Dockerfile .
 Edit shared UI in `libs/ui/`. Both release images use the repository root as
 their Docker build context.
 
-Run the helper checks from `apps/pv-curtail-helper/`:
+Run the PV app checks from `apps/pv-curtailment/`:
 
 ```sh
 npm ci
@@ -35,34 +35,34 @@ npm run typecheck
 npm test
 npm run test:integration
 # From the repository root
-docker build -f apps/pv-curtail-helper/Dockerfile .
+docker build -f apps/pv-curtailment/Dockerfile .
 ```
 
-Use `npm run start:ingress` in the helper directory for a manual test behind
+Use `npm run start:ingress` in the PV app directory for a manual test behind
 the mock Home Assistant ingress proxy.
 
 ## Home Assistant ingress
 
 Home Assistant proxies the app under a per-session prefix. Preserve the
-helper's React Router basename and asset URL handling in
-[server.js](apps/pv-curtail-helper/server.js). Test ingress changes through the
-mock proxy. The EMS server also uses the ingress prefix to build links and
+PV app's React Router basename and asset URL handling in
+[server.js](apps/pv-curtailment/server.js). Test ingress changes through the
+mock proxy. The Elias-ems server also uses the ingress prefix to build links and
 serve client assets. Keep both apps accessible from the Home Assistant panel.
 
 ## CI
 
 [CI](.github/workflows/ci.yml) runs both apps' tests on every pull request. The
-helper also builds on amd64 and aarch64. The
-[Elias EMS image workflow](.github/workflows/ems-image.yml) checks preview
+PV app also builds on amd64 and aarch64. The
+[Elias-ems image workflow](.github/workflows/ems-image.yml) checks preview
 image changes. The preview and
-[PV Curtailment image workflow](.github/workflows/pv-curtail-helper-image.yml)
+[Elias-ems PV curtailment image workflow](.github/workflows/pv-curtail-helper-image.yml)
 publish their respective releases to GHCR before updating the catalog version.
 
 <!-- BEGIN @tanstack/oracles (template 4) -->
 
 ## Oracle tests
 
-Install the Elias EMS dev dependencies and use the Node version from
+Install the Elias-ems dev dependencies and use the Node version from
 `mise.toml`. The forecast oracle uses Node's Temporal API as its reference.
 The gap runner creates a temporary package for the app and shared library
 and prints a report path outside the checkout.

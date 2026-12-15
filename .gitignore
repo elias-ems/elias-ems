@@ -83,5 +83,5 @@ x86/
 node_modules/
 build/
 .react-router/
-/apps/pv-curtail-helper/data/
-/apps/pv-curtail-helper/test/.tmp/
+/apps/pv-curtailment/data/
+/apps/pv-curtailment/test/.tmp/

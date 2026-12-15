@@ -1,4 +1,4 @@
-name: Elias EMS image
+name: Elias-ems image
 
 # Builds and publishes the add-on's container image to GHCR.
 #
@@ -140,8 +140,8 @@ jobs:
             latest
           labels: |
             io.hass.type=addon
-            io.hass.name=Elias EMS
-            io.hass.description=Elias EMS preview
+            io.hass.name=Elias-ems
+            io.hass.description=View energy prices, household usage, solar production and Home Assistant diagnostics.
             io.hass.url=https://github.com/elias-ems/elias-ems
           push: ${{ needs.init.outputs.publish }}
           version: ${{ needs.init.outputs.version }}

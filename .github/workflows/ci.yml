@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ems-preview:
-    name: Elias EMS preview routes
+    name: Elias-ems preview routes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -29,7 +29,7 @@ jobs:
       - run: npm --prefix apps/ems test
 
   pv-curtail-helper:
-    name: PV helper (${{ matrix.runner }})
+    name: Elias-ems PV curtailment (${{ matrix.runner }})
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -37,14 +37,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: apps/pv-curtail-helper
+        working-directory: apps/pv-curtailment
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: mise.toml
           cache: npm
-          cache-dependency-path: apps/pv-curtail-helper/package-lock.json
+          cache-dependency-path: apps/pv-curtailment/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -52,7 +52,7 @@ jobs:
       - run: npm run test:integration
       - name: Build the release image
         working-directory: .
-        run: docker build -f apps/pv-curtail-helper/Dockerfile -t pv-curtail-helper .
+        run: docker build -f apps/pv-curtailment/Dockerfile -t pv-curtail-helper .
       - name: Test the release image through Home Assistant ingress
         run: npx --no-install vitest run --project integration
         env:

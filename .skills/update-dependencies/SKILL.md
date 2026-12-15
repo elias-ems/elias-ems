@@ -1,16 +1,16 @@
 ---
 name: update-dependencies
-description: Update npm dependencies for the PV curtailment helper and verify the result.
+description: Update npm dependencies for Elias-ems PV curtailment and verify the result.
 ---
 
 Use the existing update-dependencies PR if one is open. Start from current
-`main` and keep dependency changes in the helper's manifest and lockfile.
+`main` and keep dependency changes in the PV app's manifest and lockfile.
 
-From `apps/pv-curtail-helper/`, run `npm outdated` and review release notes
+From `apps/pv-curtailment/`, run `npm outdated` and review release notes
 for breaking changes. Keep the React Router packages aligned and keep
-`@types/node` on Node 24, the image runtime major. The Elias EMS app has no
-npm dependencies.
+`@types/node` aligned with the image runtime major in the Dockerfile.
 
 After updating, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`,
-`npm run test:integration`, and `docker build .`. Summarize the dependency
+`npm run test:integration`, then run
+`docker build -f apps/pv-curtailment/Dockerfile .` from the repository root. Summarize the dependency
 changes and checks in the PR and report any checks that could not run.

@@ -111,7 +111,7 @@ export function createPreview(options = {}) {
             )
             .map(({ id, name, kind, status }) => ({
               id,
-              name: kind === "app" ? "PV Curtailment" : name,
+              name: kind === "app" ? "Elias-ems PV curtailment" : name,
               label: kind === "blueprint" ? "Blueprint" : status === "warn" ? "App · Stopped" : "App",
             })),
         },
@@ -156,7 +156,7 @@ export function createPreview(options = {}) {
       }
       if (importing) {
         const backup = parseBackup(form.get("backup"));
-        if (!backup) return { editor, status: 400, message: "Invalid EMS backup." };
+        if (!backup) return { editor, status: 400, message: "Invalid Elias-ems backup." };
         try {
           await settings.update(backup);
           return { status: 303, location: "../settings" };

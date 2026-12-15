@@ -75,7 +75,7 @@ function InstalledServices({ services }) {
   if (!services?.length) return null;
 
   return (
-    <TitledCard title="Installed from Elias EMS">
+    <TitledCard title="Installed from Elias-ems">
       <ul className="doctor-list installed-services">
         {services.map(({ id, name, label }) => (
           <li key={id}>
@@ -99,7 +99,7 @@ export default function Home({ loaderData }) {
 
   return (
     <>
-      <title>Home · Elias EMS</title>
+      <title>Home · Elias-ems</title>
       <h1 className="page-title">Home</h1>
       {refresh.failing && <p role="status">Could not refresh. Showing previous data while we retry.</p>}
       <PriceSelectionProvider>
