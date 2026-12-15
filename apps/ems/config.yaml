@@ -1,8 +1,8 @@
 name: "Elias EMS"
-version: "1.0.0-alpha.113"
-slug: "elias-ems"
+version: "1.0.0-alpha.114"
+slug: "ems"
 description: "Elias EMS preview"
-image: "ghcr.io/elias-ems/elias-ems"
+image: "ghcr.io/elias-ems/ems"
 arch:
   - aarch64
   - amd64
