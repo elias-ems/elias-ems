@@ -14,8 +14,8 @@ During review, exercise the initial, edited, reverted, saving, saved, and failed
 states for any new or materially changed settings form.
 
 See the settings forms in the
-[PV curtailment helper](../../../apps/helper-pv-curtail/app/components/settings/CurtailmentSection.tsx)
-and the [Elias EMS energy prices form](../../../apps/elias-ems/app/routes/settings.jsx).
+[PV curtailment helper](../../../apps/pv-curtail-helper/app/components/settings/CurtailmentSection.tsx)
+and the [Elias EMS energy prices form](../../../apps/ems/app/routes/settings.jsx).
 
 ## HA-DOCTOR-001 · Surface actionable required checks in Settings
 

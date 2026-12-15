@@ -6,7 +6,7 @@ description: Update npm dependencies for the PV curtailment helper and verify th
 Use the existing update-dependencies PR if one is open. Start from current
 `main` and keep dependency changes in the helper's manifest and lockfile.
 
-From `apps/helper-pv-curtail/`, run `npm outdated` and review release notes
+From `apps/pv-curtail-helper/`, run `npm outdated` and review release notes
 for breaking changes. Keep the React Router packages aligned and keep
 `@types/node` on Node 24, the image runtime major. The Elias EMS app has no
 npm dependencies.

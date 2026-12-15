@@ -6,7 +6,7 @@ Supervisor uses both to identify installations.
 
 ## Elias EMS preview
 
-Keep existing `v<version>` tags and the `ghcr.io/elias-ems/elias-ems` image.
+Use `ems-v<version>` tags and the `ghcr.io/elias-ems/ems` image.
 A release builds the preview on amd64 and aarch64. The workflow updates the
 catalog version only after publishing the multi-architecture manifest.
 Leave the manifest version alone in feature commits.
@@ -14,17 +14,17 @@ Leave the manifest version alone in feature commits.
 For example, after checking CI for the exact release commit:
 
 ```bash
-git log --format='- %s' v1.0.0-alpha.67..HEAD -- apps/elias-ems libs/ui libs/energy-prices libs/home-assistant libs/app-runtime
-gh release create v1.0.0-alpha.68 --target "$(git rev-parse HEAD)" \
-  --title "Elias ems 1.0.0-alpha.68" --notes-file /path/to/notes.md --prerelease
+git log --format='- %s' v1.0.0-alpha.112..HEAD -- apps/ems libs/ui libs/energy-prices libs/home-assistant libs/app-runtime
+gh release create ems-v1.0.0-alpha.114 --target "$(git rev-parse HEAD)" \
+  --title "Elias EMS 1.0.0-alpha.114" --notes-file /path/to/notes.md --prerelease
 ```
 
 ## PV helper
 
 CI builds the helper release image on amd64 and aarch64 and runs its ingress
-integration suite against each image. Keep the existing
-`helper-pv-curtail-v<version>` tags. A helper release publishes its own image to
-`ghcr.io/elias-ems/helper-pv-curtail`. The workflow pulls the published tag for
+integration suite against each image. Use
+`pv-curtail-helper-v<version>` tags. A helper release publishes its own image to
+`ghcr.io/elias-ems/pv-curtail-helper`. The workflow pulls the published tag for
 both platforms before updating the helper's `image` and `version` on main.
 Helper tags skip the Elias EMS preview image workflow.
 
@@ -32,20 +32,25 @@ Leave the catalog manifest alone in feature commits. After checking CI for the
 exact release commit, create the release from that commit:
 
 ```bash
-git log --format='- %s' helper-pv-curtail-v0.1.30..HEAD -- apps/helper-pv-curtail libs/ui libs/energy-prices libs/home-assistant libs/app-runtime
-gh release create helper-pv-curtail-v0.1.31 --target "$(git rev-parse HEAD)" \
-  --title "PV Curtailment 0.1.31" --notes-file /path/to/notes.md --latest=false
+git log --format='- %s' helper-pv-curtail-v0.1.52..HEAD -- apps/pv-curtail-helper libs/ui libs/energy-prices libs/home-assistant libs/app-runtime
+gh release create pv-curtail-helper-v0.1.53 --target "$(git rev-parse HEAD)" \
+  --title "PV Curtailment 0.1.53" --notes-file /path/to/notes.md --latest=false
 ```
 
-Before the first public release, confirm a source-to-image update in a disposable
-Home Assistant instance with an existing 0.1.30 installation and settings.
-Use a test catalog and a prebuilt candidate image in a registry reachable from
-that instance. Confirm the app upgrades in place and retains its persisted
-settings and ingress panel. The catalog continues serving pinned 0.1.30 source
-through the helper's `Dockerfile` until the first prebuilt release succeeds.
+## Alpha migration
+
+Release the backup feature under the old EMS slug before merging the rename.
+Export both apps from Settings and keep the JSON files private. The manifests
+retain the old slugs and images until each release job verifies both platforms.
+Publish the helper first so EMS can discover it under its new slug.
+
+Install each replacement as a new app. Stop the old helper before starting
+the replacement to avoid duplicate control. Import each file into its matching
+app, verify sensor readings, automations and inverter limits, then enable
+curtailment. Keep the old apps stopped until verification is complete.
 
 If GHCR creates the package as private on first publication, make the
-`helper-pv-curtail` package public and rerun the failed catalog job. The
+package public and rerun the failed catalog job. The
 workflow leaves the catalog unchanged until both anonymous pulls succeed.
 
 ## Release notes
