@@ -5,5 +5,6 @@ export default [
   route("health", "routes/health.jsx"),
   route("settings", "routes/settings.jsx"),
   route("api/energy-forecast", "routes/energy-forecast.js"),
+  route("api/home", "routes/home-data.js"),
   route("api/doctor", "routes/doctor.js"),
 ];

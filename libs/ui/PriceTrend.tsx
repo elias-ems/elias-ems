@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { useHref, useRevalidator } from "react-router";
+import { useHref } from "react-router";
 import { dayNavigation } from "../energy-prices/forecast-window.mjs";
 import { dayLabel } from "./chartDates";
 import { useChartCalendar } from "./useChartCalendar";
@@ -107,8 +107,7 @@ export function PriceTrend({
   }, []);
   const now = Math.max(live.now, clock);
   const { start, end, date } = trend.mobile;
-  const { revalidate } = useRevalidator();
-  const { today, locale } = useChartCalendar(live.today, live.timeZone, revalidate);
+  const { today, locale } = useChartCalendar(live.today, live.timeZone);
   const title = dayLabel(date, today, locale);
   const navigation = dayNavigation(date, today, trend.lastDay);
   const x = timeScale(start, end);

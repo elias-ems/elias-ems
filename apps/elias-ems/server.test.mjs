@@ -71,6 +71,16 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
     }
   }
 
+  const refresh = await fetch(new URL("api/home", home));
+  assert.equal(refresh.status, 200);
+  assert.equal(refresh.headers.get("cache-control"), "no-store");
+  const snapshot = await refresh.json();
+  assert.ok(Array.isArray(snapshot.health.doctorReport.checks));
+  assert.equal(typeof snapshot.health.setupComplete, "boolean");
+  assert.equal(snapshot.trend.today, snapshot.forecast.today);
+  assert.ok(snapshot.forecast.mobile);
+  assert.ok(!JSON.stringify(snapshot).includes("formToken"));
+
   const stylesheetUrl = new URL(stylesheetHref, home);
   const stylesheet = await (await fetch(stylesheetUrl)).text();
   const fonts = [...stylesheet.matchAll(/url\(["']?([^)"']+\.woff2)["']?\)/g)];

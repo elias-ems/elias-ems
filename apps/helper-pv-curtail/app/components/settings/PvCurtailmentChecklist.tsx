@@ -1,6 +1,6 @@
+import { usePolledJson } from "@ui/json-fetch";
 import { formatMoney, formatWatts } from "../../lib/formatters";
 import type { HomeStatus } from "../../lib/home-status";
-import { usePolledJson } from "../../lib/json-fetch";
 import type { HomePriceForecast } from "../../lib/price-forecast";
 import {
   isCurtailable,

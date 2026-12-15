@@ -1,5 +1,6 @@
 import { HomeSkeleton } from "@ui/HomeCharts";
 import { isIngressDocument } from "@ui/ingress";
+import { usePolledJson } from "@ui/json-fetch";
 import TitledCard from "@ui/TitledCard";
 import { Suspense } from "react";
 import { Await } from "react-router";
@@ -9,7 +10,6 @@ import HomeDeviceStatus from "../components/HomeDeviceStatus";
 import HomeForecast from "../components/HomeForecast";
 import type { HomeStatus } from "../lib/home-status";
 import { readHomeStatus } from "../lib/home-status.server";
-import { usePolledJson } from "../lib/json-fetch";
 import { readHomePriceForecast } from "../lib/price-source.server";
 import { hasConfirmedEvccFeedIn } from "../lib/prices.server";
 import { pvDoctorChecks } from "../lib/pv-onboarding";

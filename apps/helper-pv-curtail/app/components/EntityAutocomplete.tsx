@@ -1,10 +1,10 @@
+import { useFetchedJson } from "@ui/json-fetch";
 import { type KeyboardEvent, useEffect, useId, useState } from "react";
 import {
   DEFAULT_OFFERABLE_DOMAIN,
   type EntitiesData,
   type OfferableDomain,
 } from "../lib/entities";
-import { useFetchedJson } from "../lib/json-fetch";
 import {
   errorStyle,
   fieldStyle,
@@ -91,7 +91,7 @@ export default function EntityAutocomplete({
 
   // Not `useFetcher`: a request that fails while somebody is typing is a route
   // error, and a route error would replace the settings page — and everything
-  // typed into it — with an error page. See `lib/json-fetch.ts`.
+  // typed into it — with an error page. See `@ui/json-fetch`.
   const { data, failing } = useFetchedJson<EntitiesData>(
     `/api/entities?${new URLSearchParams({ q: debounced, domain })}`,
     { enabled: open },

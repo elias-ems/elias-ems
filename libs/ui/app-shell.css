@@ -73,3 +73,13 @@
     width: clamp(5rem, 26vw, 8rem);
   }
 }
+
+.diagnostic-action {
+  font: inherit;
+  color: inherit;
+  background: var(--color-card);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  padding: 0.6rem 1rem;
+  margin-block: 0.5rem;
+}

@@ -31,7 +31,7 @@ type Options = {
   enabled?: boolean;
   /** Repeat this often. Omitted means one request per URL, no repeats. */
   intervalMs?: number;
-  /** The same while the page reports itself hidden. Defaults to `intervalMs`. */
+  /** The same while the page reports itself hidden. Zero pauses polling. */
   hiddenIntervalMs?: number;
   /** Whether to request as soon as it is enabled, rather than after one interval. */
   leading?: boolean;
@@ -83,6 +83,7 @@ function useJson<T>(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let inFlight = false;
+    let failures = 0;
 
     /**
      * The next round is scheduled once the previous has come back, rather than
@@ -93,35 +94,37 @@ function useJson<T>(
     const schedule = () => {
       clearTimeout(timer);
       if (stopped || intervalMs === undefined) return;
-      // Slower rather than stopped while hidden: the add-on panel usually sits
-      // in a background tab and there is no point polling for nobody, but
-      // "hidden" is not something to trust absolutely — a document embedded in
-      // an iframe reports it for reasons that have nothing to do with whether
-      // a person is looking at the page.
-      timer = setTimeout(
-        run,
-        document.visibilityState === "visible"
-          ? intervalMs
-          : (hiddenIntervalMs ?? intervalMs),
-      );
+      const interval = document.hidden
+        ? (hiddenIntervalMs ?? intervalMs)
+        : intervalMs;
+      if (!interval) return;
+      const delay =
+        failures && !document.hidden
+          ? Math.min(interval, 2000 * 2 ** Math.min(failures - 1, 5))
+          : interval;
+      timer = setTimeout(run, delay);
     };
 
     const run = async () => {
       if (stopped || inFlight) return;
+      if (document.hidden && hiddenIntervalMs === 0) return;
       inFlight = true;
+      const timeout = new AbortController();
+      const deadline = setTimeout(
+        () => timeout.abort(new DOMException("Timed out", "TimeoutError")),
+        30_000,
+      );
       try {
         const response = await fetch(href, {
           headers: { Accept: "application/json" },
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal, timeout.signal]),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = (await response.json()) as T;
+        failures = 0;
         if (!stopped) setState({ data, failing: false, href });
       } catch {
-        // Every failure is the same failure here: this round produced nothing.
-        // Keeping the last payload and trying again is the entire point of the
-        // hook, so there is nothing to rethrow to and nothing to log every two
-        // seconds about.
+        failures++;
         if (!stopped)
           setState((previous) => ({
             data: previous.href === href ? previous.data : null,
@@ -129,6 +132,7 @@ function useJson<T>(
             href,
           }));
       } finally {
+        clearTimeout(deadline);
         inFlight = false;
         schedule();
       }
@@ -142,12 +146,14 @@ function useJson<T>(
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") void run();
     };
+    if (intervalMs) window.addEventListener("online", onVisibilityChange);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       stopped = true;
       clearTimeout(timer);
       controller.abort();
+      window.removeEventListener("online", onVisibilityChange);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [href, enabled, intervalMs, hiddenIntervalMs, leading]);

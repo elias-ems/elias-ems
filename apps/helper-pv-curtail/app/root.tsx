@@ -1,3 +1,4 @@
+import { CopyDiagnostics, useDiagnostics } from "@ui/Diagnostics";
 import type { ReactNode } from "react";
 import { isRouteErrorResponse, Meta, Outlet } from "react-router";
 import "./app.css";
@@ -18,6 +19,7 @@ import { hintStyle } from "./components/form";
  * top bar and, worse, no `Scripts` — an app that has stopped being an app.
  */
 export function Layout({ children }: { children: ReactNode }) {
+  useDiagnostics("helper-pv-curtail");
   return (
     <AppDocument
       icon={brandIcon}
@@ -96,6 +98,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       >
         Try again
       </button>
+      <CopyDiagnostics error={error} />
 
       {/* The message, but not the stack: minified frames from a production
           bundle tell a reader nothing, and this is what a bug report needs. */}
