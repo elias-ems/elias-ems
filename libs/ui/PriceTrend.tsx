@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react";
 import { useHref } from "react-router";
 import { dayNavigation } from "../energy-prices/forecast-window.mjs";
 import { dayLabel } from "./chartDates";
@@ -28,6 +28,27 @@ function amount(rate?: PriceInterval) {
     : "Unavailable";
 }
 
+function useSelectionState() {
+  const [requested, setTarget] = useState("./");
+  const [loaded, setLoaded] = useState<{ href: string; trend: Trend }>();
+  const [selected, select] = useState<Tariff>();
+  return { requested, setTarget, loaded, setLoaded, selected, select };
+}
+
+const PriceSelection = createContext<ReturnType<typeof useSelectionState> | null>(null);
+
+// Keep the user's choice across the ingress skeleton, cache and live chart.
+export function PriceSelectionProvider({ children }: { children: ReactNode }) {
+  const selection = useSelectionState();
+  return <PriceSelection.Provider value={selection}>{children}</PriceSelection.Provider>;
+}
+
+export function usePriceSelection() {
+  const selection = useContext(PriceSelection);
+  if (!selection) throw new Error("Missing PriceSelectionProvider");
+  return selection;
+}
+
 export function PricesUnavailable() {
   return <div className="card">Current prices are unavailable.</div>;
 }
@@ -43,13 +64,17 @@ export function PriceTrend({
 }) {
   const url = useHref(endpoint);
   const cache = chartCache<Trend>(url, "prices");
-  const [target, setTarget] = useState("./");
-  const [loaded, setLoaded] = useState<{ href: string; trend: Trend }>();
+  const { requested, setTarget, loaded, setLoaded, selected, select } = usePriceSelection();
+  const target = requested === "tomorrow" ? live.mobile.next ?? "./" : requested;
+  useEffect(() => {
+    if (requested === "tomorrow") setTarget(target);
+  }, [requested, target, setTarget]);
   const [failedAt, setFailedAt] = useState<number>();
   const day = loaded?.trend;
   const trend = day ?? live;
   const current = loaded?.href ?? "./";
   const loading = target !== current;
+  const targetDay = new URLSearchParams(target).get("forecast");
 
   function changeDay(href: string) {
     setFailedAt(undefined);
@@ -67,8 +92,7 @@ export function PriceTrend({
     const controller = new AbortController();
     async function load() {
       try {
-        const date = new URLSearchParams(target).get("forecast");
-        const response = await fetch(`${url}?prices=${date}`, {
+        const response = await fetch(`${url}?prices=${targetDay}`, {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error();
@@ -92,7 +116,6 @@ export function PriceTrend({
     return () => controller.abort();
   }, [target, url, live.now, failedAt]);
 
-  const [selected, select] = useState<Tariff>();
   const [clock, setClock] = useState(live.now);
   const gradient = useId();
   useEffect(() => {
@@ -106,7 +129,8 @@ export function PriceTrend({
     return () => clearTimeout(timer);
   }, []);
   const now = Math.max(live.now, clock);
-  const { start, end, date } = trend.mobile;
+  const { start, end } = trend.mobile;
+  const date = targetDay ? Date.parse(targetDay) : live.mobile.date;
   const { today, locale } = useChartCalendar(live.today, live.timeZone);
   const title = dayLabel(date, today, locale);
   const navigation = dayNavigation(date, today, trend.lastDay);
@@ -233,12 +257,12 @@ export function PriceTrend({
       </div>
       <div className="trend-navigation">
         <span role="status">
-          {loading ? "Loading prices…" : title}
+          {title}{loading && " · Loading…"}
         </span>
         {!loading && paths.dotted && <span className="trend-key">Forecast</span>}
         <ForecastNavigation
           label="Price trend"
-          window={loading ? {} : navigation}
+          window={navigation}
           onDayChange={changeDay}
         />
       </div>

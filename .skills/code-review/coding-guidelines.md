@@ -14,3 +14,7 @@
 - [ ] Home Assistant hides the iframe until the document finishes loading.
       For slow ingress loads, follow the pattern in `libs/ui/ingress.ts` to
       send the initial HTML promptly and fetch live data after hydration.
+
+## Charts
+
+- [ ] For chart changes, follow the [chart checklist](charts.md).
