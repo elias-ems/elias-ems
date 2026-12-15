@@ -1,6 +1,7 @@
 import { HomeSkeleton } from "@ui/HomeCharts";
 import { isIngressDocument } from "@ui/ingress";
 import { usePolledJson } from "@ui/json-fetch";
+import { PriceSelectionProvider } from "@ui/PriceTrend";
 import TitledCard from "@ui/TitledCard";
 import { Suspense } from "react";
 import { Await } from "react-router";
@@ -46,11 +47,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <main className="page" style={{ display: "grid", gap: "1rem" }}>
       <h1 style={pageTitleStyle}>Home</h1>
-      {loaderData ? (
-        <HomeContent loaderData={loaderData} />
-      ) : (
-        <HomeSkeleton endpoint="/api/price-forecast" variant="tariff" />
-      )}
+      <PriceSelectionProvider>
+        {loaderData ? (
+          <HomeContent loaderData={loaderData} />
+        ) : (
+          <HomeSkeleton endpoint="/api/price-forecast" variant="tariff" />
+        )}
+      </PriceSelectionProvider>
     </main>
   );
 }

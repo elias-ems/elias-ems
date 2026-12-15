@@ -14,7 +14,8 @@ import HomeOverview from "./HomeOverview";
 import { CardError } from "./CardError";
 import { ForecastSkeleton } from "./ForecastSkeleton";
 import { ChartSvg } from "./PricePlot";
-import { PricesUnavailable, PriceTrend, TrendSkeleton } from "./PriceTrend";
+import { ForecastNavigation } from "./ForecastNavigation";
+import { PricesUnavailable, PriceTrend, TrendSkeleton, usePriceSelection } from "./PriceTrend";
 import TitledCard from "./TitledCard";
 
 type TrendProps = ComponentProps<typeof PriceTrend>;
@@ -40,6 +41,7 @@ function ChartPreview<T extends ChartDay>({
     setCached(chartCache<T>(url, chart).read(day));
   }, [url, chart, day]);
   if (!cached) return fallback;
+  if (chart === "prices") return children(cached);
   return (
     <div inert aria-busy="true">
       {children(cached)}
@@ -66,13 +68,22 @@ function FreshChart<T extends ChartDay>({
 }
 
 function LoadingPrices() {
+  const { requested, setTarget } = usePriceSelection();
+  const today = requested === "./";
   return (
     <div className="price-trend" role="status">
       <div className="trend-rates" aria-hidden="true">
         <span className="trend-rate-placeholder" />
         <span className="trend-rate-placeholder" />
       </div>
-      <div className="trend-navigation">Loading prices…</div>
+      <div className="trend-navigation">
+        <span>{today ? "Today" : "Tomorrow"} · Loading…</span>
+        <ForecastNavigation
+          label="Price trend"
+          window={today ? { next: "tomorrow" } : { previous: "./" }}
+          onDayChange={setTarget}
+        />
+      </div>
       <TrendSkeleton />
     </div>
   );

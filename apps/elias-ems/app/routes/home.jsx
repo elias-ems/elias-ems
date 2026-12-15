@@ -1,3 +1,4 @@
+import { PriceSelectionProvider } from "@ui/PriceTrend";
 import { usePolledJson } from "@ui/json-fetch";
 import { isIngressDocument } from "@ui/ingress";
 import HomeOverview, { CheckCount } from "@ui/HomeOverview";
@@ -84,7 +85,9 @@ export default function Home({ loaderData }) {
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
       {refresh.failing && <p role="status">Could not refresh. Showing previous data while we retry.</p>}
-      {data ? <HomeContent {...data} /> : <HomeSkeleton endpoint="/api/energy-forecast" variant="market" />}
+      <PriceSelectionProvider>
+        {data ? <HomeContent {...data} /> : <HomeSkeleton endpoint="/api/energy-forecast" variant="market" />}
+      </PriceSelectionProvider>
       <HomeEnergy title="Energy" className="energy-prices" forecast={data?.forecast ?? null}>
         {(data) => <EnergyPrices forecast={data} />}
       </HomeEnergy>
