@@ -1,5 +1,8 @@
+import { CardError } from "@ui/CardError";
+import { isIngressDocument, useIngressData } from "@ui/ingress";
 import TitledCard from "@ui/TitledCard";
-import { data } from "react-router";
+import { Suspense } from "react";
+import { Await, data } from "react-router";
 import DiagnosticsBox from "../components/DiagnosticsBox";
 import { errorStyle, pageTitleStyle } from "../components/form";
 import EnergyPriceDoctor from "../components/settings/EnergyPriceDoctor";
@@ -14,13 +17,15 @@ import { pvDoctorChecks } from "../lib/pv-onboarding";
 import { readSettings } from "../lib/settings-backup.server";
 import type { Route } from "./+types/health";
 
-export async function loader() {
-  const [settings, status, prices, discovery] = await Promise.all([
-    readSettings(),
-    readHomeStatus(),
-    readHomePriceForecast(),
-    discoverHaPriceSensors(),
-  ]);
+export async function loader({ request }: Route.LoaderArgs) {
+  const settings = await readSettings();
+  const live = isIngressDocument(request)
+    ? null
+    : Promise.all([
+        readHomeStatus(),
+        readHomePriceForecast(),
+        discoverHaPriceSensors(),
+      ]);
   return {
     entries: readDiagnostics(),
     arrays: settings.pvEntities,
@@ -30,10 +35,8 @@ export async function loader() {
       settings,
       Boolean(settings.curtailment.setupComplete),
     ),
-    status,
-    prices,
+    live,
     priceConfig: settings.prices,
-    discovery,
   };
 }
 
@@ -63,23 +66,44 @@ export default function Health({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
+  useIngressData(!loaderData.live);
+  const loading = <p role="status">Checking prices and live readings…</p>;
   return (
     <main className="page">
       <h1 style={pageTitleStyle}>Health</h1>
       <TitledCard title="Doctor">
         <PvDoctorChecks checks={loaderData.checks} />
-        <EnergyPriceDoctor
-          config={loaderData.priceConfig}
-          discovery={loaderData.discovery}
-          forecast={loaderData.prices}
-        />
-        <PvCurtailmentChecklist
-          arrays={loaderData.arrays}
-          gridEntityId={loaderData.gridEntityId}
-          enabled={loaderData.enabled}
-          initialStatus={loaderData.status}
-          initialPrices={loaderData.prices}
-        />
+        {loaderData.live ? (
+          <Suspense fallback={loading}>
+            <Await
+              resolve={loaderData.live}
+              errorElement={
+                <CardError>
+                  Could not check live data. Reload to retry.
+                </CardError>
+              }
+            >
+              {([status, prices, discovery]) => (
+                <>
+                  <EnergyPriceDoctor
+                    config={loaderData.priceConfig}
+                    discovery={discovery}
+                    forecast={prices}
+                  />
+                  <PvCurtailmentChecklist
+                    arrays={loaderData.arrays}
+                    gridEntityId={loaderData.gridEntityId}
+                    enabled={loaderData.enabled}
+                    initialStatus={status}
+                    initialPrices={prices}
+                  />
+                </>
+              )}
+            </Await>
+          </Suspense>
+        ) : (
+          loading
+        )}
         {actionData?.error && (
           <p role="alert" style={errorStyle}>
             {actionData.error}

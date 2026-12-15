@@ -464,6 +464,12 @@ test("Ingress HTML finishes before discovery and Home can still stream prices", 
   assert.match(shell, /class="price-chart-skeleton"/);
   assert.doesNotMatch(shell, /data-price-views/);
 
+  const health = await fetch(new URL("health", proxy.baseUrl), {
+    headers: { Accept: "text/html" },
+    signal: AbortSignal.timeout(4000),
+  });
+  assert.match(await health.text(), /Checking dependencies…/);
+
   const response = await fetch(proxy.baseUrl, {
     headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" },
     signal: AbortSignal.timeout(4000),
