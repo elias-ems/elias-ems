@@ -21,7 +21,7 @@ export default function Health({ loaderData }) {
   );
   return (
     <>
-      <title>Health · Elias EMS</title>
+      <title>Health · Elias-ems</title>
       <h1 className="page-title">Health</h1>
       {loaderData ? (
         <Suspense fallback={loading}>

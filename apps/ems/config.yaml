@@ -1,7 +1,7 @@
-name: "Elias EMS"
+name: "Elias-ems"
 version: "1.0.0-alpha.114"
 slug: "ems"
-description: "Elias EMS preview"
+description: "View energy prices, household usage, solar production and Home Assistant diagnostics."
 image: "ghcr.io/elias-ems/ems"
 arch:
   - aarch64

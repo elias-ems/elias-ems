@@ -20,7 +20,7 @@ export function AppHeader({
       <img
         className="app-header-logo"
         src={logo}
-        alt="Elias EMS"
+        alt="Elias-ems"
         width={128}
         height={32}
       />

@@ -1,4 +1,4 @@
-name: Elias EMS PV Curtailment Helper image
+name: Elias-ems PV curtailment image
 
 on:
   release:
@@ -14,20 +14,20 @@ env:
 jobs:
   init:
     if: startsWith(github.event.release.tag_name, 'pv-curtail-helper-v')
-    name: Resolve helper version and architectures
+    name: Resolve PV app version and architectures
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Resolve helper version
+      - name: Resolve PV app version
         id: version
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           version="${RELEASE_TAG#pv-curtail-helper-v}"
           if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::'${RELEASE_TAG}' is not a valid PV helper release tag"
+            echo "::error::'${RELEASE_TAG}' is not a valid Elias-ems PV curtailment release tag"
             exit 1
           fi
           image="${REGISTRY_PREFIX}/${IMAGE_NAME}:${version}"
@@ -46,7 +46,7 @@ jobs:
           registry-prefix: ${{ env.REGISTRY_PREFIX }}
 
   build:
-    name: Publish helper image (${{ matrix.arch }})
+    name: Publish PV app image (${{ matrix.arch }})
     needs: init
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -65,27 +65,27 @@ jobs:
       - name: Include release version in browser diagnostics
         env:
           VERSION: ${{ needs.init.outputs.version }}
-        run: echo "VITE_APP_VERSION=$VERSION" > apps/pv-curtail-helper/.env.production.local
+        run: echo "VITE_APP_VERSION=$VERSION" > apps/pv-curtailment/.env.production.local
 
-      - name: Build and push helper image
+      - name: Build and push PV app image
         uses: home-assistant/builder/actions/build-image@2026.06.0
         with:
           arch: ${{ matrix.arch }}
           context: .
-          file: apps/pv-curtail-helper/Dockerfile
+          file: apps/pv-curtailment/Dockerfile
           image: ${{ matrix.image }}
           image-tags: ${{ needs.init.outputs.version }}
           labels: |
             io.hass.type=addon
-            io.hass.name=Elias EMS PV Curtailment Helper
-            io.hass.description=PV curtailment helper
+            io.hass.name=Elias-ems PV curtailment
+            io.hass.description=Adjust solar generation limits based on grid export prices.
             io.hass.url=https://github.com/elias-ems/elias-ems
           push: true
           version: ${{ needs.init.outputs.version }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
 
   manifest:
-    name: Publish helper multi-architecture manifest
+    name: Publish PV app multi-architecture manifest
     needs: [init, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -102,7 +102,7 @@ jobs:
           image-tags: ${{ needs.init.outputs.version }}
 
   catalog:
-    name: Verify the helper image and update the catalog
+    name: Verify the PV app image and update the catalog
     needs: [init, manifest]
     concurrency:
       group: helper-image-catalog
@@ -129,7 +129,7 @@ jobs:
 
       - name: Advertise the verified image
         run: |
-          config=apps/pv-curtail-helper/config.yaml
+          config=apps/pv-curtailment/config.yaml
           current=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$config")
           ruby -rrubygems -e 'abort "Catalog already has a newer version" if Gem::Version.new(ARGV[0]) > Gem::Version.new(ARGV[1])' "$current" "$VERSION"
           sed -i "s|^version: .*|version: \"${VERSION}\"|" "$config"
@@ -147,5 +147,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "$config"
-          git commit -m "chore(release): PV Curtailment ${VERSION} [skip ci]"
+          git commit -m "chore(release): Elias-ems PV curtailment ${VERSION} [skip ci]"
           git push origin main

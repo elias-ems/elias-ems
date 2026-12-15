@@ -25,7 +25,7 @@ export function Layout({ children }: { children: ReactNode }) {
       icon={brandIcon}
       head={
         <>
-          <title>Elias EMS PV Curtailment Helper</title>
+          <title>Elias-ems PV curtailment</title>
           <Meta />
         </>
       }

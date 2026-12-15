@@ -14,12 +14,12 @@ During review, exercise the initial, edited, reverted, saving, saved, and failed
 states for any new or materially changed settings form.
 
 See the settings forms in the
-[PV curtailment helper](../../../apps/pv-curtail-helper/app/components/settings/CurtailmentSection.tsx)
-and the [Elias EMS energy prices form](../../../apps/ems/app/routes/settings.jsx).
+[Elias-ems PV curtailment](../../../apps/pv-curtailment/app/components/settings/CurtailmentSection.tsx)
+and the [Elias-ems energy prices form](../../../apps/ems/app/routes/settings.jsx).
 
 ## HA-DOCTOR-001 · Surface actionable required checks in Settings
 
-Applies to the Doctor card in Elias EMS and the PV curtailment helper.
+Applies to the Doctor card in Elias-ems and Elias-ems PV curtailment.
 
 - Show Doctor at the top of Settings only while at least one required check is
   unresolved and the user can take a concrete step to move it forward now.
@@ -31,7 +31,7 @@ Applies to the Doctor card in Elias EMS and the PV curtailment helper.
 
 ## HA-ONBOARDING-001 · Guide initial setup from Home
 
-Applies to first-time setup in Elias EMS and the PV curtailment helper.
+Applies to first-time setup in Elias-ems and Elias-ems PV curtailment.
 
 - Show a **Finish setup** card on Home while required initial setup is
   incomplete. A brief first-visit greeting can be part of the card.

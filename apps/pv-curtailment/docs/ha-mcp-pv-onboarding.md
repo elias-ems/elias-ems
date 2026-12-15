@@ -1,6 +1,6 @@
-# Set up PV curtailment with HA-MCP
+# Set up Elias-ems PV curtailment with HA-MCP
 
-**Prerequisite** — [Community HA-MCP](https://homeassistant-ai.github.io/ha-mcp/tools/) is already connected to the Home Assistant installation running Elias EMS PV Curtailment Helper.
+**Prerequisite** — [Community HA-MCP](https://homeassistant-ai.github.io/ha-mcp/tools/) is already connected to the Home Assistant installation running Elias-ems PV curtailment.
 
 If the app is new to your Home Assistant installation, use the [installation steps](../README.md#install) to add the repository, install the app, and start it.
 
@@ -33,7 +33,7 @@ ha_manage_app    {"slug":"SLUG","path":"/api/v1/onboarding/pv-curtailment/apply"
 ha_manage_app    {"slug":"SLUG","path":"/api/v1/onboarding/pv-curtailment","method":"GET"}
 ```
 
-The final read confirms the saved array and its event name. If Apply returns HTTP 409 after a Settings change, read the latest revision and review a fresh preview. Apply saves the array in Elias EMS PV Curtailment Helper. Create the Home Assistant automation in the next step.
+The final read confirms the saved array and its event name. If Apply returns HTTP 409 after a Settings change, read the latest revision and review a fresh preview. Apply saves the array in Elias-ems PV curtailment. Create the Home Assistant automation in the next step.
 
 ## Connect the automation
 
@@ -74,13 +74,13 @@ The event's `limit_percent` is the requested limit. `released: true` means the a
    ```
 
 3. Remove `initial_state: false` from the finished automation, save it, and confirm it's enabled. Home Assistant will then restore its enabled state after restart. [Home Assistant automation initial state](https://www.home-assistant.io/docs/automation/yaml/#automation-initial-state)
-4. In **Elias EMS PV Curtailment Helper → Settings**, enable curtailment on the array and save it. Return to **Home**, review the live readings and confirm the inverter checks in **Set up PV curtailment**, then select **Enable PV curtailment**. The card disappears when setup is complete. When prices meet your strategy's conditions, check **Health** for the app's decision and event delivery, then confirm the corresponding Home Assistant trace and inverter limit.
+4. In **Elias-ems PV curtailment → Settings**, enable curtailment on the array and save it. Return to **Home**, review the live readings and confirm the inverter checks in **Set up PV curtailment**, then select **Enable PV curtailment**. The card disappears when setup is complete. When prices meet your strategy's conditions, check **Health** for the app's decision and event delivery, then confirm the corresponding Home Assistant trace and inverter limit.
 
 ## Verify the API on a test installation
 
 Use a disposable Home Assistant OS instance with a mock PV power sensor and a mock 0–100% number entity such as `number.mock_inverter_limit`. Keep curtailment disabled. In Home Assistant's event listener, subscribe to `*` before running the calls above with your mock entity IDs. Check for zero `elias_ems_pv_curtail_*_pv_limit` events and zero `call_service` events targeting the mock inverter. Repeat the settings read between preview and apply to verify the revision and values stay the same. After apply, verify the array was saved with `curtailable: false`.
 
-Use the returned array ID and the latest revision to test a partial update. After preview, save a distinct grid power entity in **Elias EMS PV Curtailment Helper → Settings**, then apply the old request:
+Use the returned array ID and the latest revision to test a partial update. After preview, save a distinct grid power entity in **Elias-ems PV curtailment → Settings**, then apply the old request:
 
 ```text
 ha_manage_app    {"slug":"SLUG","path":"/api/v1/onboarding/pv-curtailment/preview","method":"POST","body":{"arrayId":"ID","revision":"NEW_REV","limitEntityId":"number.mock_inverter_limit","fields":{"ratedPowerW":4200}}}
@@ -88,7 +88,7 @@ ha_manage_app    {"slug":"SLUG","path":"/api/v1/onboarding/pv-curtailment/apply"
 ha_manage_app    {"slug":"SLUG","path":"/api/v1/settings","method":"GET"}
 ```
 
-Expect HTTP 409 from apply, the new grid sensor, and the original 4000 W rating. Preview again after any Settings change or app restart. For local verification, run `npm run test:integration` from `apps/pv-curtail-helper/`. The onboarding test checks the mock Home Assistant event log for zero commands.
+Expect HTTP 409 from apply, the new grid sensor, and the original 4000 W rating. Preview again after any Settings change or app restart. For local verification, run `npm run test:integration` from `apps/pv-curtailment/`. The onboarding test checks the mock Home Assistant event log for zero commands.
 
 ## Move a settings backup between installations
 

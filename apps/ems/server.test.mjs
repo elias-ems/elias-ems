@@ -53,7 +53,7 @@ test("the preview and its assets work under a Supervisor ingress prefix", async 
       assert.match(html, /<h2 id="doctor-heading">Doctor<\/h2>/);
       assert.match(html, /evcc/);
       assert.match(html, /EpexPredictor/);
-      assert.match(html, /Elias EMS PV Curtailment Helper/);
+      assert.match(html, /Elias-ems PV curtailment/);
     }
 
     if (path !== "health") assert.doesNotMatch(html, /doctor-heading|Finish setup/);
@@ -133,7 +133,7 @@ test("checkDependencies reports unavailable outside Home Assistant", async () =>
   }
 });
 
-test("checkDependencies detects installed evcc, EpexPredictor, and PV helper", async (t) => {
+test("checkDependencies detects installed evcc, EpexPredictor, and Elias-ems PV curtailment", async (t) => {
   const supervisorUrl = await startMockSupervisor((request, response) => {
     assert.equal(request.headers.authorization, "Bearer test-token");
     response.writeHead(200, { "Content-Type": "application/json" });
@@ -359,7 +359,7 @@ test("Doctor distinguishes a missing optional blueprint from an unavailable look
   }
 });
 
-test("Home shows only installed Elias EMS services below Health", async (t) => {
+test("Home shows only installed Elias-ems services below Health", async (t) => {
   const checks = [
     { id: "evcc", name: "evcc", kind: "app", status: "ok" },
     { id: "pv-curtail-helper", kind: "app", status: "warn" },
@@ -370,13 +370,13 @@ test("Home shows only installed Elias EMS services below Health", async (t) => {
     checkDependencies: async () => ({ supervisorAvailable: true, checks }),
   }), t);
   const html = await (await fetch(base)).text();
-  const card = html.split(">Installed from Elias EMS</h2>")[1]?.split("</section>")[0];
+  const card = html.split(">Installed from Elias-ems</h2>")[1]?.split("</section>")[0];
   assert.ok(card);
   const snapshot = await (await fetch(new URL("api/home", base))).json();
   assert.equal(snapshot.health.doctorReport.checks.length, 2);
   assert.deepEqual(snapshot.health.doctorReport.installedServices.map(({ id }) => id),
     ["pv-curtail-helper", "evcc-charging-stalled"]);
-  assert.match(card, /PV Curtailment.*App · Stopped/s);
+  assert.match(card, /Elias-ems PV curtailment.*App · Stopped/s);
   assert.match(card, /EVCC charging stalled.*Blueprint/s);
   assert.doesNotMatch(card, />evcc<|EVCC afternoon fallback/);
 });
@@ -411,7 +411,7 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
         },
         {
           id: "pv-curtail-helper",
-          name: "Elias EMS PV Curtailment Helper",
+          name: "Elias-ems PV curtailment",
           kind: "app",
           status: "ok",
           label: "Running",
@@ -438,7 +438,7 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
 
   const home = await htmlOf("./");
   assert.match(home, /Finish setup/);
-  assert.match(home, /PV Curtailment<\/span>.*>App<\/span>/s);
+  assert.match(home, /Elias-ems PV curtailment<\/span>.*>App<\/span>/s);
   assert.match(home, /href="\/settings#doctor-heading"/);
   assert.doesNotMatch(home, /<h2 id="doctor-heading">/);
   const settings = await htmlOf("settings");
@@ -644,7 +644,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const page = await fetch(base);
   const html = await page.text();
   assert.match(html, />Prices<\/h2>.*>Health<\/h2>.*>View health<\/a>/s);
-  assert.doesNotMatch(html, />Installed from Elias EMS</);
+  assert.doesNotMatch(html, />Installed from Elias-ems</);
   assert.match(html, /data-trend="market"/);
   assert.doesNotMatch(html, /Market 0.0450 €\/kWh/);
   assert.match(html, /Market 0.0700 €\/kWh/);

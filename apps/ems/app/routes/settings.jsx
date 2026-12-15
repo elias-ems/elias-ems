@@ -108,7 +108,7 @@ function PriceSettings({ savedValue, formToken, evcc = false }) {
 export default function Settings({ loaderData }) {
   return (
     <>
-      <title>Settings · Elias EMS</title>
+      <title>Settings · Elias-ems</title>
       <h1 className="page-title">Settings</h1>
       <DoctorCard {...loaderData} report={loaderData.doctorReport} />
       <PriceSettings
@@ -135,7 +135,7 @@ function SettingsBackup({ settings }) {
       const parsed = file.size <= 4096 && parseBackup(await file.text());
       if (input.files[0] !== file) return;
       if (parsed) setPreview(parsed);
-      else setError("Choose a valid EMS settings backup.");
+      else setError("Choose a valid Elias-ems settings backup.");
     } catch {
       setError("Could not read the backup.");
     }
@@ -150,7 +150,7 @@ function SettingsBackup({ settings }) {
         <a download="ems-settings.json" href={useHref("/api/settings-backup.json")}>
           Export saved settings
         </a>
-        <label htmlFor="backup-file">Import an EMS backup</label>
+        <label htmlFor="backup-file">Import an Elias-ems backup</label>
         <input id="backup-file" type="file" accept=".json,application/json" onChange={selectFile} />
         {error && <p role="alert">{error}</p>}
         {preview && (

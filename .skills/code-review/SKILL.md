@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review completed Elias EMS changes for project guidelines and recurring mistakes before handing off or landing work.
+description: Review completed Elias-ems changes for project guidelines and recurring mistakes before handing off or landing work.
 ---
 
 Review the full change, including staged, unstaged, and new files. Check the

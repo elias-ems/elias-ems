@@ -1,4 +1,4 @@
-# Elias EMS
+# Elias-ems
 
 Two apps for Home Assistant OS or Supervised on amd64 and aarch64.
 
@@ -8,13 +8,13 @@ Two apps for Home Assistant OS or Supervised on amd64 and aarch64.
 
 | App | Purpose |
 | --- | --- |
-| [Elias EMS](apps/ems/) | View energy prices, household usage, solar production, and diagnostics. |
-| [PV Curtailment](apps/pv-curtail-helper/) | Limit solar production when export prices are low. Includes setup and migration instructions. |
+| [Elias-ems](apps/ems/) | View energy prices, household usage, solar production, and diagnostics. |
+| [Elias-ems PV curtailment](apps/pv-curtailment/) | Limit solar production when export prices are low. Includes setup and migration instructions. |
 
 ## Home Assistant blueprints
 
 Adding the repository to the Home Assistant app store does not import blueprints.
-Elias EMS Doctor checks each import separately. Both checks are optional and
+Elias-ems Doctor checks each import separately. Both checks are optional and
 do not verify whether an automation uses the blueprint.
 
 ### EVCC charging stalled

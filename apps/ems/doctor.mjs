@@ -323,7 +323,7 @@ export async function checkDependencies(options = {}) {
     },
     {
       id: "pv-curtail-helper",
-      name: "Elias EMS PV Curtailment Helper",
+      name: "Elias-ems PV curtailment",
       kind: "app",
       href: "https://github.com/elias-ems/elias-ems",
     },
@@ -380,7 +380,7 @@ export async function checkDependencies(options = {}) {
       timeoutMs,
       slugs: pvHelperSlugs(selfSlug),
       missingDetail:
-        "Install Elias EMS PV Curtailment Helper from the Elias EMS app repository.",
+        "Install Elias-ems PV curtailment from the Elias-ems app repository.",
       meta: dependencies[2],
     }),
     checkBlueprints(options.blueprintCommand ?? energyCommand, {
