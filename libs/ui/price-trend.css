@@ -14,10 +14,10 @@
   font-variant-numeric: tabular-nums;
 }
 .price-trend[data-trend="import"] {
-  --trend: light-dark(#a64f00, var(--brand-apricot));
+  --trend: light-dark(#a43d39, #ffa49a);
 }
 .price-trend[data-trend="export"] {
-  --trend: var(--color-link);
+  --trend: light-dark(#277052, #8bd5ad);
 }
 .trend-rates {
   display: flex;
@@ -61,14 +61,14 @@
   color: var(--trend);
   background: color-mix(in srgb, var(--trend) 7%, transparent);
 }
-.trend-heading,
+.trend-key,
 .trend-axis {
   display: flex;
   justify-content: space-between;
   font-size: 0.8rem;
 }
-.trend-heading {
-  margin-top: 0.85rem;
+.trend-key {
+  align-items: center;
   color: var(--trend);
 }
 .trend-axis {
@@ -83,7 +83,7 @@
   display: inline-block;
   width: 1.5rem;
   border-top: 2px dotted;
-  margin: 0 0.4rem 0.2rem 0;
+  margin-right: 0.4rem;
 }
 .price-trend .price-chart-plot {
   margin: 0 calc(-1 * var(--trend-padding)) calc(-1 * var(--trend-padding));
@@ -104,6 +104,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin-top: 0.5rem;
   min-height: 2.75rem;
 }
@@ -131,9 +133,6 @@
   margin-block: calc((1lh - 0.65em) / 2);
   border-radius: 1em;
   background: var(--trend);
-}
-.trend-loading .trend-heading span {
-  width: 7em;
 }
 @media (prefers-reduced-motion: no-preference) {
   .trend-loading {
