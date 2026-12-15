@@ -70,6 +70,23 @@ function FinishSetup({ report }) {
   );
 }
 
+function InstalledServices({ services }) {
+  if (!services?.length) return null;
+
+  return (
+    <TitledCard title="Installed from Elias EMS">
+      <ul className="doctor-list installed-services">
+        {services.map(({ id, name, label }) => (
+          <li key={id}>
+            <span>{name}</span>
+            <span className="doctor-item-kind">{label}</span>
+          </li>
+        ))}
+      </ul>
+    </TitledCard>
+  );
+}
+
 export default function Home({ loaderData }) {
   const { search } = useLocation();
   const refresh = usePolledJson("/api/home" + search, {
@@ -104,6 +121,13 @@ function HomeContent({ health, trend }) {
       </Suspense>
       <HomeOverview
         prices={<HomePrices endpoint="/api/energy-forecast" variant="market" trend={trend} />}
+        belowHealth={
+          <Suspense fallback={null}>
+            <Await resolve={health} errorElement={<></>}>
+              {({ doctorReport }) => <InstalledServices services={doctorReport.installedServices} />}
+            </Await>
+          </Suspense>
+        }
         health={
           <Suspense fallback="Checking health…">
             <Await resolve={health} errorElement="Checks unavailable">

@@ -102,6 +102,13 @@ button:enabled:not([aria-disabled="true"], [data-plot-slot]) {
   min-width: 0;
 }
 
+.home-summary {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
 .home-overview p {
   margin: 0 0 0.75rem;
 }

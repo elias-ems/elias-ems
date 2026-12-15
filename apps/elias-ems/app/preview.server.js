@@ -103,7 +103,20 @@ export function createPreview(options = {}) {
       }
 
       return {
-        doctorReport: { checks: required },
+        doctorReport: {
+          checks: required,
+          installedServices: doctorReport.checks
+            .filter((check) =>
+              check.kind === "blueprint"
+                ? check.status === "ok"
+                : check.id === "helper-pv-curtail" && ["ok", "warn"].includes(check.status),
+            )
+            .map(({ id, name, kind, status }) => ({
+              id,
+              name: kind === "app" ? "PV Curtailment" : name,
+              label: kind === "blueprint" ? "Blueprint" : status === "warn" ? "App · Stopped" : "App",
+            })),
+        },
         setupComplete,
         prices: loadPrices(),
       };

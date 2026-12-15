@@ -359,6 +359,28 @@ test("Doctor distinguishes a missing optional blueprint from an unavailable look
   }
 });
 
+test("Home shows only installed Elias EMS services below Health", async (t) => {
+  const checks = [
+    { id: "evcc", name: "evcc", kind: "app", status: "ok" },
+    { id: "helper-pv-curtail", kind: "app", status: "warn" },
+    { id: "evcc-charging-stalled", name: "EVCC charging stalled", kind: "blueprint", optional: true, status: "ok" },
+    { id: "evcc-afternoon-fallback", name: "EVCC afternoon fallback", kind: "blueprint", optional: true, status: "missing" },
+  ];
+  const base = await startMockSupervisor(createApp({
+    checkDependencies: async () => ({ supervisorAvailable: true, checks }),
+  }), t);
+  const html = await (await fetch(base)).text();
+  const card = html.split(">Installed from Elias EMS</h2>")[1]?.split("</section>")[0];
+  assert.ok(card);
+  const snapshot = await (await fetch(new URL("api/home", base))).json();
+  assert.equal(snapshot.health.doctorReport.checks.length, 2);
+  assert.deepEqual(snapshot.health.doctorReport.installedServices.map(({ id }) => id),
+    ["helper-pv-curtail", "evcc-charging-stalled"]);
+  assert.match(card, /PV Curtailment.*App · Stopped/s);
+  assert.match(card, /EVCC charging stalled.*Blueprint/s);
+  assert.doesNotMatch(card, />evcc<|EVCC afternoon fallback/);
+});
+
 test("Doctor and onboarding follow dependency status across pages and restarts", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "ems-setup-test-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
@@ -416,6 +438,7 @@ test("Doctor and onboarding follow dependency status across pages and restarts",
 
   const home = await htmlOf("./");
   assert.match(home, /Finish setup/);
+  assert.match(home, /PV Curtailment<\/span>.*>App<\/span>/s);
   assert.match(home, /href="\/settings#doctor-heading"/);
   assert.doesNotMatch(home, /<h2 id="doctor-heading">/);
   const settings = await htmlOf("settings");
@@ -621,6 +644,7 @@ test("Home charts the EPEX price sensor and keeps diagnostic attributes private"
   const page = await fetch(base);
   const html = await page.text();
   assert.match(html, />Prices<\/h2>.*>Health<\/h2>.*>View health<\/a>/s);
+  assert.doesNotMatch(html, />Installed from Elias EMS</);
   assert.match(html, /data-trend="market"/);
   assert.doesNotMatch(html, /Market 0.0450 €\/kWh/);
   assert.match(html, /Market 0.0700 €\/kWh/);
