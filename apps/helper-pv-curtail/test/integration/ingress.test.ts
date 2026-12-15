@@ -89,6 +89,15 @@ it("configures EVCC through ingress and releases on missing feed-in rates, disab
         (await fetch(new URL("api/health.txt", stack.baseUrl))).status,
       ).toBe(200);
       expect(html).not.toContain("Check live readings");
+      const healthDocument = await fetch(new URL("health", stack.baseUrl), {
+        headers: { Accept: "text/html" },
+      });
+      const healthShell = await healthDocument.text();
+      expect(healthShell).toContain("Checking prices and live readings…");
+      expect(healthShell).toContain("Configure grid power");
+      expect(healthShell).toContain("Diagnostics");
+      expect(healthShell).not.toContain("Check live readings");
+
       const initialHealth = await page("health");
       expect(initialHealth).toContain(">Doctor</h2>");
       expect(initialHealth).toContain("Diagnostics");

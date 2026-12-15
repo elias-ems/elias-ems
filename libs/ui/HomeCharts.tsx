@@ -1,3 +1,4 @@
+import { useIngressData } from "./ingress";
 import {
   Suspense,
   useEffect,
@@ -8,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { chartCache, type ChartDay } from "./chartCache";
-import { Await, useHref, useLocation, useRevalidator } from "react-router";
+import { Await, useHref, useLocation } from "react-router";
 import HomeOverview from "./HomeOverview";
 import { CardError } from "./CardError";
 import { ForecastSkeleton } from "./ForecastSkeleton";
@@ -182,22 +183,8 @@ export function HomeEnergy<T extends ChartDay>({
   );
 }
 
-// Home Assistant hides its iframe until the entire document has loaded.
-export function isIngressDocument(request: Request) {
-  return (
-    request.headers.has("X-Ingress-Path") &&
-    request.headers.get("Accept")?.includes("text/html")
-  );
-}
-
 export function HomeSkeleton({ endpoint, variant }: Omit<TrendProps, "trend">) {
-  const { revalidate } = useRevalidator();
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void revalidate();
-  }, [revalidate]);
+  useIngressData(true);
 
   return (
     <HomeOverview

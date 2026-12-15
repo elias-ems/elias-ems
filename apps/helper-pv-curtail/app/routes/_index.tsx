@@ -1,4 +1,5 @@
-import { HomeSkeleton, isIngressDocument } from "@ui/HomeCharts";
+import { HomeSkeleton } from "@ui/HomeCharts";
+import { isIngressDocument } from "@ui/ingress";
 import TitledCard from "@ui/TitledCard";
 import { Suspense } from "react";
 import { Await } from "react-router";

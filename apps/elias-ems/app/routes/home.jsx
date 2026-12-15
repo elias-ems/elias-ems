@@ -1,5 +1,6 @@
+import { isIngressDocument } from "@ui/ingress";
 import HomeOverview, { CheckCount } from "@ui/HomeOverview";
-import { HomeEnergy, HomePrices, HomeSkeleton, isIngressDocument } from "@ui/HomeCharts";
+import { HomeEnergy, HomePrices, HomeSkeleton } from "@ui/HomeCharts";
 import TitledCard from "@ui/TitledCard";
 import { Suspense, useDeferredValue, useEffect } from "react";
 import { Await, Link, useRevalidator } from "react-router";
