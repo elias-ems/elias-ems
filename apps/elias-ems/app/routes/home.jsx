@@ -1,9 +1,10 @@
+import { usePolledJson } from "@ui/json-fetch";
 import { isIngressDocument } from "@ui/ingress";
 import HomeOverview, { CheckCount } from "@ui/HomeOverview";
 import { HomeEnergy, HomePrices, HomeSkeleton } from "@ui/HomeCharts";
 import TitledCard from "@ui/TitledCard";
-import { Suspense, useDeferredValue, useEffect } from "react";
-import { Await, Link, useRevalidator } from "react-router";
+import { Suspense, useDeferredValue } from "react";
+import { Await, Link, useLocation } from "react-router";
 import { isActionable } from "../doctor-card.jsx";
 import { EnergyPrices } from "../energy-prices.jsx";
 import { previewContext } from "../preview.server.js";
@@ -70,19 +71,19 @@ function FinishSetup({ report }) {
 }
 
 export default function Home({ loaderData }) {
-  const data = useDeferredValue(loaderData);
-  const { revalidate } = useRevalidator();
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden) revalidate();
-    }, 5 * 60_000);
-    return () => clearInterval(timer);
-  }, [revalidate]);
+  const { search } = useLocation();
+  const refresh = usePolledJson("/api/home" + search, {
+    intervalMs: 5 * 60_000,
+    hiddenIntervalMs: 0,
+    leading: false,
+  });
+  const data = useDeferredValue(refresh.data ?? loaderData);
 
   return (
     <>
       <title>Home · Elias EMS</title>
       <h1 className="page-title">Home</h1>
+      {refresh.failing && <p role="status">Could not refresh. Showing previous data while we retry.</p>}
       {data ? <HomeContent {...data} /> : <HomeSkeleton endpoint="/api/energy-forecast" variant="market" />}
       <HomeEnergy title="Energy" className="energy-prices" forecast={data?.forecast ?? null}>
         {(data) => <EnergyPrices forecast={data} />}

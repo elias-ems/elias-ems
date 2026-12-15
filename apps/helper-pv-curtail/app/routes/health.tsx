@@ -1,4 +1,5 @@
 import { CardError } from "@ui/CardError";
+import { CopyDiagnostics } from "@ui/Diagnostics";
 import { isIngressDocument, useIngressData } from "@ui/ingress";
 import TitledCard from "@ui/TitledCard";
 import { Suspense } from "react";
@@ -114,6 +115,7 @@ export default function Health({
         )}
       </TitledCard>
       <DiagnosticsBox initialEntries={loaderData.entries} defaultOpen />
+      <CopyDiagnostics />
     </main>
   );
 }

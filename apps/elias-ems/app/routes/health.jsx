@@ -1,3 +1,4 @@
+import { CopyDiagnostics } from "@ui/Diagnostics";
 import { CardError } from "@ui/CardError";
 import { isIngressDocument, useIngressData } from "@ui/ingress";
 import TitledCard from "@ui/TitledCard";
@@ -32,6 +33,7 @@ export default function Health({ loaderData }) {
           </Await>
         </Suspense>
       ) : loading}
+      <CopyDiagnostics />
     </>
   );
 }

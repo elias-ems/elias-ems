@@ -123,6 +123,11 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || github.sha }}
 
+      - name: Include release version in browser diagnostics
+        env:
+          VERSION: ${{ needs.init.outputs.version }}
+        run: echo "VITE_APP_VERSION=$VERSION" > apps/elias-ems/.env.production.local
+
       - name: Build image
         uses: home-assistant/builder/actions/build-image@2026.06.0
         with:

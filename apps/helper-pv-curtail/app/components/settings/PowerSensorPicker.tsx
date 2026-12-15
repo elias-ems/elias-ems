@@ -1,8 +1,8 @@
+import { useFetchedJson } from "@ui/json-fetch";
 import { useState } from "react";
 import { Form, useNavigation } from "react-router";
 import type { readPowerSensors } from "../../lib/doctor.server";
 import { formatWatts } from "../../lib/formatters";
-import { useFetchedJson } from "../../lib/json-fetch";
 import { formStyle, hintStyle, inputStyle } from "../form";
 
 export default function PowerSensorPicker({

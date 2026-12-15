@@ -1,3 +1,4 @@
+import { CopyDiagnostics, useDiagnostics } from "@ui/Diagnostics";
 import {
   NavLink,
   Outlet,
@@ -11,6 +12,7 @@ import "../style.css";
 export const headers = () => ({ "Cache-Control": "no-cache" });
 
 export function Layout({ children }) {
+  useDiagnostics("elias-ems");
   const icon = useHref("/icon.svg");
   const logo = useHref("/logo.svg");
   return (
@@ -32,6 +34,14 @@ export function ErrorBoundary() {
     <>
       <title>Elias EMS</title>
       <h1>{missing ? "Page not found" : "Internal Server Error"}</h1>
+      <button
+        className="diagnostic-action"
+        type="button"
+        onClick={() => window.location.reload()}
+      >
+        Try again
+      </button>
+      <CopyDiagnostics error={error} />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { usePolledJson } from "@ui/json-fetch";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
@@ -6,7 +7,6 @@ import {
   type DiagnosticsOrigin,
   diagnosticsOriginLabel,
 } from "../lib/diagnostics";
-import { usePolledJson } from "../lib/json-fetch";
 import { hintStyle } from "./form";
 
 /** Fast enough to watch a five-second loop without polling for its own sake. */
@@ -66,7 +66,7 @@ export default function DiagnosticsBox({
 
   // Not `useFetcher`: a failed poll there is a route error, which would take
   // the whole page down over a log nobody had to be able to read. See
-  // `lib/json-fetch.ts`.
+  // `@ui/json-fetch`.
   const { data, failing } = usePolledJson<DiagnosticsData>(href, {
     enabled: open && live,
     intervalMs: POLL_INTERVAL,

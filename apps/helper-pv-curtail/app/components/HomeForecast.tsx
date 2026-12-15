@@ -1,6 +1,6 @@
 import { HomePrices } from "@ui/HomeCharts";
 import HomeOverview, { CheckCount } from "@ui/HomeOverview";
-import { usePolledJson } from "../lib/json-fetch";
+import { usePolledJson } from "@ui/json-fetch";
 import type { HomePriceForecast } from "../lib/price-forecast";
 import AppPageLink from "./AppPageLink";
 
