@@ -1,5 +1,5 @@
 name: "Elias-ems"
-version: "1.0.0-alpha.114"
+version: "1.0.0-alpha.115"
 slug: "ems"
 description: "View energy prices, household usage, solar production and Home Assistant diagnostics."
 image: "ghcr.io/elias-ems/ems"
