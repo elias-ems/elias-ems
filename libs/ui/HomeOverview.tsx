@@ -4,10 +4,12 @@ import TitledCard from "./TitledCard";
 export default function HomeOverview({
   prices,
   health,
+  belowHealth,
   children,
 }: {
   prices: ReactNode;
   health: ReactNode;
+  belowHealth?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -18,10 +20,13 @@ export default function HomeOverview({
         </div>
         {prices}
       </div>
-      <TitledCard title="Health">
-        <p>{health}</p>
-        {children}
-      </TitledCard>
+      <div className="home-summary">
+        <TitledCard title="Health">
+          <p>{health}</p>
+          {children}
+        </TitledCard>
+        {belowHealth}
+      </div>
     </div>
   );
 }
