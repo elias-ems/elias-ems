@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  elias-ems-preview:
+  ems-preview:
     name: Elias EMS preview routes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -24,11 +24,11 @@ jobs:
         with:
           node-version-file: mise.toml
           cache: npm
-          cache-dependency-path: apps/elias-ems/package-lock.json
-      - run: npm --prefix apps/elias-ems ci
-      - run: npm --prefix apps/elias-ems test
+          cache-dependency-path: apps/ems/package-lock.json
+      - run: npm --prefix apps/ems ci
+      - run: npm --prefix apps/ems test
 
-  helper-pv-curtail:
+  pv-curtail-helper:
     name: PV helper (${{ matrix.runner }})
     strategy:
       matrix:
@@ -37,14 +37,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: apps/helper-pv-curtail
+        working-directory: apps/pv-curtail-helper
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: mise.toml
           cache: npm
-          cache-dependency-path: apps/helper-pv-curtail/package-lock.json
+          cache-dependency-path: apps/pv-curtail-helper/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -52,11 +52,8 @@ jobs:
       - run: npm run test:integration
       - name: Build the release image
         working-directory: .
-        run: docker build -f apps/helper-pv-curtail/Dockerfile.image -t helper-pv-curtail .
+        run: docker build -f apps/pv-curtail-helper/Dockerfile -t pv-curtail-helper .
       - name: Test the release image through Home Assistant ingress
         run: npx --no-install vitest run --project integration
         env:
-          HELPER_TEST_IMAGE: helper-pv-curtail
-      - name: Build the catalog's source version
-        if: matrix.runner == 'ubuntu-24.04'
-        run: docker build -t helper-pv-curtail-source .
+          HELPER_TEST_IMAGE: pv-curtail-helper

@@ -8,8 +8,8 @@ Two apps for Home Assistant OS or Supervised on amd64 and aarch64.
 
 | App | Purpose |
 | --- | --- |
-| [Elias EMS](apps/elias-ems/) | View energy prices, household usage, solar production, and diagnostics. |
-| [PV Curtailment](apps/helper-pv-curtail/) | Limit solar production when export prices are low. Includes setup and migration instructions. |
+| [Elias EMS](apps/ems/) | View energy prices, household usage, solar production, and diagnostics. |
+| [PV Curtailment](apps/pv-curtail-helper/) | Limit solar production when export prices are low. Includes setup and migration instructions. |
 
 ## Home Assistant blueprints
 

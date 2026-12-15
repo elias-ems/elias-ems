@@ -1,0 +1,17 @@
+**
+!apps/
+!apps/ems/
+!apps/ems/**
+apps/ems/node_modules
+apps/ems/.react-router
+apps/ems/build
+apps/ems/*.test.mjs
+!libs/
+!libs/ui/
+!libs/ui/**
+!libs/energy-prices/
+!libs/energy-prices/**
+!libs/app-runtime/
+!libs/app-runtime/**
+!libs/home-assistant/
+!libs/home-assistant/**
