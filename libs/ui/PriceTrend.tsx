@@ -197,13 +197,12 @@ export function PriceTrend({
       data-trend={mode}
       aria-label="Current electricity prices"
     >
-      <div className="trend-rates">
+      <div className="trend-rates" role="group" aria-label="Current rates">
         {labels.map((key) => {
           const current = rateAt(live[key], now);
           const content = (
             <>
               <span>
-                {day && "Now · "}
                 {priceModes[key]}{" "}
                 {current && !current.published && "· Forecast"}
               </span>
@@ -237,6 +236,7 @@ export function PriceTrend({
         <span role="status">
           {loading ? "Loading prices…" : title}
         </span>
+        {!loading && paths.dotted && <span className="trend-key">Forecast</span>}
         <ForecastNavigation
           label="Price trend"
           window={loading ? {} : navigation}
@@ -248,10 +248,6 @@ export function PriceTrend({
         <TrendSkeleton />
       ) : slots.length ? (
         <>
-          <div className="trend-heading">
-            <span>{priceModes[mode]} trend</span>
-            {paths.dotted && <span className="trend-key">Forecast</span>}
-          </div>
           <PricePlot
             slots={slots}
             hoverScope={mode + start}
@@ -314,8 +310,8 @@ export function PriceTrend({
           </div>
         </>
       ) : (
-        <div className="trend-heading">
-          {priceModes[mode]} trend unavailable
+        <div>
+          {priceModes[mode]} prices unavailable
         </div>
       )}
     </section>
@@ -329,7 +325,6 @@ export function TrendSkeleton() {
 
   return (
     <div className="trend-loading" aria-hidden="true">
-      <div className="trend-heading"><span /></div>
       <div className="price-chart-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs>
