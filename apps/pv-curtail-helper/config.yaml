@@ -11,7 +11,7 @@ init: true
 ingress: true
 ingress_port: 3000
 homeassistant_api: true
-panel_title: Ems PV curtailment helper
+panel_title: Elias-ems PV curtailment helper
 panel_icon: mdi:lightning-bolt
 startup: application
 boot: auto
