@@ -14,7 +14,7 @@ import { defaultStates } from "../ha-mock.js";
 import { startStack } from "../stack.js";
 
 it("configures EVCC through ingress and releases on missing feed-in rates, disable and shutdown", async () => {
-  const dataDir = await mkdtemp(path.join(os.tmpdir(), "pv-curtail-helper-"));
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), "pv-curtailment-"));
   const now = Date.now();
   const current = Math.floor(now / 900_000) * 900_000;
   const { start: today, tomorrow } = forecastWindow(now, "Europe/Brussels");

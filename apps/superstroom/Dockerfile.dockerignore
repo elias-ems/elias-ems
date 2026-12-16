@@ -1,0 +1,17 @@
+**
+!apps/
+!apps/superstroom/
+!apps/superstroom/**
+apps/superstroom/node_modules
+apps/superstroom/.react-router
+apps/superstroom/build
+apps/superstroom/*.test.mjs
+!libs/
+!libs/ui/
+!libs/ui/**
+!libs/energy-prices/
+!libs/energy-prices/**
+!libs/app-runtime/
+!libs/app-runtime/**
+!libs/home-assistant/
+!libs/home-assistant/**

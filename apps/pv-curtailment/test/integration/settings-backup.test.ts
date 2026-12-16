@@ -29,7 +29,7 @@ it("downloads, previews, rejects and restores settings through ingress", async (
       const response = await fetch(backupUrl);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-disposition")).toMatch(
-        /pv-curtail-helper-settings-.*\.json/,
+        /pv-curtailment-settings-.*\.json/,
       );
       const originalText = await response.text();
       expect(originalText).not.toContain("exclude-me");

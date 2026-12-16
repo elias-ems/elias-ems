@@ -4,8 +4,8 @@ import { isRouteErrorResponse, Meta, Outlet } from "react-router";
 import "./app.css";
 import { AppDocument, AppHeader } from "@ui/AppShell";
 import type { Route } from "./+types/root";
-import brandLogo from "./assets/elias-ems-dark.svg?inline";
-import brandIcon from "./assets/elias-ems-icon.svg?inline";
+import brandLogo from "./assets/superstroom-dark.svg?inline";
+import brandIcon from "./assets/superstroom-icon.svg?inline";
 import AppPageLink, { IngressNavigation } from "./components/AppPageLink";
 import { hintStyle } from "./components/form";
 
@@ -19,13 +19,13 @@ import { hintStyle } from "./components/form";
  * top bar and, worse, no `Scripts` — an app that has stopped being an app.
  */
 export function Layout({ children }: { children: ReactNode }) {
-  useDiagnostics("pv-curtail-helper");
+  useDiagnostics("pv-curtailment");
   return (
     <AppDocument
       icon={brandIcon}
       head={
         <>
-          <title>Elias-ems PV curtailment</title>
+          <title>Superstroom PV Curtailment</title>
           <Meta />
         </>
       }

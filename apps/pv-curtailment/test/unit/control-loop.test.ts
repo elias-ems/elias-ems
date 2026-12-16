@@ -163,7 +163,7 @@ async function advance(ms: number): Promise<void> {
 
 beforeAll(async () => {
   ha = await startHaMock();
-  dataDir = await mkdtemp(path.join(os.tmpdir(), "pv-curtail-helper-loop-"));
+  dataDir = await mkdtemp(path.join(os.tmpdir(), "pv-curtailment-loop-"));
   process.env.SUPERVISOR_TOKEN = ha.token;
   process.env.DATA_DIR = dataDir;
 });

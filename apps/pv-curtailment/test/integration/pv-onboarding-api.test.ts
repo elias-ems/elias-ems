@@ -6,7 +6,7 @@ import { startStack } from "../stack.js";
 
 it("stages a PV array through ingress and rejects changed and stale previews", async () => {
   const dataDir = await mkdtemp(
-    path.join(os.tmpdir(), "elias-ems-onboarding-"),
+    path.join(os.tmpdir(), "superstroom-onboarding-"),
   );
   const fields = {
     title: "Mock inverter",

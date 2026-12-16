@@ -29,7 +29,7 @@ export async function loader(): Promise<Response> {
       // `charset` is not optional: the entries contain `×` and `→`, and a
       // browser left to guess would show them as mojibake.
       "Content-Type": "text/plain; charset=utf-8",
-      "Content-Disposition": `attachment; filename="pv-curtail-helper-diagnostics-${fileStamp(new Date())}.txt"`,
+      "Content-Disposition": `attachment; filename="pv-curtailment-diagnostics-${fileStamp(new Date())}.txt"`,
       // The point of downloading is to capture this moment; a cached copy of an
       // earlier one would be worse than useless.
       "Cache-Control": "no-store",

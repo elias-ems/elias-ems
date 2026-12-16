@@ -1,25 +1,25 @@
-# Elias-ems
+# Superstroom
 
 Two apps for Home Assistant OS or Supervised on amd64 and aarch64.
 
 1. Open **Settings → Apps → App store** and choose **Repositories** from the menu.
-2. Add `https://github.com/elias-ems/elias-ems`.
+2. Add `https://github.com/superstroom/homeassistant-apps`.
 3. Install and start the app you want, then open its web UI.
 
 | App | Purpose |
 | --- | --- |
-| [Elias-ems](apps/ems/) | View energy prices, household usage, solar production, and diagnostics. |
-| [Elias-ems PV curtailment](apps/pv-curtailment/) | Limit solar production when export prices are low. Includes setup and migration instructions. |
+| [Superstroom](apps/superstroom/) | View energy prices, household usage, solar production, and diagnostics. |
+| [Superstroom PV Curtailment](apps/pv-curtailment/) | Limit solar production when export prices are low. Includes setup and migration instructions. |
 
 ## Home Assistant blueprints
 
 Adding the repository to the Home Assistant app store does not import blueprints.
-Elias-ems Doctor checks each import separately. Both checks are optional and
+Superstroom Doctor checks each import separately. Both checks are optional and
 do not verify whether an automation uses the blueprint.
 
 ### EVCC charging stalled
 
-[Import EVCC charging stalled](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Felias-ems%2Felias-ems%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fevcc-charging-stalled.yaml)
+[Import EVCC charging stalled](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fsuperstroom%2Fhomeassistant-apps%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fevcc-charging-stalled.yaml)
 and create one automation per charge point. Select its connected, enabled
 and charging binary sensors and a phone running the Home Assistant Companion
 App. Optionally select the vehicle battery percentage sensor.
@@ -37,7 +37,7 @@ actions, which run once per stall.
 
 ### EVCC afternoon fallback
 
-[Import EVCC afternoon fallback](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Felias-ems%2Felias-ems%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fevcc-afternoon-fallback.yaml)
+[Import EVCC afternoon fallback](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fsuperstroom%2Fhomeassistant-apps%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fevcc-afternoon-fallback.yaml)
 and create one automation per EVCC load.
 
 Choose the EVCC mode selector, activity sensor, and enable toggles. Set a

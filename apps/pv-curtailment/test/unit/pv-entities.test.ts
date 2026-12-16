@@ -34,7 +34,7 @@ function fields(overrides: Partial<PvEntityFields> = {}): PvEntityFields {
 const storedFile = () => path.join(dataDir, "pv-entities.json");
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(path.join(os.tmpdir(), "elias-ems-"));
+  dataDir = await mkdtemp(path.join(os.tmpdir(), "superstroom-"));
 });
 
 afterEach(async () => {

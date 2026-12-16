@@ -12,8 +12,14 @@ import { dayLabel, localDay } from "../../../../libs/ui/chartDates";
 const zone = "Europe/Brussels";
 const today = Date.parse("2026-03-29T00:00:00Z");
 const last = Date.parse("2026-04-12T00:00:00Z");
-const prices = chartCache<ReturnType<typeof priceTrend>>("/ems", "prices");
-const energy = chartCache<ReturnType<typeof forecastWindow>>("/ems", "energy");
+const prices = chartCache<ReturnType<typeof priceTrend>>(
+  "/superstroom",
+  "prices",
+);
+const energy = chartCache<ReturnType<typeof forecastWindow>>(
+  "/superstroom",
+  "energy",
+);
 
 beforeEach(() => {
   vi.useFakeTimers();

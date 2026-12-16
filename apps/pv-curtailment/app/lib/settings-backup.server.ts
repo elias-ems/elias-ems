@@ -229,7 +229,7 @@ export function parseSettingsBackup(payload: string): Settings {
     (backup.version !== VERSION && backup.version !== 1)
   ) {
     throw new SettingsBackupError(
-      "This is not a supported Elias-ems PV curtailment settings backup.",
+      "This is not a supported Superstroom PV Curtailment settings backup.",
     );
   }
   const settings = settingsFields(backup.settings, true);

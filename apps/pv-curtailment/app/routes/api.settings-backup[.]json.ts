@@ -9,7 +9,7 @@ export async function loader() {
   return new Response(backup, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="pv-curtail-helper-settings-${day}.json"`,
+      "Content-Disposition": `attachment; filename="pv-curtailment-settings-${day}.json"`,
       "Cache-Control": "no-store",
     },
   });

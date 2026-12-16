@@ -1,4 +1,4 @@
-# Elias-ems
+# Superstroom
 
 The root `repository.yaml` describes the Home Assistant catalog. Each app owns
 its manifest, Dockerfile, and tests under `apps/`. Use the names and paths in
@@ -15,12 +15,12 @@ Before finishing work, follow the [code review skill](.skills/code-review/SKILL.
 
 `mise install` installs the versions pinned in `mise.toml`.
 
-Run the Elias-ems route tests from the root:
+Run the Superstroom route tests from the root:
 
 ```sh
-npm --prefix apps/ems ci
-npm --prefix apps/ems test
-docker build -f apps/ems/Dockerfile .
+npm --prefix apps/superstroom ci
+npm --prefix apps/superstroom test
+docker build -f apps/superstroom/Dockerfile .
 ```
 
 Edit shared UI in `libs/ui/`. Both release images use the repository root as
@@ -46,23 +46,23 @@ the mock Home Assistant ingress proxy.
 Home Assistant proxies the app under a per-session prefix. Preserve the
 PV app's React Router basename and asset URL handling in
 [server.js](apps/pv-curtailment/server.js). Test ingress changes through the
-mock proxy. The Elias-ems server also uses the ingress prefix to build links and
+mock proxy. The Superstroom server also uses the ingress prefix to build links and
 serve client assets. Keep both apps accessible from the Home Assistant panel.
 
 ## CI
 
 [CI](.github/workflows/ci.yml) runs both apps' tests on every pull request. The
 PV app also builds on amd64 and aarch64. The
-[Elias-ems image workflow](.github/workflows/ems-image.yml) checks preview
+[Superstroom image workflow](.github/workflows/superstroom-image.yml) checks preview
 image changes. The preview and
-[Elias-ems PV curtailment image workflow](.github/workflows/pv-curtail-helper-image.yml)
+[Superstroom PV Curtailment image workflow](.github/workflows/pv-curtailment-image.yml)
 publish their respective releases to GHCR before updating the catalog version.
 
 <!-- BEGIN @tanstack/oracles (template 4) -->
 
 ## Oracle tests
 
-Install the Elias-ems dev dependencies and use the Node version from
+Install the Superstroom dev dependencies and use the Node version from
 `mise.toml`. The forecast oracle uses Node's Temporal API as its reference.
 The gap runner creates a temporary package for the app and shared library
 and prints a report path outside the checkout.
@@ -119,18 +119,18 @@ optimization project.
 
 - To explore an area of the code (or the whole repository), find where an
   oracle would help, or propose a new one, read
-  `apps/ems/node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md` in full
+  `apps/superstroom/node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md` in full
   and follow it.
 - Before you create or change an oracle, or change production code that an
-  oracle owns, read `apps/ems/node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`
+  oracle owns, read `apps/superstroom/node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`
   in full and follow it.
 - Before you review oracle work, read
-  `apps/ems/node_modules/@tanstack/oracles/skills/oracles-review/SKILL.md` in full.
+  `apps/superstroom/node_modules/@tanstack/oracles/skills/oracles-review/SKILL.md` in full.
 - Before you act on review findings, read
-  `apps/ems/node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md` in
+  `apps/superstroom/node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md` in
   full.
-- Run `npm --prefix apps/ems run lint:oracles` after editing an oracle or
+- Run `npm --prefix apps/superstroom run lint:oracles` after editing an oracle or
   the code it owns. Fix every report. Do not disable a rule.
-- Oracle files: ``apps/ems/test/*.oracle.test.mjs``. Gap check: ``npm --prefix apps/ems run test:oracles``.
+- Oracle files: ``apps/superstroom/test/*.oracle.test.mjs``. Gap check: ``npm --prefix apps/superstroom run test:oracles``.
 
 <!-- END @tanstack/oracles -->

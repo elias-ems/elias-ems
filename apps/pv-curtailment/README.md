@@ -1,26 +1,26 @@
-# Elias-ems PV curtailment
+# Superstroom PV Curtailment
 
 A standalone Home Assistant app for price-based solar curtailment.
 
-Elias-ems PV curtailment uses the grid meter, PV power readings, and your export tariff to decide how much your arrays should generate. It keeps the curtailment strategies, modulating and stepped inverter modes, optional battery and EV inputs, and decision logs from [Elias-ems](https://github.com/elias-ems/elias-ems).
+Superstroom PV Curtailment uses the grid meter, PV power readings, and your export tariff to decide how much your arrays should generate. It keeps the curtailment strategies, modulating and stepped inverter modes, optional battery and EV inputs, and decision logs from [Superstroom](https://github.com/superstroom/homeassistant-apps).
 
 ## Install
 
 Using Claude or Codex with HA-MCP? Follow the [agent onboarding runbook](docs/ha-mcp-pv-onboarding.md).
 
-1. In Home Assistant, add `https://github.com/elias-ems/elias-ems` to the app store repositories.
-2. Install **Elias-ems PV curtailment**, start it, and open its web UI. Home Assistant pulls the prebuilt image on amd64 or aarch64.
+1. In Home Assistant, add `https://github.com/superstroom/homeassistant-apps` to the app store repositories.
+2. Install **Superstroom PV Curtailment**, start it, and open its web UI. Home Assistant pulls the prebuilt image on amd64 or aarch64.
 3. In **Settings**, choose a signed grid power sensor in watts (positive for import), then add each PV array's current power sensor. For arrays you want to limit, enable curtailment on the array and enter its inverter's rated AC output in watts.
 4. In **Settings → Prices**, enter your EVCC URL to use its feed-in tariff. A threshold of zero curtails when exporting costs money.
 5. Follow **Finish setup** on Home, and open **Health → Doctor** to review live readings and setup checks. If a grid or PV power sensor is missing or unavailable, use **Find a power sensor**, check its reading, and apply it while curtailment is disabled. Review the export price and inverter settings, then adapt the automation YAML for each array. Enable PV curtailment once the grid, price source, and inverter settings are configured. Use **Health** to check decisions and event delivery.
 
-If you migrate an array from Elias-ems, disable its old curtailment first, then update the automation's event trigger to the new name shown in Settings. Renaming an array can change that name. If you already use the standalone app, update any inverter automation listening for the previous `helper_pv_curtail_` prefix as part of the upgrade.
+If you migrate an array from Superstroom, disable its old curtailment first, then update the automation's event trigger to the new name shown in Settings. Renaming an array can change that name. If you already use the standalone app, update any inverter automation listening for the previous `helper_pv_curtail_` prefix as part of the upgrade.
 
 ## Migrate an existing installation
 
 1. On the existing app, open **Settings → Back up or restore settings** and
    download its JSON backup. Keep the old app and its data for rollback.
-2. Install Elias-ems PV curtailment from `https://github.com/elias-ems/elias-ems`. The app
+2. Install Superstroom PV Curtailment from `https://github.com/superstroom/homeassistant-apps`. The app
    from this repository has a different Home Assistant identity and starts with
    fresh settings.
 3. Start the new app and preview the JSON backup in **Settings → Back up or

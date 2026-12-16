@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ems-preview:
-    name: Elias-ems preview routes
+  superstroom-preview:
+    name: Superstroom preview routes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -24,12 +24,12 @@ jobs:
         with:
           node-version-file: mise.toml
           cache: npm
-          cache-dependency-path: apps/ems/package-lock.json
-      - run: npm --prefix apps/ems ci
-      - run: npm --prefix apps/ems test
+          cache-dependency-path: apps/superstroom/package-lock.json
+      - run: npm --prefix apps/superstroom ci
+      - run: npm --prefix apps/superstroom test
 
-  pv-curtail-helper:
-    name: Elias-ems PV curtailment (${{ matrix.runner }})
+  pv-curtailment:
+    name: Superstroom PV Curtailment (${{ matrix.runner }})
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -52,8 +52,8 @@ jobs:
       - run: npm run test:integration
       - name: Build the release image
         working-directory: .
-        run: docker build -f apps/pv-curtailment/Dockerfile -t pv-curtail-helper .
+        run: docker build -f apps/pv-curtailment/Dockerfile -t pv-curtailment .
       - name: Test the release image through Home Assistant ingress
         run: npx --no-install vitest run --project integration
         env:
-          HELPER_TEST_IMAGE: pv-curtail-helper
+          HELPER_TEST_IMAGE: pv-curtailment

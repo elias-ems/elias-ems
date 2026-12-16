@@ -14,7 +14,7 @@ export function chartCache<T extends ChartDay>(
   endpoint: string,
   chart: "prices" | "energy",
 ) {
-  const key = `elias-ems:v2:${endpoint}:${chart}`;
+  const key = `superstroom:v2:${endpoint}:${chart}`;
 
   function days(): Days<T> {
     try {

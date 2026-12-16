@@ -1,6 +1,6 @@
 ---
 name: update-dependencies
-description: Update npm dependencies for Elias-ems PV curtailment and verify the result.
+description: Update npm dependencies for Superstroom PV Curtailment and verify the result.
 ---
 
 Use the existing update-dependencies PR if one is open. Start from current

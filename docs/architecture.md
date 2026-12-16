@@ -1,11 +1,11 @@
 # Architecture
 
-- [Elias-ems](../apps/ems/) uses React Router in framework mode. Express
+- [Superstroom](../apps/superstroom/) uses React Router in framework mode. Express
   serves the production build and applies Home Assistant's ingress prefix to
   the route basename and asset manifest. Route loaders read energy and Doctor
   data from Home Assistant, and the Settings action writes to the app's own
   data directory.
-- [Elias-ems PV curtailment](../apps/pv-curtailment/) is a React Router app with a
+- [Superstroom PV Curtailment](../apps/pv-curtailment/) is a React Router app with a
   server-side control loop. It reads price and inverter state through Home
   Assistant and writes the configured inverter limit.
 - [The catalog manifest](../repository.yaml) is shared. Each app supplies its
@@ -23,7 +23,7 @@ startup code. Libraries have no imports from either app.
 - [home-assistant](../libs/home-assistant/) supplies authenticated request
   options, history parsing and sensor ID validation.
 - [energy-prices](../libs/energy-prices/) handles EPEX discovery, EVCC
-  tariff requests, price intervals and forecast windows. Elias-ems PV curtailment owns
+  tariff requests, price intervals and forecast windows. Superstroom PV Curtailment owns
   polling, cache expiry and control decisions.
 - [ui](../libs/ui/) contains the app shell, cards, theme, fonts and chart
   controls. Each panel keeps its own price preference.
@@ -31,5 +31,5 @@ startup code. Libraries have no imports from either app.
   Neither release image includes these test utilities.
 
 When adding a runtime library, check both Dockerfiles and their ignore files,
-the Vite filesystem allowlist and the Elias-ems image workflow's path filters.
+the Vite filesystem allowlist and the Superstroom image workflow's path filters.
 Run both apps' tests from the [development guide](../AGENTS.md).

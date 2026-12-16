@@ -1,5 +1,5 @@
 {
-  "name": "pv-curtail-helper",
+  "name": "pv-curtailment",
   "private": true,
   "type": "module",
   "sideEffects": [

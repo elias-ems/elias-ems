@@ -7,7 +7,7 @@ blueprint:
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
-  source_url: https://github.com/elias-ems/elias-ems/blob/main/blueprints/automation/evcc-charging-stalled.yaml
+  source_url: https://github.com/superstroom/homeassistant-apps/blob/main/blueprints/automation/evcc-charging-stalled.yaml
   input:
     connected:
       name: EVCC connected

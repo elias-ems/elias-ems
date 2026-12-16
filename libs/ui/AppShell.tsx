@@ -20,9 +20,9 @@ export function AppHeader({
       <img
         className="app-header-logo"
         src={logo}
-        alt="Elias-ems"
+        alt="Superstroom"
         width={128}
-        height={32}
+        height={26}
       />
       <nav aria-label="Main">
         <PageLink to="/" end>
