@@ -1,5 +1,5 @@
 name: "Superstroom"
-version: "1.0.0-alpha.116"
+version: "1.0.0-alpha.117"
 slug: "superstroom"
 description: "View energy prices, household usage, solar production and Home Assistant diagnostics."
 image: "ghcr.io/superstroom/superstroom"
