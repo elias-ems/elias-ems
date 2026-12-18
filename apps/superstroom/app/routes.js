@@ -7,5 +7,6 @@ export default [
   route("api/energy-forecast", "routes/energy-forecast.js"),
   route("api/home", "routes/home-data.js"),
   route("api/settings-backup.json", "routes/backup.js"),
+  route("api/connection", "routes/connection.js"),
   route("api/doctor", "routes/doctor.js"),
 ];

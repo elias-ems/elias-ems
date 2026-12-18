@@ -7,18 +7,29 @@ export function heartbeat({
   dataDir = process.env.SUPERSTROOM_DATA_DIR ?? "/data/superstroom",
   send = fetch,
   schedule = setTimeout,
+  slug = async () => {
+    const response = await fetch("http://supervisor/addons/self/info", {
+      headers: { Authorization: "Bearer " + process.env.SUPERVISOR_TOKEN },
+      signal: AbortSignal.timeout(5000),
+      redirect: "error",
+    });
+    return (await response.json()).data.slug;
+  },
 } = {}) {
   const file = join(dataDir, "heartbeat.key");
   let key;
   let timer;
   let busy = false;
+  let pending;
   let status = "Not linked";
 
-  async function post(path, credential) {
+  async function post(path, credential, addon) {
     return send("https://app.superstroom.com/api/ems/" + path, {
       method: "POST",
       redirect: "error",
-      headers: { Authorization: "Bearer " + credential },
+      headers: credential
+        ? { Authorization: "Bearer " + credential }
+        : { "X-EMS-Slug": addon },
       signal: AbortSignal.timeout(10000),
     });
   }
@@ -45,8 +56,52 @@ export function heartbeat({
     timer.unref?.();
   }
 
+  async function poll() {
+    if (!pending) return;
+    if (Date.now() >= pending.until) {
+      pending = undefined;
+      status = "Link expired. Try again.";
+      return;
+    }
+    let response;
+    try {
+      response = await post("pair", pending.secret);
+    } catch {
+      // Retry transient network failures within the approval window.
+    }
+    if (
+      !response ||
+      response.status === 202 ||
+      response.status === 429 ||
+      response.status >= 500
+    ) {
+      timer = schedule(poll, 5000);
+      timer.unref?.();
+      return;
+    }
+    try {
+      if (response.status !== 200) throw new Error();
+      const { token } = await response.json();
+      if (typeof token !== "string" || !/^[\w-]{43}$/.test(token))
+        throw new Error();
+      await writeFile(file + ".tmp", token, { mode: 0o600 });
+      await rename(file + ".tmp", file);
+      key = token;
+      status = "Sending heartbeat…";
+      void beat();
+    } catch {
+      status = "Link failed. Check your household and try again.";
+    } finally {
+      pending = undefined;
+    }
+  }
+
   return {
-    snapshot: () => ({ linked: Boolean(key), status }),
+    snapshot: () => ({
+      linked: Boolean(key),
+      status,
+      pending: Boolean(pending),
+    }),
     async start() {
       try {
         key = (await readFile(file, "utf8")).trim();
@@ -58,8 +113,9 @@ export function heartbeat({
         if (error.code !== "ENOENT") status = "Could not read the saved link.";
       }
     },
-    async change(code, disconnect) {
-      if (busy) return "A change is already in progress.";
+    async change(disconnect) {
+      if (busy || pending)
+        return { message: "A connection is already in progress." };
       busy = true;
       try {
         if (disconnect) {
@@ -67,26 +123,24 @@ export function heartbeat({
           clearTimeout(timer);
           key = undefined;
           status = "Not linked";
-          return "Disconnected locally. Unlink in the web app to revoke access.";
+          return {
+            message:
+              "Disconnected locally. Unlink in the web app to revoke access.",
+          };
         }
-        if (key) return "Disconnect first.";
-        if (!/^[\w-]{24}$/.test(code)) return "Enter a valid pairing code.";
+        if (key) return { message: "Disconnect first." };
         await mkdir(dataDir, { recursive: true });
-        const response = await post("pair", code);
-        if (response.status === 401)
-          return "Invalid or expired code. Generate a new one.";
-        if (!response.ok) return "Could not connect. Try again.";
-        const { token } = await response.json();
-        if (typeof token !== "string" || !/^[\w-]{43}$/.test(token))
+        const response = await post("start", null, await slug());
+        if (!response.ok) throw new Error();
+        const { id, secret } = await response.json();
+        if (!/^[a-f0-9]{64}$/.test(id) || !/^[\w-]{43}$/.test(secret))
           throw new Error();
-        await writeFile(file + ".tmp", token, { mode: 0o600 });
-        await rename(file + ".tmp", file);
-        key = token;
-        status = "Sending heartbeat…";
-        void beat();
-        return "Linked";
+        pending = { secret, until: Date.now() + 600000 };
+        status = "Waiting for approval · Reference " + id.slice(0, 8);
+        void poll();
+        return { location: "https://app.superstroom.com/connect?id=" + id };
       } catch {
-        return "Could not update the link. Check the household in the web app.";
+        return { message: "Could not update the link. Try again." };
       } finally {
         busy = false;
       }
