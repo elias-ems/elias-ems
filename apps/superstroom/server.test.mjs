@@ -1015,28 +1015,37 @@ test("Superstroom backups round-trip through ingress and reject invalid replacem
 test("heartbeats resume after restart, retry outages and stop when revoked", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "superstroom-heartbeat-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
-  const code = "c".repeat(24);
+  const code = "c".repeat(43);
   const token = "t".repeat(43);
   const requests = [];
   const timers = [];
   const statuses = [204, 503, 204, 401];
   const options = {
     dataDir,
+    slug: async () => "35337a0f_superstroom",
     schedule(run, delay) {
       timers.push({ run, delay });
       return {};
     },
     async send(url, options) {
       requests.push({ url, options });
-      if (url.endsWith("/pair")) return Response.json({ token });
+      if (url.endsWith("/start")) return Response.json({ id: "a".repeat(64), secret: code });
+      if (url.endsWith("/pair")) return requests.length === 2
+        ? new Response(null, { status: 202 }) : Response.json({ token });
       return new Response(null, { status: statuses.shift() });
     },
   };
   const first = heartbeat(options);
   await first.start();
   assert.equal(requests.length, 0);
-  assert.equal(await first.change(code, false), "Linked");
-  assert.equal(requests[0].options.headers.Authorization, "Bearer " + code);
+  assert.equal((await first.change(false)).location, "https://app.superstroom.com/connect?id=" + "a".repeat(64));
+  assert.equal(requests[0].options.headers["X-EMS-Slug"], "35337a0f_superstroom");
+  assert.equal(requests[1].options.headers.Authorization, "Bearer " + code);
+  await new Promise(setImmediate);
+  const poll = timers.shift();
+  assert.equal(poll.delay, 5000);
+  assert.equal(first.snapshot().pending, true);
+  await poll.run();
   await new Promise(setImmediate);
   const initial = timers.shift();
   assert.equal(initial.delay, 3600000);
@@ -1050,29 +1059,30 @@ test("heartbeats resume after restart, retry outages and stop when revoked", asy
   await new Promise(setImmediate);
   assert.match(restarted.snapshot().status, /revoked/);
   assert.equal(timers.length, 0);
-  assert.equal(requests.length, 5);
-  for (const { url, options } of requests.slice(1)) {
+  assert.equal(requests.length, 7);
+  for (const { url, options } of requests.slice(3)) {
     assert.equal(url, "https://app.superstroom.com/api/ems/heartbeat");
     assert.equal(options.headers.Authorization, "Bearer " + token);
     assert.equal(options.body, undefined);
     assert.equal(options.redirect, "error");
   }
-  await restarted.change("", true);
+  await restarted.change(true);
   await heartbeat(options).start();
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 7);
 });
 
 test("pairing through ingress requires the form token and keeps credentials private", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "superstroom-pairing-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
-  const code = "p".repeat(24);
-  const secret = "s".repeat(43);
+  const code = "p".repeat(43);
+
   let calls = 0;
   const target = await startMockSupervisor(createApp({
     dataDir, doctor: { token: null },
+    appSlug: async () => "35337a0f_superstroom",
     async sendHeartbeat(url) {
       calls++;
-      return url.endsWith("/pair") ? Response.json({ token: secret }) : new Response(null, { status: 204 });
+      return url.endsWith("/start") ? Response.json({ id: "a".repeat(64), secret: code }) : new Response(null, {status: 202});
     },
   }), t);
   const proxy = await startIngressProxy({ target });
@@ -1081,17 +1091,21 @@ test("pairing through ingress requires the form token and keeps credentials priv
   const token = (await (await fetch(url)).text()).match(/name="token" value="([^"]+)"/)[1];
   const post = (key) => fetch(url, {
     method: "POST",
-    body: new URLSearchParams({ token: key, from: "cloud", code }),
+    body: new URLSearchParams({ token: key, from: "cloud" }),
+    redirect: "manual",
   });
   assert.equal((await post("wrong")).status, 403);
   assert.equal(calls, 0);
   const response = await post(token);
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "https://app.superstroom.com/connect?id=" + "a".repeat(64));
   assert.equal(calls, 2);
   const page = await (await fetch(url)).text();
-  assert.match(page, /Disconnect locally/);
+  assert.match(page, /Waiting for approval/);
   const backup = await (await fetch(new URL("api/settings-backup.json", proxy.baseUrl))).text();
-  for (const output of [page, backup, await response.text()]) {
-    assert.ok(!output.includes(secret) && !output.includes(code));
+  const status = await (await fetch(new URL("api/connection", proxy.baseUrl))).text();
+  assert.equal(JSON.parse(status).pending, true);
+  for (const output of [page, backup, status, response.headers.get("location"), await response.text()]) {
+    assert.ok(!output.includes(code));
   }
 });

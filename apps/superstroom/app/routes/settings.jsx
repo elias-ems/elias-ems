@@ -173,33 +173,53 @@ function SettingsBackup({ settings }) {
 
 function CloudSettings({ cloud, formToken }) {
   const fetcher = useFetcher();
-  const saving = fetcher.state !== "idle";
+  const endpoint = useHref("/api/connection");
+  const settings = useHref("/settings");
+  const [current, setCurrent] = useState(cloud);
+  const [watch, setWatch] = useState(cloud.pending);
+  useEffect(() => setCurrent(cloud), [cloud]);
+  useEffect(() => {
+    if (!watch) return;
+    const controller = new AbortController();
+    const until = Date.now() + 620000;
+    const timer = setInterval(async () => {
+      if (Date.now() > until) return setWatch(false);
+      try {
+        const response = await fetch(endpoint, { signal: controller.signal });
+        if (!response.ok) return;
+        const next = await response.json();
+        setCurrent(next);
+        if (next.linked || (!next.pending && next.status !== "Not linked")) setWatch(false);
+      } catch {
+        // Keep the last known state while ingress reconnects.
+      }
+    }, 2500);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [watch, endpoint]);
+  const Form = current.linked ? fetcher.Form : "form";
   return (
     <section className="card-section" aria-labelledby="cloud-heading">
       <div className="card-header">
         <h2 id="cloud-heading">Superstroom Cloud</h2>
       </div>
-      <fetcher.Form className="card price-settings-form price-settings-editor" method="post">
-        <p>{cloud.status}</p>
+      <Form className="card price-settings-form price-settings-editor" method="post"
+        {...(current.linked ? {} : { action: settings, target: "_blank", rel: "noopener", onSubmit: () => setWatch(true) })}>
+        <p role="status">{current.status}</p>
         <p className="doctor-item-detail">
           Linking sends an hourly heartbeat without energy readings.
           {" "}<a href="https://app.superstroom.com/" target="_blank" rel="noreferrer">Manage your household</a>
         </p>
         <input type="hidden" name="token" value={formToken} />
         <input type="hidden" name="from" value="cloud" />
-        {cloud.linked ? (
-          <input type="hidden" name="disconnect" value="yes" />
-        ) : (
-          <>
-            <label htmlFor="pair-code">Pairing code from your household</label>
-            <input id="pair-code" type="password" autoComplete="off" name="code" required maxLength={24} />
-          </>
-        )}
-        <button type="submit" disabled={saving}>
-          {saving ? "Saving…" : cloud.linked ? "Disconnect locally" : "Link household"}
+        {current.linked && <input type="hidden" name="disconnect" value="yes" />}
+        <button type="submit" disabled={current.pending || fetcher.state !== "idle"}>
+          {current.linked ? "Disconnect locally" : current.pending ? "Waiting for approval…" : "Connect to Superstroom"}
         </button>
-        <p role="status">{!saving && fetcher.data?.message}</p>
-      </fetcher.Form>
+        <p role="status">{fetcher.data?.message}</p>
+      </Form>
     </section>
   );
 }

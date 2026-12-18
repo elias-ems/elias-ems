@@ -45,11 +45,13 @@ health checks determine setup completion. Browser preferences stay on the device
 
 ## Optional household link
 
-In [Superstroom](https://app.superstroom.com), the household owner selects
-**Koppelcode maken**. In the Home Assistant Superstroom app, open **Settings →
-Superstroom Cloud**, paste the single-use code and select **Link household**.
-Codes expire after ten minutes. Refresh the household page to see the last
-heartbeat and the total received. Each household supports one installation.
+Open **Settings → Superstroom Cloud → Connect to Superstroom**. Log in
+using the new tab. Compare the reference with the one in Settings, then
+approve your household within ten minutes. Only an owner can approve.
+My Home Assistant opens the app again. If it asks for an instance URL,
+you can also return to the original tab. The EMS checks for approval
+independently. Refresh the household page to see the last heartbeat and
+total received. Each household supports one installation.
 
 The app sends an empty HTTPS POST when linked, on startup and then every hour.
 Failed sends retry after five minutes. No energy readings, Home Assistant

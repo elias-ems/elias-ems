@@ -14,7 +14,7 @@ import {
 import { isSensorId, priceSettings } from "../price-settings.mjs";
 
 export function createPreview(options = {}) {
-  const cloud = heartbeat({ dataDir: options.dataDir, send: options.sendHeartbeat });
+  const cloud = heartbeat({ dataDir: options.dataDir, send: options.sendHeartbeat, slug: options.appSlug });
   const settings = priceSettings(options.dataDir);
   const formToken = randomUUID();
   const getDoctorReport =
@@ -134,6 +134,7 @@ export function createPreview(options = {}) {
   return {
     load,
     startHeartbeat: cloud.start,
+    cloudStatus: cloud.snapshot,
     getDoctorReport,
     snapshot: settings.snapshot,
     async save(request) {
@@ -159,8 +160,10 @@ export function createPreview(options = {}) {
         };
       }
       if (form.get("from") === "cloud") {
-        const message = await cloud.change(form.get("code")?.trim() ?? "", form.get("disconnect") === "yes");
-        return { editor: true, status: 200, message };
+        const disconnect = form.get("disconnect") === "yes";
+        const { location, message } = await cloud.change(disconnect);
+        if (location) return { status: 303, location };
+        return { editor: disconnect, status: disconnect ? 200 : 400, message };
       }
       if (importing) {
         const backup = parseBackup(form.get("backup"));
