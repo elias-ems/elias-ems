@@ -1,4 +1,4 @@
-FROM node:26.12.0-alpine AS base
+FROM node:26.15.1-alpine AS base
 
 FROM base AS build
 WORKDIR /src/apps/superstroom
