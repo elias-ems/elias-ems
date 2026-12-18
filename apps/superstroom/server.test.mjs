@@ -10,6 +10,7 @@ import { enabledEpexEntries, isEpexEntity } from "../../libs/energy-prices/epex.
 import { readEnergyHistory } from "./energy-history.mjs";
 import { checkDependencies } from "./doctor.mjs";
 import { createApp } from "./server.js";
+import { heartbeat } from "./heartbeat.mjs";
 import { ingressHandler } from "../../libs/app-runtime/ingress.mjs";
 import { startIngressProxy } from "../../libs/testing/ingress-proxy.mjs";
 
@@ -1009,4 +1010,88 @@ test("Superstroom backups round-trip through ingress and reject invalid replacem
   }
   assert.equal((await restore(empty)).status, 303);
   assert.deepEqual(await download(), empty);
+});
+
+test("heartbeats resume after restart, retry outages and stop when revoked", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "superstroom-heartbeat-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const code = "c".repeat(24);
+  const token = "t".repeat(43);
+  const requests = [];
+  const timers = [];
+  const statuses = [204, 503, 204, 401];
+  const options = {
+    dataDir,
+    schedule(run, delay) {
+      timers.push({ run, delay });
+      return {};
+    },
+    async send(url, options) {
+      requests.push({ url, options });
+      if (url.endsWith("/pair")) return Response.json({ token });
+      return new Response(null, { status: statuses.shift() });
+    },
+  };
+  const first = heartbeat(options);
+  await first.start();
+  assert.equal(requests.length, 0);
+  assert.equal(await first.change(code, false), "Linked");
+  assert.equal(requests[0].options.headers.Authorization, "Bearer " + code);
+  await new Promise(setImmediate);
+  const initial = timers.shift();
+  assert.equal(initial.delay, 3600000);
+  await initial.run();
+  const retry = timers.shift();
+  assert.equal(retry.delay, 300000);
+  await retry.run();
+  assert.equal(timers.shift().delay, 3600000);
+  const restarted = heartbeat(options);
+  await restarted.start();
+  await new Promise(setImmediate);
+  assert.match(restarted.snapshot().status, /revoked/);
+  assert.equal(timers.length, 0);
+  assert.equal(requests.length, 5);
+  for (const { url, options } of requests.slice(1)) {
+    assert.equal(url, "https://app.superstroom.com/api/ems/heartbeat");
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+    assert.equal(options.body, undefined);
+    assert.equal(options.redirect, "error");
+  }
+  await restarted.change("", true);
+  await heartbeat(options).start();
+  assert.equal(requests.length, 5);
+});
+
+test("pairing through ingress requires the form token and keeps credentials private", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "superstroom-pairing-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const code = "p".repeat(24);
+  const secret = "s".repeat(43);
+  let calls = 0;
+  const target = await startMockSupervisor(createApp({
+    dataDir, doctor: { token: null },
+    async sendHeartbeat(url) {
+      calls++;
+      return url.endsWith("/pair") ? Response.json({ token: secret }) : new Response(null, { status: 204 });
+    },
+  }), t);
+  const proxy = await startIngressProxy({ target });
+  t.after(() => proxy.close());
+  const url = new URL("settings", proxy.baseUrl);
+  const token = (await (await fetch(url)).text()).match(/name="token" value="([^"]+)"/)[1];
+  const post = (key) => fetch(url, {
+    method: "POST",
+    body: new URLSearchParams({ token: key, from: "cloud", code }),
+  });
+  assert.equal((await post("wrong")).status, 403);
+  assert.equal(calls, 0);
+  const response = await post(token);
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+  const page = await (await fetch(url)).text();
+  assert.match(page, /Disconnect locally/);
+  const backup = await (await fetch(new URL("api/settings-backup.json", proxy.baseUrl))).text();
+  for (const output of [page, backup, await response.text()]) {
+    assert.ok(!output.includes(secret) && !output.includes(code));
+  }
 });

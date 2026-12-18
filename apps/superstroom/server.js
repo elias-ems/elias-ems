@@ -7,10 +7,11 @@ import * as build from "./build/server/index.js";
 import { RouterContextProvider } from "react-router";
 
 export function createApp(options) {
+  return withRuntime(options ? build.entry.module.createPreview(options) : undefined);
+}
+
+function withRuntime(preview) {
   const app = express();
-  const preview = options
-    ? build.entry.module.createPreview(options)
-    : undefined;
   const getLoadContext = () => {
     const context = new RouterContextProvider();
     if (preview) context.set(build.entry.module.previewContext, preview);
@@ -40,7 +41,9 @@ export function createApp(options) {
 if (import.meta.main) {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST || "0.0.0.0";
-  createApp().listen(port, host, () => {
+  const runtime = build.entry.module.createPreview();
+  await runtime.startHeartbeat();
+  withRuntime(runtime).listen(port, host, () => {
     console.log(`Server listening on http://${host}:${port}`);
   });
 }

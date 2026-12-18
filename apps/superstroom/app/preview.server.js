@@ -1,3 +1,4 @@
+import { heartbeat } from "../heartbeat.mjs";
 import { parseBackup } from "./backup.js";
 import { selectEpexSensor } from "../../../libs/energy-prices/epex.mjs";
 import { randomUUID } from "node:crypto";
@@ -13,6 +14,7 @@ import {
 import { isSensorId, priceSettings } from "../price-settings.mjs";
 
 export function createPreview(options = {}) {
+  const cloud = heartbeat({ dataDir: options.dataDir, send: options.sendHeartbeat });
   const settings = priceSettings(options.dataDir);
   const formToken = randomUUID();
   const getDoctorReport =
@@ -124,12 +126,14 @@ export function createPreview(options = {}) {
       candidates: candidates.map(({ entity_id }) => entity_id),
       entityId,
       formToken,
+      cloud: path === "/settings" ? cloud.snapshot() : undefined,
       evccUrl: address,
     };
   }
 
   return {
     load,
+    startHeartbeat: cloud.start,
     getDoctorReport,
     snapshot: settings.snapshot,
     async save(request) {
@@ -153,6 +157,10 @@ export function createPreview(options = {}) {
           status: 403,
           message: "Reload the app and try again.",
         };
+      }
+      if (form.get("from") === "cloud") {
+        const message = await cloud.change(form.get("code")?.trim() ?? "", form.get("disconnect") === "yes");
+        return { editor: true, status: 200, message };
       }
       if (importing) {
         const backup = parseBackup(form.get("backup"));

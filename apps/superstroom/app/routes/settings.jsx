@@ -116,6 +116,7 @@ export default function Settings({ loaderData }) {
         formToken={loaderData.formToken}
       />
       <PriceSettings evcc savedValue={loaderData.evccUrl} formToken={loaderData.formToken} />
+      <CloudSettings {...loaderData} />
       <SettingsBackup settings={loaderData} />
     </>
   );
@@ -166,6 +167,39 @@ function SettingsBackup({ settings }) {
           </>
         )}
       </form>
+    </section>
+  );
+}
+
+function CloudSettings({ cloud, formToken }) {
+  const fetcher = useFetcher();
+  const saving = fetcher.state !== "idle";
+  return (
+    <section className="card-section" aria-labelledby="cloud-heading">
+      <div className="card-header">
+        <h2 id="cloud-heading">Superstroom Cloud</h2>
+      </div>
+      <fetcher.Form className="card price-settings-form price-settings-editor" method="post">
+        <p>{cloud.status}</p>
+        <p className="doctor-item-detail">
+          Linking sends an hourly heartbeat without energy readings.
+          {" "}<a href="https://app.superstroom.com/" target="_blank" rel="noreferrer">Manage your household</a>
+        </p>
+        <input type="hidden" name="token" value={formToken} />
+        <input type="hidden" name="from" value="cloud" />
+        {cloud.linked ? (
+          <input type="hidden" name="disconnect" value="yes" />
+        ) : (
+          <>
+            <label htmlFor="pair-code">Pairing code from your household</label>
+            <input id="pair-code" type="password" autoComplete="off" name="code" required maxLength={24} />
+          </>
+        )}
+        <button type="submit" disabled={saving}>
+          {saving ? "Saving…" : cloud.linked ? "Disconnect locally" : "Link household"}
+        </button>
+        <p role="status">{!saving && fetcher.data?.message}</p>
+      </fetcher.Form>
     </section>
   );
 }

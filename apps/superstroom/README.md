@@ -42,3 +42,20 @@ JSON file private because it can contain a local evcc address. On the destinatio
 choose the file in Settings, check both values and select **Restore settings**.
 Blank values restore automatic sensor discovery and disable evcc. Home Assistant
 health checks determine setup completion. Browser preferences stay on the device.
+
+## Optional household link
+
+In [Superstroom](https://app.superstroom.com), the household owner selects
+**Koppelcode maken**. In the Home Assistant Superstroom app, open **Settings →
+Superstroom Cloud**, paste the single-use code and select **Link household**.
+Codes expire after ten minutes. Refresh the household page to see the last
+heartbeat and the total received. Each household supports one installation.
+
+The app sends an empty HTTPS POST when linked, on startup and then every hour.
+Failed sends retry after five minutes. No energy readings, Home Assistant
+credentials or entity names are sent. The device key stays in the app data
+directory and is excluded from settings exports. Protect full system backups.
+
+**Disconnect locally** stops sending and removes the local key. To revoke
+the key and remove stored heartbeat details, select **Ontkoppelen en hartslagen
+wissen** in the household. Revoke the old key before pairing a replacement.
